@@ -143,7 +143,11 @@ User-visible changes also get an entry in `CHANGELOG.md` at the repo root, writt
 node bin/kiss-ssg.js session --get issue
 ```
 
-An empty answer means the work started from no issue; one it fixes anyway is still linked. `test/unit/changelog.test.js` fails the gates if the first heading is not the version `package.json` declares, so a bump without an entry — or an entry without a bump — cannot reach the PR. Write it alongside the bump, then commit both:
+An empty answer means the work started from no issue; one it fixes anyway is still linked. `test/unit/changelog.test.js` fails the gates if the first heading is not the version `package.json` declares, so a bump without an entry — or an entry without a bump — cannot reach the PR.
+
+**Before the entry is committed, a fresh-context agent checks it against the code.** Give the agent the entry text and the branch's diff (`git diff <base>...HEAD`). Ask it to mark each sentence as held by the diff and `lib/`, wider than they hold, or false, citing `file:line`. Then fix every sentence it does not mark held. The agent must not be the session that wrote the entry: a changelog sentence written from a draft the operator approved passed Claude's own review and the docs sweep, and went out wider than the code each time. This happened on 2026-11-16, where Codex caught it, and on 2026-11-18, where this check caught it. Record what the agent found in the pulse log or the reflection, even when it is "nothing".
+
+Write the entry alongside the bump, then commit both:
 
 ```bash
 git add package.json package-lock.json CHANGELOG.md \
