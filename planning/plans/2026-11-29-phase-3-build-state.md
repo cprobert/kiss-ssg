@@ -1120,3 +1120,28 @@ else was rejected.
 `kiss._stack` gets `undefined`. `GUIDE.md` calls that use unsupported, and no fleet build
 script, example or `docs.js` does it (M, D12), but it is a site-visible change and the plan had
 not said so. It is now D12 and a line of the upgrade note.
+
+## Approved 2026-11-29 (the operator)
+
+The operator approved the revised plan at `62f57d6` and took every recommendation:
+
+- **D1:** split start. Folder preparation stays in the constructor, and everything else starts at
+  first use, with a microtask fallback.
+- **D2:** 0 / 70 / 0, the whole phase on this branch. These are the branch's exit bar for
+  `privateReach`, `anyAnnotations` and `testPrivateReach`.
+- **D3:** one call and one record, with the reading rules unchanged.
+- **D4:** integrity joins the pass.
+- **D5:** the live and unsettled sets stay process-wide.
+- **D6:** `types/kiss.d.ts` loses its `private` lines.
+- **D7:** the first engine slice is work orders 1 and 2. The fleet check and Codex follow work
+  order 2.
+- **D8:** one signed re-record after work order 2, with a ceiling of 35,803. The close comes in
+  at 35,703 or fewer, and a stop at work order 3 is expected.
+- **D9:** the two coupling budgets stay as defined, and `boundary.test.js` carries the claim.
+- **D10:** today's stage order, with the stages as labels.
+- **D11:** partials, the helpers import and transform setup stay in the constructor.
+- **D12:** accepted, with the `GUIDE.md:2525` edit and an upgrade-note line. The version is
+  2.19.0, with an `### Upgrading` note.
+
+Work order 0 may start. No `lib/` work order starts until learna-kiss and medulla pass
+`kiss-ssg check` on 2.18.1 (the session's criterion).

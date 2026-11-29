@@ -3,7 +3,7 @@ branch: refactor/phase-3-build-state
 base: main
 status: open
 opened: 2026-11-29
-scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml
+scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml, GUIDE.md
 ---
 
 # Session — 2026-11-29: Phase 3, a boundary inside the orchestrator
@@ -61,6 +61,8 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 - [ ] CI (`.github/workflows/ci.yml`) runs the gates on Node 24 as well as the `.nvmrc` floor (22.23.4), on both operating systems.
 
 This is a site-visible fix: the version proposed at the close becomes 2.19.0 with a changelog note for it, and the "no site changes" non-goal now reads "no site changes beyond this fix". It lands as its own slice before the refactor's first `lib/` slice. Fixing a defect is not the refactor the design gates, so it does not wait for the design's approval. Scope adds `.github/workflows/ci.yml`.
+
+**2026-11-29: the design is approved, with every recommendation (the operator).** The decisions D1–D12 are in the contract's "Approved 2026-11-29" section. The exit bar for `privateReach` / `anyAnnotations` / `testPrivateReach` is **0 / 70 / 0**. D12 makes one site-visible change, which adds to the drive-letter fix above: a site reading a private field such as `kiss._stack` gets `undefined` after work order 7. So `GUIDE.md` joins the scope, for the `GUIDE.md:2525` sentence only, and the 2.19.0 changelog carries an `### Upgrading` line for it. The same changelog also notes that `utils.globFiles` (public, `GUIDE.md:2241`) now spells each result from the directory as given.
 
 ## Pulse log
 
