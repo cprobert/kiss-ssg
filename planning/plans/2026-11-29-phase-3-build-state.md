@@ -3,7 +3,8 @@
 Design for [the roadmap's Phase 3](2026-11-10-roadmap-to-3.0.md#phase-3-a-boundary-inside-the-orchestrator-219-internal),
 on `refactor/phase-3-build-state`
 ([session](../sessions/2026-11-29-phase-3-build-state.md)). Written 2026-11-29 at `4d1706e`.
-Nothing in `lib/` changes until the operator approves this file. It is amended in place with
+**Approved by the operator, 2026-11-29: see "Approved 2026-11-29" at the end; D1–D12 are settled.**
+It is amended in place with
 dated sections, never forked.
 
 Every claim is marked **(M)** measured, with the command or `file:line`, or **(I)** inferred.

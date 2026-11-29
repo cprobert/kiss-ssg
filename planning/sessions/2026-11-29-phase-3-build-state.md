@@ -3,7 +3,7 @@ branch: refactor/phase-3-build-state
 base: main
 status: open
 opened: 2026-11-29
-scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml, GUIDE.md
+scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml, GUIDE.md, scripts/fleet-check.mjs
 ---
 
 # Session — 2026-11-29: Phase 3, a boundary inside the orchestrator
@@ -64,11 +64,39 @@ This is a site-visible fix: the version proposed at the close becomes 2.19.0 wit
 
 **2026-11-29: the design is approved, with every recommendation (the operator).** The decisions D1–D12 are in the contract's "Approved 2026-11-29" section. The exit bar for `privateReach` / `anyAnnotations` / `testPrivateReach` is **0 / 70 / 0**. D12 makes one site-visible change, which adds to the drive-letter fix above: a site reading a private field such as `kiss._stack` gets `undefined` after work order 7. So `GUIDE.md` joins the scope, for the `GUIDE.md:2525` sentence only, and the 2.19.0 changelog carries an `### Upgrading` line for it. The same changelog also notes that `utils.globFiles` (public, `GUIDE.md:2241`) now spells each result from the directory as given.
 
+**2026-11-29: fleet-check reads a `kiss-ssg build` script (the operator's choice: this branch).** This was found at the first pulse and measured there. `node scripts/fleet-check.mjs C:/Code/kiss/a1k9training --base main` exits 2 with "could not tell how … builds", because since the 2026-11-17 upgrades the site's build script is `kiss-ssg build router.js`. Every fleet check in this phase would need `--entry` on every upgraded site. Added criterion:
+
+- [ ] `scripts/fleet-check.mjs` takes the entry from a `kiss-ssg build <script> [args]` build script. The test for it fails at `main` (red-first). Scope adds `scripts/fleet-check.mjs`.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
      criteria status + evidence + the continue/adjust/amend/close decision.
      Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
+
+- **2026-11-29** — 0 commits behind `origin/main`; `scope-check` exit 0. The criteria:
+  - **Design first, approved:** met. Fable's plan was reviewed by Codex (5 × P2) and a fresh-context critique (1 blocker, 2 major), and both found the work-order-4 start-guard blocker independently. Revised at `62f57d6`; approved D1–D12 at `9037341`.
+  - **Budgets:** coupling numbers not yet moved (116 / 97 / 295). The new numbers are measured (`45dc4c2`, recorded at `4d1706e`). `coreLines` is at 35,703 after `f99966c`.
+  - **Fleet:** a1k9training is identical from main to the branch (`fleet-check.mjs … --entry router.js`, exit 0: 20 pages, 0 changed, 571 files, 0 differ). The other five are not yet run.
+  - **CMS gate:** not yet.
+  - **Multi-build guard and the gates' tests:** the guard is green; `npm test` 5,281 passed, exit 0; lint, typecheck and Prettier exit 0.
+  - **Changelog step:** not yet.
+  - **Drive fix:** partial. Red-first: `drive-letter-case.test.js` and `utils.test.js` failed at main (`5c2f2b0`). The a1k9training probe exits 0 from `c:\` and from `C:\` on the branch, against 1 from `c:\` on 2.18.1. Codex on `b70b2db` found 1 P2 (a linked root lost `**`) and a P3 (a filesystem root), both fixed in `f99966c`, with tests that failed on `b70b2db`. "Covers the class" holds for the one-shot build and `check` only: `kiss-ssg dev` from a lowercase drive is unmeasured, and Codex lists pre-existing case-sensitive watcher comparisons (`site-helpers.js:85`, `partials.js:197`, `watcher.js:253`).
+  - **Node 24 CI:** not yet; the matrix has never run, because CI runs on a PR. `main` has no branch protection or ruleset, so the renamed jobs block nothing (`gh api`, 404 and `[]`).
+  - **Fleet-check entry:** amended in, not yet.
+  - **Eyeball: looked, by the advisor.** The approved section matches the operator's four answers on all twelve decisions. Fixes it raised: the contract's header still read as open (fixed here); show the operator the D8 re-record diff when it is made.
+  - **Offer:** the `globFiles` contract change was explained further and **kept**, and the drive fix landing before the approval was **kept** (operator).
+  - Open items:
+    - learna-kiss and medulla `check` (done here next, gating every `lib/` work order);
+    - the fleet-check entry (done here);
+    - the Codex re-review of `f99966c` (asked; its diff goes to the operator first);
+    - the watcher comparisons (asked: Known knowns register or not);
+    - the `/branch-close` changelog step (done here, before the close);
+    - the changelog lines for the drive fix, `globFiles` and D12 (at the close);
+    - Node 24 CI (out until the PR);
+    - rotating the Orchard token (out: the operator's).
+
+  Decision: continue, starting with work order 0.
 
 ---
 
