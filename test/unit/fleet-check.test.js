@@ -125,6 +125,23 @@ describe('siteEntry', () => {
     expect(siteEntry(null, 'generate staging')).toEqual(['generate', 'staging'])
   })
 
+  // Since the 2026-11-17 upgrades the fleet's build scripts run through the
+  // command: `kiss-ssg build` alone means `router.js`, its default.
+  it('reads a `kiss-ssg build` script, its default entry included', () => {
+    const entry = (build) => siteEntry({ scripts: { build } })
+    expect(entry('kiss-ssg build')).toEqual(['router.js'])
+    expect(entry('kiss-ssg build router.js production')).toEqual([
+      'router.js',
+      'production',
+    ])
+    expect(entry('npx kiss-ssg build new-cohort.js 2026-sept')).toEqual([
+      'new-cohort.js',
+      '2026-sept',
+    ])
+    expect(entry('kiss-ssg build && node after.js')).toBeNull()
+    expect(entry('kiss-ssg dev router.js dev')).toBeNull()
+  })
+
   it('returns null when the build script is not a bare node call', () => {
     expect(
       siteEntry({ scripts: { build: 'npm run a && node b.js' } }),

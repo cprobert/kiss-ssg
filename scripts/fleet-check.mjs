@@ -152,15 +152,22 @@ export function buildArgs(via, bin, entry) {
 
 /**
  * The site's build script and its arguments, from `--entry` or from
- * package.json's `build` script by bench's rules (a bare `node <script>` only;
- * `node router`, with no extension, is read as `router`, which node resolves).
+ * package.json's `build` script: bench's rules (a bare `node <script>` only;
+ * `node router`, with no extension, is read as `router`, which node resolves),
+ * or a bare `[npx] kiss-ssg build [script] [args…]`, whose script defaults to
+ * `router.js` as the command's does.
  *
  * @param {any} pkg the site's package.json, or null
  * @param {string|null} [explicit] `--entry`
  * @returns {string[]|null} `[script, ...args]`, or null when it cannot tell
  */
 export function siteEntry(pkg, explicit = null) {
-  const entry = resolveSiteEntry(pkg, explicit)
+  const command = /^(?:npx\s+)?kiss-ssg\s+build((?:\s+[^\s&|<>;]+)*)\s*$/.exec(
+    String(pkg?.scripts?.build ?? '').trim(),
+  )
+  const entry =
+    resolveSiteEntry(pkg, explicit) ??
+    (command ? command[1].trim() || 'router.js' : null)
   if (!entry) return null
   const words = splitEntry(entry)
   return words.length > 0 ? words : null
