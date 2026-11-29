@@ -91,6 +91,20 @@ describe('isHelpersEntry', () => {
     }
   })
 
+  // The drive-letter class (2026-11-29): a folder resolved from a `c:\`
+  // working directory and an event spelled `C:\` are one file on win32.
+  it.skipIf(process.platform !== 'win32')(
+    'matches across a difference in drive-letter case',
+    async () => {
+      site = await makeSite({
+        'h/index.js': 'export function registerHelpers() {}',
+      })
+      const lower = site.root[0].toLowerCase() + site.root.slice(1)
+      const upper = site.root[0].toUpperCase() + site.root.slice(1)
+      expect(isHelpersEntry(`${lower}/h`, `${upper}/h/index.js`)).toBe(true)
+    },
+  )
+
   it('is false for a sibling module and for a file outside the folder', async () => {
     site = await makeSite({
       'h/index.js': 'export function registerHelpers() {}',

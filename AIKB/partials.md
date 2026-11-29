@@ -93,6 +93,7 @@ Registers Handlebars partials and layouts from `config.folders.partials` and `co
   - **The fix.** The one-line form is in `llms.txt` and `GUIDE.md`: `typeof p === 'function' ? p(ctx, { data: options.data }) : kiss.handlebars.compile(p)(ctx, { data: options.data })`.
   - **Pass `options.data` through.** The data frame is how the invoking page is recorded as using the partial. A bare `p(ctx)` renders correctly, but the page is not recorded, so under `watch()` it is not re-rendered when the partial changes.
   - **The worked recipe** is `examples/9-migrated-from-v1/router.js`'s `renderPartial`.
+- **`partialNameFor` compares through `isInside` and `path.relative`, never a string prefix.** Both ignore case on win32, so an event spelled `C:/…` under a folder configured `c:/…` (a lowercase-drive working directory, how VS Code starts a terminal) still names its partial. The old `startsWith` returned `null`, and the edit fell back to rebuilding every page (Codex, 2026-11-29; `test/unit/partials.test.js`).
 - **`partialNameFor` is the one place outside registration that turns a path into a name.** It strips any extension, so it needed no change for site transforms. `Kiss._handleChange` calls it, so a chokidar path maps to the name the graph knows.
 - **`.txt` is the built-in `compile: false` transform.**
   - **What happens.** The file's characters are escaped once with `hbs.Utils.escapeExpression`, and the escaped string is returned, so the page shows the file rather than executing it.

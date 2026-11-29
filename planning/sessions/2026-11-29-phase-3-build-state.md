@@ -68,6 +68,12 @@ This is a site-visible fix: the version proposed at the close becomes 2.19.0 wit
 
 - [ ] `scripts/fleet-check.mjs` takes the entry from a `kiss-ssg build <script> [args]` build script. The test for it fails at `main` (red-first). Scope adds `scripts/fleet-check.mjs`.
 
+**2026-11-29: the dev watcher's case-sensitive comparisons (the operator's choice: fix on this branch, over recording them in Known knowns, which Claude recommended; the reason: "same class as the bug". The class is the drive letter, and VS Code terminals are lowercase by default, so dev would hit it every day).** Codex's review of `b70b2db` listed pre-existing case-sensitive path comparisons in the watch path: `lib/site-helpers.js:85` (`isHelpersEntry`), `lib/partials.js:197` (`partialNameFor`) and `lib/watcher.js:253` (the asset-parent checks). It says a differing drive case makes them miss (checked by probe); a real watcher recasing has not been reproduced. Added criterion:
+
+- [ ] Every watch-path comparison between a watched path and a configured folder is drive-case-insensitive on win32. Each has a test that fails at `main`, and `kiss-ssg dev` from a lowercase-drive working directory reloads a helper edit and rebuilds only the pages using an edited partial (measured, on a scratch copy).
+
+Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFiles('')` now searches the working directory, where before `b70b2db` it searched the filesystem root (by accident of the string join); `./` likewise. Left as is.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
