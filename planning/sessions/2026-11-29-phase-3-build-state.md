@@ -80,6 +80,28 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 - **learna-kiss:** refused with 429 three times. The cause is Cloudflare's bot challenge in front of Orchard, which diploma-msc's DML-567 fix (#508, `31054d84`, Dom, 2026-11-27) answers with pacing and backoff in `modules/orchard/get-data.js`. learna-kiss's copy of that file has no such fix (last change `fe9961b`, 2026-11-12) and fires every type at once. With the fix's pacing and backoff applied **to the scratch copy only** (one request at a time, a 250 ms gap, backoff on 429), `get-data` exited 0 with no retries. `check` on 2.18.1 then exited 0 with `ok: true`, 151 pages (the 11-15 baseline's count) and none of 3,133 internal references broken.
 - **For the operator, outside this branch:** learna-kiss, and probably medulla (which got the challenge page this morning), need DML-567 ported. The four sites share one Orchard account (the `.env` keys compared by hash).
 
+**2026-11-29, night: the unattended run (the operator: "/goal complete phase 3. Use the advisor for advice and to check work is going well. Use codex to review at the end of a logical piece of work.").** The operator is away until morning. The rules for the run, from the advisor:
+
+- **No questions tonight.** No `AskUserQuestion`. In pulses, the eyeball is "looked, by the advisor" and the offer is "unanswered", for the operator to answer in the morning.
+- **No D8 re-record.** `planning/budgets.json` is left alone. The `coreLines` row may stay red from work order 1 until the plan's table brings it back under the baseline (work order 5, about −25, inferred). That is a deviation from D8 as approved, made because nobody can sign the re-record commit tonight. It is not the option the operator turned down ("work orders 1 to 5 as one commit"): commits, fleet checks and reviews stay per work order. The line stops if `coreLines` passes 35,803 at any point, or is not at or under 35,703 after work order 5.
+- **Operator decisions stay the operator's.** A work-order ambiguity goes to Fable to amend the contract in place. A site-visible change, a path outside the scope, or any budget going up beyond the above stops the line, and is written up, not chosen.
+- **The Codex loop is capped.** Each fix diff's commit is logged here, since nobody can see it between rounds. A slice stops after two fix rounds that still return P1/P2, or when the findings change kind.
+- **The finish line tonight:**
+  - every work order committed;
+  - `npm run gates` green;
+  - the fleet check identical on all six sites;
+  - Codex clean on each logical piece.
+
+  `/branch-close`, the version bump, the changelog entry and the PR wait for the operator.
+
+- **Extra checks:**
+  - the lowercase-drive dev probe after work orders 1 and 7;
+  - `start.test.js` after work order 4;
+  - `boundary.test.js` seen to fail on a planted bare rename;
+  - the 4,000-page bench after work order 2 and at the end.
+
+  Fleet data comes from the `fleet-gate` scratch copies, with no new `get-data`. Implementers run one at a time.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
