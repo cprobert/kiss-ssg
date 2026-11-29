@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The roadmap's budgets as numbers, and which way each has moved since the
-// recorded baseline (planning/budgets.json). `--check` exits 1 when any number
-// is worse, and `npm run gates` runs it: the feature freeze, since 2.17.
+// recorded baseline (planning/budgets.json). `--check` exits 1 when any budget
+// is worse, and `npm run gates` runs it: the feature freeze, since 2.17. The
+// WATCHED numbers are recorded and printed too, and never gate.
 //
 //   node scripts/budgets.mjs                  # table: key, baseline, now, verdict
 //   node scripts/budgets.mjs --record         # write planning/budgets.json
@@ -10,7 +11,7 @@
 //                                             # (MS_PER_PAGE below says which entry)
 //
 // Every number is a pure function over file contents; `measure` is the only
-// part that reads the disk. A lower number is better for all nine.
+// part that reads the disk. A lower number is better for every one.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +28,11 @@ export const KEYS = [
   'msPerPage',
   'failureBoilerplate',
 ]
+
+// Measured, recorded and printed beside the budgets so their growth is
+// visible, but never failing `--check`: every branch adds a session log
+// (the roadmap's Phase 3 amendment; the operator's decision, 2026-11-29).
+export const WATCHED = ['aikbBytes', 'sessionLogs']
 
 const lineCount = (text) =>
   text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
@@ -69,6 +75,14 @@ export const llmsTxtChars = (text) => text.length
 export const failureBoilerplate = (texts) =>
   texts.filter((text) => text.includes('function reportBuildFailure')).length
 
+/** Total size in bytes of the given file contents (Buffers). */
+export const aikbBytes = (buffers) =>
+  buffers.reduce((sum, buffer) => sum + buffer.length, 0)
+
+/** Number of Markdown file names among the given names. */
+export const sessionLogs = (names) =>
+  names.filter((name) => name.endsWith('.md')).length
+
 // The roadmap's build-time budget: the scan scenario's build phase at 4,000
 // pages, read from `node scripts/bench.mjs --pages=4000 --scenario=scan
 // --json=<file>` (the operator's definition, 2026-11-10).
@@ -85,15 +99,18 @@ export function msPerPage(bench, scenario, phase) {
   return Math.round((median / entry.pages) * 10) / 10
 }
 
-/** One row per key: baseline, now and better / same / worse / absent. */
+/**
+ * One row per key, the budgets then the watched numbers: baseline, now,
+ * better / same / worse / absent, and whether the row gates `--check`.
+ */
 export function compareBudgets(baseline, now) {
-  return KEYS.map((key) => {
+  return [...KEYS, ...WATCHED].map((key) => {
     const was = baseline?.[key] ?? null
     const is = now?.[key] ?? null
     let verdict = 'absent'
     if (was !== null && is !== null)
       verdict = is < was ? 'better' : is > was ? 'worse' : 'same'
-    return { key, baseline: was, now: is, verdict }
+    return { key, baseline: was, now: is, verdict, gated: KEYS.includes(key) }
   })
 }
 
@@ -143,6 +160,14 @@ export function measure(root, { bench = null, scenario, phase } = {}) {
     llmsTxtChars: llmsTxtChars(read(path.join(root, 'llms.txt'))),
     msPerPage: bench ? msPerPage(bench, scenario, phase) : null,
     failureBoilerplate: failureBoilerplate(boilerplate),
+    aikbBytes: aikbBytes(
+      walk(path.join(root, 'AIKB')).map((file) => fs.readFileSync(file)),
+    ),
+    sessionLogs: sessionLogs(
+      fs.existsSync(path.join(root, 'planning', 'sessions'))
+        ? fs.readdirSync(path.join(root, 'planning', 'sessions'))
+        : [],
+    ),
   }
 }
 
@@ -150,7 +175,12 @@ function formatTable(rows) {
   const cell = (v) => (v === null ? '-' : String(v))
   const lines = [
     ['key', 'baseline', 'now', 'verdict'],
-    ...rows.map((r) => [r.key, cell(r.baseline), cell(r.now), r.verdict]),
+    ...rows.map((r) => [
+      r.key,
+      cell(r.baseline),
+      cell(r.now),
+      r.gated || r.verdict === 'absent' ? r.verdict : `${r.verdict}, not gated`,
+    ]),
   ]
   const width = [0, 1, 2, 3].map((i) =>
     Math.max(...lines.map((l) => l[i].length)),
@@ -214,7 +244,9 @@ function main(argv) {
     console.log(
       `msPerPage: no ${MS_PER_PAGE.scenario} / ${MS_PER_PAGE.phase} in ${opts.bench}`,
     )
-  return opts.check && rows.some((r) => r.verdict === 'worse') ? 1 : 0
+  return opts.check && rows.some((r) => r.gated && r.verdict === 'worse')
+    ? 1
+    : 0
 }
 
 if (isMain(import.meta.filename)) process.exitCode = main(process.argv.slice(2))
