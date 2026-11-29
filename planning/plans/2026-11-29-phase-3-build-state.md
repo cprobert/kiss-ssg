@@ -711,6 +711,12 @@ the first call or when the tick ends (§ 4, D1 as recommended).
      nothing else); V-guard.
 - **Stop and ask:** any test other than the one in step 4 needs a change.
 - **Single test:** `npx vitest run test/integration/start.test.js test/integration/lifecycle.test.js`
+- **Corrected 2026-11-29, after the implementation (the session):**
+  - **The stop was hit, on a third test the prototype did not see.** `test/integration/watch.test.js:310` ("round three: discard clears…") awaits `kiss._assetQueue` in the same tick as `new Kiss()`. With the start queued, that await no longer waits for the default copy. The copy then races the discard's `fs.rm` (`ENOTEMPTY`, in 2 of 3 full runs). The implementer measured this by probe (in staging: `true` on the base, `false` here). The test now yields one turn (`await null`) before the read, which passes on the base too. It is a private-field read in the constructor's tick, which D12 already accepts. A sweep for an unchained `new Kiss()` followed by a read of `_assetQueue`, `_promises`, `_pipeline`, `_pipelineResults`, `_watcher`, `_devServer` or `_generating` found no other.
+  - **Step 3 contradicted itself.** A default `directory = process.cwd()` cannot tell "not passed", and the fallback is needed on Windows: `staging.test.js` expects a `path.join` with no drive letter. So `stagedPath`'s `directory` has no default, and today's code runs when it is undefined.
+  - **Step 3's two calls are `kiss._stagedPath(…)`.** The delegator in `lib/kiss.js` passes `directory` through.
+  - **`lib/rebuild.js:149`** still calls `_stagedPath` without a directory. That is unchanged, since dev never stages.
+  - **`coreLines`** came in at +48, not the +30 inferred: 35,749.
 
 ### Work order 2: the state, and staging on its parts
 

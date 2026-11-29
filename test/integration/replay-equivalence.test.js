@@ -132,11 +132,12 @@ describe('replay equivalence', () => {
         dev: true,
         logger: silentLogger,
       })
-      // The constructor's own watcher watches the test runner's entry script;
-      // drop it so each side gets exactly the watching it is meant to have.
+      // The first call starts dev mode's own watcher, on the test runner's
+      // entry script; drop it so each side gets exactly the watching it is
+      // meant to have.
+      register(kiss)
       await kiss._watcher.close()
       kiss._watcher = null
-      register(kiss)
       await kiss.complete()
       return { site, kiss }
     }

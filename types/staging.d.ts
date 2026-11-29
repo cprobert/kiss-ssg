@@ -34,9 +34,10 @@ export function sweepStaleSiblings(kiss: any): void;
 /**
  * @param {any} kiss
  * @param {string} target
+ * @param {string} [directory] what every path resolves against; then absolute
  * @returns {string}
  */
-export function stagedPath(kiss: any, target: string): string;
+export function stagedPath(kiss: any, target: string, directory?: string): string;
 /**
  * @param {any} kiss
  * @param {any} target

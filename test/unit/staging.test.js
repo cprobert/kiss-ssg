@@ -288,6 +288,26 @@ describe('stagedPath', () => {
       '/site/public/css',
     )
   })
+
+  // The default copy starts at the first call, and the script may have
+  // changed directory since `new Kiss()`: relative folders resolve against
+  // the directory of construction, not the current one.
+  it('resolves relative folders against the directory it is given', () => {
+    const relative = {
+      _stagingDir: 'public.kiss-staging',
+      _buildTarget: 'public',
+    }
+    const site = path.resolve('/site')
+    expect(stagedPath(relative, path.join(site, 'public', 'css'), site)).toBe(
+      path.join(site, 'public.kiss-staging', 'css'),
+    )
+    expect(stagedPath(relative, 'public/css', site)).toBe(
+      path.join(site, 'public.kiss-staging', 'css'),
+    )
+    expect(stagedPath(relative, path.join(site, 'elsewhere'), site)).toBe(
+      path.join(site, 'elsewhere'),
+    )
+  })
 })
 
 describe('toReportedPath', () => {

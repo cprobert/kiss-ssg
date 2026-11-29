@@ -24,10 +24,18 @@ direct call would step around the patch.
   getters: the folder this build writes into, and `config` with `folders.build` pointed at it (the
   same object as `config` when nothing is staged).
 - `sweepStaleSiblings(kiss)` — `_sweepStaleSiblings()`.
-- `stagedPath(kiss, target)` — `_stagedPath()`. It decides "inside the build folder" by
+- `stagedPath(kiss, target, directory)` — `_stagedPath()`. It decides "inside the build folder" by
   `path.relative`, as `reportedPath` does, so on Windows a target in another case still follows
   the build into staging; until the third review (2026-11-08) it was a case-sensitive text prefix,
-  and such a copy landed in the live folder, which the promotion then replaced.
+  and such a copy landed in the live folder, which the promotion then replaced. `_buildTarget` and
+  `_stagingDir` are stored relative, as the author wrote the folder. With `directory` given, the
+  build target, `target` and the staging folder all resolve against it and the staged path is
+  absolute: `copyAssetFolder` always passes one, and the default copy's is the directory at
+  construction, because it is queued at the first public call and a script may have changed
+  directory by then (without it the copy resolved outside the build folder and went to the
+  **published** folder under `'atomic'` and `check`). Without `directory` it resolves against the
+  working directory and joins a relative staging folder, as it always has (`lib/rebuild.js`'s
+  re-copy calls it that way).
   `toReportedPath(kiss, target)` —
   `_reportedPath()`, which delegates to `build-report.js`'s `reportedPath` so the report and
   the failure messages map a staged path by one rule (they were two copies, and both missed

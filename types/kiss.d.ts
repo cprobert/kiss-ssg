@@ -136,7 +136,7 @@ export type PageOptionsPatch = Partial<PageOptionsKnown> & Record<string, any>;
 export type KissController = (options: PageOptions) => PageOptionsPatch | void;
 /**
  * One entry of the array `.generate()` and `.complete()` hand back: one
- * resolved model, in registration order. The construction-time asset copy is
+ * resolved model, in registration order. The default asset copy is
  * queued first, so entry 0 is that copy rather than your first page — look
  * models up with `.getModelByID()` instead of by position.
  */
@@ -342,7 +342,7 @@ export type WatchOptions = {
  */
 /**
  * One entry of the array `.generate()` and `.complete()` hand back: one
- * resolved model, in registration order. The construction-time asset copy is
+ * resolved model, in registration order. The default asset copy is
  * queued first, so entry 0 is that copy rather than your first page — look
  * models up with `.getModelByID()` instead of by position.
  *
@@ -457,9 +457,10 @@ declare class Kiss {
     static get mode(): "build" | "dev" | "check" | null;
     /**
      * Resolves the config, sets up this instance's Handlebars environment,
-     * Markdown renderer and asset manifest, creates the folders, queues the
-     * asset copy, registers helpers and partials — and, in `dev` mode, starts the
-     * dev server and the file watcher.
+     * Markdown renderer and asset manifest, creates the folders and registers
+     * helpers and partials. The pipeline, the asset copy and, in `dev` mode,
+     * the dev server and the file watcher start with the first call on the
+     * instance.
      *
      * @param {KissConfigInput} [config]
      * @throws if the config is invalid — see `resolveConfig`
@@ -682,6 +683,10 @@ declare class Kiss {
     private _promotedFrom;
     /** @private */
     private _checkMode;
+    /** @private @type {'build'|'dev'|'check'|null} */
+    private _mode;
+    /** @private */
+    private _started;
     /** @type {KissConfig} */
     config: KissConfig;
     logger: any;
@@ -701,6 +706,8 @@ declare class Kiss {
      * @type {any}
      */
     markdown: any;
+    /** @private */
+    private _start;
     /** @private */
     private _setupFolders;
     /**
@@ -738,7 +745,7 @@ declare class Kiss {
     private _queuePipeline;
     /**
      * Compiles every `*.scss`/`*.sass` under `sourceDir` to a sibling `.css` and
-     * copies everything else straight through. Runs once at construction for
+     * copies everything else straight through. Runs once at the first call for
      * `folders.assets` → `folders.build`; call it again for extra asset
      * directories. Calls run one after another, in registration order.
      *
@@ -779,7 +786,7 @@ declare class Kiss {
      * The bar is that the failure must still be TRUE after a replay — which is
      * satisfied either by a producer that re-checks it (`copyAssets`,
      * `_loadHelpers`) or by one whose failure is terminal and can never stop
-     * being true (`<dev server>`: startup is constructor-only and nothing
+     * being true (`<dev server>`: startup runs once and nothing
      * retries it). An earlier version of this block said only the first half,
      * which made the one deliberate terminal case read as a mistake.
      *

@@ -15,9 +15,10 @@ into the instance go through it (`kiss._stagedPath()`, `kiss._carry()`, `kiss._r
 
 ## Public interface
 
-- `copyAssetFolder(kiss, sourceDir, targetDir, watch = false)` → the queued run (a promise of
-  `lib/assets.js`'s result). The body of `Kiss._copyAssets()`; the public `.copyAssets()` and the
-  watch re-copies both arrive here. `watch` keeps the run off `_promises`.
+- `copyAssetFolder(kiss, sourceDir, targetDir, watch = false, directory = process.cwd())` → the
+  queued run (a promise of `lib/assets.js`'s result). The body of `Kiss._copyAssets()`; the public
+  `.copyAssets()`, the default copy and the watch re-copies all arrive here. `watch` keeps the run
+  off `_promises`; `directory` is what relative paths resolve against (below).
 - `assetCopyKey(sourceDir, targetDir)` → a copy's identity: the canonicalised `(source, target)`
   pair joined by `\u0000`, or `null` when either half is missing (`folders.assets: null`). Also
   imported by `lib/kiss.js`'s `_replay()`, which re-runs a registered copy by this key.
@@ -45,7 +46,12 @@ into the instance go through it (`kiss._stagedPath()`, `kiss._carry()`, `kiss._r
   `./vendor` once anything had moved the working directory in between — measured: neither
   directory got the output. The `<sass: …>` label is computed at the same moment, project-relative
   when the source is inside the project and absolute when it is not; it is display only, never
-  identity.
+  identity. The fifth argument, `directory` (default `process.cwd()`), is what "the caller's working
+  directory" means: the default copy, which `Kiss._start()` queues at the first public call, passes
+  `_defaultAssetCopy.directory`, the directory at construction, so a script that changes directory
+  between `new Kiss()` and its first call still copies its own assets into its own build folder.
+  The source, the target, the label and both `stagedPath` translations use it; an explicit
+  `.copyAssets()` passes nothing.
 - **A copy owns its Sass failures by object identity**, through `_sassFailures`, a `Map` keyed on
   `assetCopyKey`. Two asset roots can each hold `css/theme.scss`, and a prefix match on the view
   string let a parent root's copy clear a nested root's unresolved failure (measured: a stylesheet

@@ -314,6 +314,9 @@ describe('review regressions', () => {
       cleanBuild: 'atomic',
       logger: tracing,
     })
+    // One turn first: with no call after `new Kiss()`, the start (and so the
+    // default copy) is queued as a microtask, not run by the constructor.
+    await null
     await kiss._assetQueue
     const staging = kiss._stagingDir
     // fs.rm, not fs.remove: the discard removes with Node's own retries now,
