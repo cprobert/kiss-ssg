@@ -625,8 +625,11 @@ the base.
   1. Write these tests with `makeSite` (`test/helpers/site.js`). Close each instance.
      - (a) The first entry of `complete()`'s data is the default asset copy, three times: when
        the script's first call is `.copyAssets()`, when it is `.page()`, and when it is
-       `.pages()`. Identify the entry as the one with no `id` whose `data` is not a model the
-       test passed, and assert it is at index 0 with the page's own entry after it.
+       `.pages()`. Identify the entry by its `data`, the copy's message
+       (`Copied assets: … to …`), and assert it is at index 0 with the page's own entry after it.
+       _Corrected 2026-11-29:_ this said "the one with no `id`", but the copy has an `id`
+       (M: `lib/assets.js:465`, `:567`). The entry with no `id` is a page registered without a
+       model, and the rule would have picked it.
      - (b) With `process.chdir(site.root)` and **relative** folders (`src: './src'`,
        `build: './public'`; absolute ones make the test vacuous): `new Kiss()`, then
        `process.chdir()` to an empty sibling folder, then `.scan().generate()` and `complete()`.
