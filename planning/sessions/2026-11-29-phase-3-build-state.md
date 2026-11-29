@@ -3,7 +3,7 @@ branch: refactor/phase-3-build-state
 base: main
 status: open
 opened: 2026-11-29
-scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md
+scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml
 ---
 
 # Session — 2026-11-29: Phase 3, a boundary inside the orchestrator
@@ -54,6 +54,13 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
      mid-branch, append a dated note here and stay on the branch — a new branch is
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
+
+**2026-11-29: the drive-letter bug and Node 24 in CI (the operator's choice: amend Phase 3, over a separate fix branch or one after Phase 3).** The a1k9training session reported that every page fails "asset: 'favicon.ico' is not in the build" when the working directory's drive letter is lowercase (`c:\…`, how VS Code starts terminals). Reproduced on 2.18.1 (measured, 2026-11-29: scratch copy of a1k9training, `scratchpad/drive-case-probe.mjs` spawning with each spelling): `node router.js` and `kiss-ssg check router.js` both exit 1 with a lowercase `cwd` and 0 with an uppercase one. Mechanism inferred, not measured: the case-sensitive `path.posix.relative` in `lib/assets.js` `outputPaths` set against a realpath'd `C:` on the other side. Added criteria:
+
+- [ ] A test that spawns a build with a lowercase-drive `cwd` on win32 fails at `main` (red-first) and passes after the fix. The fix covers the class, every place a path spelled from `cwd` is compared with a canonical one, not just the asset name.
+- [ ] CI (`.github/workflows/ci.yml`) runs the gates on Node 24 as well as the `.nvmrc` floor (22.23.4), on both operating systems.
+
+This is a site-visible fix: the version proposed at the close becomes 2.19.0 with a changelog note for it, and the "no site changes" non-goal now reads "no site changes beyond this fix". It lands as its own slice before the refactor's first `lib/` slice. Fixing a defect is not the refactor the design gates, so it does not wait for the design's approval. Scope adds `.github/workflows/ci.yml`.
 
 ## Pulse log
 
