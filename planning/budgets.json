@@ -4,8 +4,10 @@
   "anyAnnotations": 97,
   "runtimeDeps": 21,
   "testPrivateReach": 295,
-  "claudeMdBytes": 37062,
+  "claudeMdBytes": 37037,
   "llmsTxtChars": 15994,
   "msPerPage": 2.5,
-  "failureBoilerplate": 0
+  "failureBoilerplate": 0,
+  "aikbBytes": 1011281,
+  "sessionLogs": 77
 }
