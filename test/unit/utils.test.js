@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
   escapeRegExp,
@@ -286,6 +287,32 @@ describe('utils.globFiles', () => {
     expect(utils.globFiles(`${site.root}/site[old]`, '*.hbs')).toEqual([
       `${site.root}/site[old]/a.hbs`,
       `${site.root}/site[old]/b.hbs`,
+    ])
+  })
+
+  // glob follows a link only below the first `**`; run from inside a linked
+  // folder, a bare `**/…` pattern never entered it and found nothing (Codex,
+  // 2026-11-29, on the drive-letter fix).
+  it('finds files recursively under a directory that is itself a link', async () => {
+    site = await makeSite({ 'real/a/b.hbs': 'b', 'real/c.hbs': 'c' })
+    const link = path.join(site.root, 'linked')
+    await fs.symlink(
+      path.join(site.root, 'real'),
+      link,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    )
+    expect(utils.globFiles(`${site.root}/linked`, '**/*.hbs')).toEqual([
+      `${site.root}/linked/a/b.hbs`,
+      `${site.root}/linked/c.hbs`,
+    ])
+  })
+
+  it('returns a valid path when the directory is a filesystem root', async () => {
+    site = await makeSite({ 'a.hbs': 'a' })
+    const root = path.parse(site.root).root
+    const below = path.relative(root, `${site.root}/a.hbs`)
+    expect(utils.globFiles(root, utils.posixPath(below))).toEqual([
+      utils.posixPath(`${site.root}/a.hbs`),
     ])
   })
 })
