@@ -74,6 +74,12 @@ This is a site-visible fix: the version proposed at the close becomes 2.19.0 wit
 
 Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFiles('')` now searches the working directory, where before `b70b2db` it searched the filesystem root (by accident of the string join); `./` likewise. Left as is.
 
+**2026-11-29: the opening gate is closed, six of six.**
+
+- **medulla:** its `get-data` succeeded on a retry. `kiss-ssg check router.js production` on 2.18.1 exited 0 with `ok: true`, 1,136 pages audited and none of 20,936 internal references broken.
+- **learna-kiss:** refused with 429 three times. The cause is Cloudflare's bot challenge in front of Orchard, which diploma-msc's DML-567 fix (#508, `31054d84`, Dom, 2026-11-27) answers with pacing and backoff in `modules/orchard/get-data.js`. learna-kiss's copy of that file has no such fix (last change `fe9961b`, 2026-11-12) and fires every type at once. With the fix's pacing and backoff applied **to the scratch copy only** (one request at a time, a 250 ms gap, backoff on 429), `get-data` exited 0 with no retries. `check` on 2.18.1 then exited 0 with `ok: true`, 151 pages (the 11-15 baseline's count) and none of 3,133 internal references broken.
+- **For the operator, outside this branch:** learna-kiss, and probably medulla (which got the challenge page this morning), need DML-567 ported. The four sites share one Orchard account (the `.env` keys compared by hash).
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
