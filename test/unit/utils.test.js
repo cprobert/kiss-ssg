@@ -265,6 +265,22 @@ describe('utils.globFiles', () => {
     ])
   })
 
+  // glob spells a result from the filesystem, so `c:/…` came back `C:/…`, and
+  // every caller's case-sensitive `path.posix.relative(dir, file)` climbed out
+  // of the folder: a lowercase-drive working directory, which is how VS Code
+  // starts a terminal, emptied the asset manifest (reported from a1k9training,
+  // 2026-11-29).
+  it.skipIf(process.platform !== 'win32')(
+    'spells each result from the directory as given, a lowercase drive included',
+    async () => {
+      site = await makeSite({ 'v/a.hbs': 'a' })
+      const lower = site.root[0].toLowerCase() + site.root.slice(1)
+      expect(utils.globFiles(`${lower}/v`, '*.hbs')).toEqual([
+        `${lower}/v/a.hbs`,
+      ])
+    },
+  )
+
   it('treats glob metacharacters in the directory as literal characters', async () => {
     site = await makeSite({ 'site[old]/a.hbs': 'a', 'site[old]/b.hbs': 'b' })
     expect(utils.globFiles(`${site.root}/site[old]`, '*.hbs')).toEqual([
