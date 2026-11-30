@@ -178,6 +178,11 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
   Fleet data comes from the `fleet-gate` scratch copies, with no new `get-data`. Implementers run one at a time.
 
 - **2026-11-30, the operator signs the `coreLines` ceiling at 37,000.** The operator's words: "I'm happy to increase the budget to 37000". That is above both projections in the morning report (Fable's close near 35,880, top of range 35,980; Codex's close near 35,899, peak near 35,943, envelope to 36,081), so it holds the peak and the close with room. `planning/budgets.json` `coreLines` goes from 35,704 to 37,000 in its own commit. It replaces the night run's two bars (35,803 at every commit, 35,703 at the close). Work order 3 is unparked from `5706ffc` with Codex's two test-precision P3s, and work orders 4 to 9 continue as planned, each with its fleet check. The other budgets are unchanged: `privateReach`, `anyAnnotations` and `testPrivateReach` still may not grow, and each is re-recorded downward only at the close.
+- **2026-11-30, the operator's answers at the pulse.**
+  - **The close bar:** at `/branch-close`, `budgets.mjs --record` writes the actual `coreLines` along with the coupling budgets. 37,000 is headroom for this branch only; it does not carry to `main`.
+  - **`GUIDE.md:1753` and `:2239`** ("at construction") are fixed on this branch, in work order 9 with the D12 sentence. `GUIDE.md`'s scope widens to those two sentences.
+  - **The `lib/kiss.js:887` comment** (`_setupFolders`) loses its `KISS_BUILD` clause in work order 9. Measured: `_pipelineEnv` sets `KISS_BUILD: writeRoot(...)`, the staging folder while one is active (`lib/kiss.js:1044`).
+  - **Work order 1's `await null` in `watch.test.js`:** kept.
 
 ## Pulse log
 
@@ -265,6 +270,23 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
     - **out:** Node 24 CI (until the PR), DML-567 for learna-kiss and medulla (the sites'), rotating the Orchard token (the operator's).
 
   Decision: **stopped, waiting on the operator.** The goal cannot be met tonight inside the operator's own bars.
+
+- **2026-11-30, after the signature and work order 3 (`b32e8cf`, `3c12193`, `2acf30a`).** 0 commits behind `origin/main`; `scope-check` exit 0. `npm test` was not re-run at this pulse, because the work order 4 implementer was editing the tree. The evidence is `npm run gates` at `3c12193`: all six green, `budgets` included. The criteria:
+  - The coupling numbers are on § 7: `privateReach` 89, `anyAnnotations` 80, `testPrivateReach` 232 (`node scripts/budgets.mjs` at `3c12193`). Partial; the exit bar is 0 / 70 / 0.
+  - `coreLines` is 35,897 against 37,000. Running table: WO1 +48 (plan +30), WO2 +52 (+35), WO3 +96 (−5; +95 from the stash, plus 1 line from `162a987`'s `lib/site-helpers.js` change, inferred from `git diff 5706ffc 3c12193 --stat -- lib`).
+  - Fleet, main against `3c12193`: six of six identical, 0 pages changed and 0 files differ on each; no `.env` left.
+  - Codex: no P1/P2 on work order 3, with both P3s applied in `3c12193` and `2acf30a`.
+
+  **Eyeball: looked, by the advisor** (the operator's choice), on the plan's "Amended 2026-11-30" section. The numbers match what was signed. Three findings, to be fixed after the work order 4 handback, because the implementer is writing in the same file: the ceiling's lifetime was the session's reading (now settled by the operator, above); the heading credits the operator with notes the session wrote; and the `page()` spy stop is wider than the plan's, so it must say it is an addition. The body's 35,703 and 35,803 also need inline "amended" markers.
+
+  **Offer:** work order 1's `await null` in `watch.test.js`. The operator kept it.
+
+  **Open items:**
+  - _Done here:_ the advisor's three plan fixes and the markers; the two work order 9 fixes added to that order's steps. Both after the work order 4 handback.
+  - _Asked, at the close:_ `/security-review`, and when the drive-letter fix ships.
+  - _Out:_ DML-567 for learna-kiss and medulla, and rotating the Orchard token. Both are outside this repository.
+
+  Decision: **continue** with work order 4.
 
 ---
 
