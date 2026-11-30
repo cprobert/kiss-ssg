@@ -17,7 +17,7 @@ Decide which of a build's own `<script src>` and `<link href>` references, writt
 
 ## Depended on by
 
-`lib/build-finish.js` `checkPageIntegrity`, called by `Kiss._checkIntegrity()` in the settle after the cache headers and before the packages: every byte the pages load is final by then (minified on the copy, purged and encoded earlier in the settle), and a failing build packs nothing. Each mismatch is a `_failures` entry `<integrity>` whose message names the reference, the page and the three ways out (`*.min.js`/`*.min.css`, `assets.minify: false`, or the hash of the written file).
+`lib/build-finish.js` `checkPageIntegrity(state)`, the `integrity` step of `SETTLE_STEPS`, after the cache headers and before the packages: every byte the pages load is final by then (minified on the copy, purged and encoded earlier in the settle), and a failing build packs nothing. Each mismatch is a `failures.list` entry `<integrity>` whose message names the reference, the page and the three ways out (`*.min.js`/`*.min.css`, `assets.minify: false`, or the hash of the written file).
 
 ## Non-obvious behavior
 

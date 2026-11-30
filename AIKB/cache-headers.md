@@ -33,7 +33,7 @@ Cache headers for the files kiss content-hashed: say, in the encoding the site's
 
 ## Depended on by
 
-- `lib/build-finish.js` `writeHostCacheHeaders`, which `Kiss._writeCacheHeaders()` calls at the top of `complete()`'s settle path, after the consent client and before the packages. It is latched on `_cacheHeadersRun` and reset in `lib/rebuild.js` per build. Its result becomes `report().cacheHeaders`, appended after `consent` (`AIKB/build-report.md`).
+- `lib/build-finish.js` `writeHostCacheHeaders`, the `cacheHeaders` step of `SETTLE_STEPS` in `complete()`'s settle path, after the consent client and before the integrity check and the packages. It is latched on `build.runs.cacheHeaders` and reset per build by a replay's `resetBuild`. Its result becomes `report().cacheHeaders`, appended after `consent` (`AIKB/build-report.md`).
 - `lib/config.js`: `CACHE_HEADER_FORMATS`, for `CACHE_HEADER_FORMAT_NAMES` and the format check.
 - `lib/kiss.js` re-exports `renderCacheHeadersJson`, `renderHeadersBlock` and `renderFirebaseCacheHeaders`, so a custom writer composes an encoding rather than reimplementing one: the redirect renderers' reason (`AIKB/redirects.md`).
 

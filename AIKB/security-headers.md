@@ -25,7 +25,7 @@ A light, opt-in set of security headers, in the encoding the site's host reads: 
 
 ## Depended on by
 
-`lib/build-finish.js` `writeHostCacheHeaders`, which runs it straight after the cache-header write, in the same latched run (`_cacheHeadersRun`, reset in `lib/rebuild.js`), so a rebuild resets both together. A write failure is pushed onto `_failures` as `<security-headers>` and fails the build. `lib/config.js` declares and checks the key.
+`lib/build-finish.js` `writeHostCacheHeaders`, which runs it straight after the cache-header write, in the same latched run (`build.runs.cacheHeaders`, reset by a replay's `resetBuild`), so a rebuild resets both together. A write failure is pushed onto `failures.list` as `<security-headers>` and fails the build. `lib/config.js` declares and checks the key.
 
 ## Non-obvious behavior
 

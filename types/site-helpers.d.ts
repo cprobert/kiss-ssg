@@ -5,7 +5,7 @@
  *
  * Posix-normalised, like every other path kiss hands out: `path.resolve`
  * returns native separators, and this one is compared against a watcher event
- * and reported in `_failures[].buildTo`. A backslash in either is a path that
+ * and reported in `failures.list[].buildTo`. A backslash in either is a path that
  * matches nothing and a failure a consumer cannot grep for.
  *
  * @param {string|null|undefined} folder

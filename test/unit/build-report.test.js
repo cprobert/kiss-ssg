@@ -12,7 +12,7 @@ import path from 'node:path'
 
 const manifest = (entries) => ({ toObject: () => entries })
 
-// A stack entry, as `Kiss._preparePage` builds it: the `KissPage` it carries is
+// A stack entry, as `preparePage` builds it: the `KissPage` it carries is
 // where the report reads the output hash from.
 const page = (view, buildTo, hash = null) => ({ view, buildTo, page: { hash } })
 const failure = (view, buildTo, message) => ({

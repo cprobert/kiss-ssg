@@ -21,11 +21,11 @@ object with only the declared parts. One step calls another directly (`swapIn(st
 ## Public interface
 
 - `stagingSiblings(target)` → `{ stagingDir, oldDir }` — `<target>.kiss-staging-<pid>-<random>`
-  and `<target>.kiss-old-<same suffix>`. Called by `Kiss._setupFolders()`.
+  and `<target>.kiss-old-<same suffix>`. Called by `setupFolders()` (`lib/kiss.js`).
 - `writeRoot(state)` / `writeConfig(state)` — the folder this build writes into, and `config`
   with `folders.build` pointed at it (the same object as `config` when nothing is staged). Every
   writer in `lib/` calls these; config itself is never repointed.
-- `sweepStaleSiblings(state)` — called by `Kiss._setupFolders()`.
+- `sweepStaleSiblings(state)` — called by `setupFolders()`.
 - `stagedPath(state, target, directory)` — called by `lib/asset-copy.js` and `lib/rebuild.js`. It decides "inside the build folder" by
   `path.relative`, as `reportedPath` does, so on Windows a target in another case still follows
   the build into staging; until the third review (2026-11-08) it was a case-sensitive text prefix,
@@ -108,14 +108,14 @@ objects. And `node:path`.
 
 ## Depended on by
 
-`lib/kiss.js` (the constructor, `_setupFolders`, `complete()`, `close()` and the writers),
+`lib/kiss.js` (the constructor, `setupFolders`, `complete()`, `close()` and the writers),
 `lib/build-finish.js` (`writeRoot`, `writeConfig`, `toReportedPath`), `lib/page-registry.js`
 (`writeRoot`, `unstageText`), `lib/asset-copy.js` and `lib/rebuild.js` (`stagedPath`).
 
 ## Non-obvious behavior
 
 - **`cleanBuild: 'atomic'` builds into a staging sibling and swaps it in on success.**
-  `Kiss._setupFolders()` keeps the folder the consumer asked for in `staging.buildTarget` and sets
+  `setupFolders()` keeps the folder the consumer asked for in `staging.buildTarget` and sets
   `staging.stagingDir` from `stagingSiblings()`, which `writeRoot` and `writeConfig` follow, so every
   write path lands there with no further plumbing; the real folder is not touched at all until the
   swap, and `config.folders.build` is never repointed (`AIKB/kiss.md`, the write-root bullet).

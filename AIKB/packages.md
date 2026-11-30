@@ -27,7 +27,7 @@ It knows nothing about `Kiss`: `build-finish.js` hands it the projected stack an
 
 ## Depended on by
 
-`lib/build-finish.js`'s `writeLearningPackages()`, called at the top of `complete()`'s settle path beside `_redirects` (`Kiss._writePackages()`); its result is the report's `packages` key (`AIKB/build-report.md`). `lib/page-registry.js` imports `PACKAGE_ID`.
+`lib/build-finish.js`'s `writeLearningPackages(state)`, the `packages` step of `SETTLE_STEPS` in `complete()`'s settle path, after `_redirects` and the integrity check; its result is the report's `packages` key (`AIKB/build-report.md`). `lib/page-registry.js` imports `PACKAGE_ID`.
 
 ## Non-obvious behavior
 
