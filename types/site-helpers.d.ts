@@ -119,6 +119,18 @@ export function loadSiteHelpers(folder: string | null | undefined, { kiss, logge
     error?: Error;
 }>;
 /**
+ * Imports `config.folders.helpers`' entry and registers what it exports.
+ * A folder that is not there is the ordinary case and says nothing; a
+ * folder that fails to load is a build failure, recorded as
+ * `<site helpers>` so `complete()` rejects rather than shipping a site
+ * whose templates silently lost their helpers.
+ *
+ * @param {Pick<BuildState, 'site'|'staging'|'failures'|'render'|'assets'|'build'>} state
+ * @param {boolean} [fresh] bust the module caches (a watch reload)
+ * @returns {Promise<void>}
+ */
+export function reloadSiteHelpers(state: Pick<BuildState, "site" | "staging" | "failures" | "render" | "assets" | "build">, fresh?: boolean): Promise<void>;
+/**
  * Imports `<folders.helpers>/index.js` and calls its `registerHelpers` export
  * (or its default) with the `Kiss` instance.
  *
@@ -169,3 +181,4 @@ export type OwnedHelper = {
     name: string;
     prior: import("handlebars").HelperDelegate | undefined;
 };
+export type BuildState = import("./build-state.js").BuildState;

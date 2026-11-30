@@ -115,7 +115,7 @@ describe('a failure the replay cannot re-derive', () => {
 
   // The other half: carrying must not strand a failure that HAS been fixed.
   // Each carried kind is cleared by its own producer — `copyAssets` by the
-  // prefix that names the copy, `_loadHelpers` by the `<site helpers>` name —
+  // prefix that names the copy, `reloadSiteHelpers` by the `<site helpers>` name —
   // and the edit that fixes the file is what runs that producer again.
   it('clears once the stylesheet compiles again', async () => {
     site = await makeSite({
@@ -248,8 +248,8 @@ describe('a failure the replay cannot re-derive', () => {
     await kiss.complete()
     // Failure retries remain separate from restoration registrations, which
     // live while a copy has output producers that a page could shadow.
-    expect(kiss._sassFailures.size).toBe(0)
-    expect(kiss._assetCopies.size).toBe(0)
+    expect(stateOf(kiss).assets.sassFailures.size).toBe(0)
+    expect(stateOf(kiss).assets.copies.size).toBe(0)
   })
 
   // The copy key is canonicalised through `realpath`, not just resolved,
@@ -315,7 +315,7 @@ describe('a failure the replay cannot re-derive', () => {
       kiss.copyAssets(`${site.root}/vendor`, `${site.root}/OUT`)
       kiss.scan().generate()
       await expect(kiss.complete()).rejects.toThrow()
-      expect(kiss._sassFailures.size).toBe(1)
+      expect(stateOf(kiss).assets.sassFailures.size).toBe(1)
 
       await site.touch('vendor/css/lib.scss', 'body { color: red; }')
       kiss.copyAssets(`${site.root}/vendor`, `${site.root}/out`)
@@ -578,7 +578,7 @@ describe('a failure the replay cannot re-derive', () => {
     await expect(kiss.complete()).rejects.toThrow()
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(1)
     // The registration the replay needs is still there.
-    expect(kiss._assetCopies.size).toBe(1)
+    expect(stateOf(kiss).assets.copies.size).toBe(1)
 
     await site.touch('vendor/css/lib.scss', 'body { color: red; }')
     await kiss._replay().catch(() => {})
@@ -587,7 +587,7 @@ describe('a failure the replay cannot re-derive', () => {
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
   })
 
-  // `_assetCopies` is what a replay re-runs, and a replay happens later. A
+  // `assets.copies` is what a replay re-runs, and a replay happens later. A
   // relative path recorded as written is re-resolved against whatever the
   // working directory is by then.
   it('replays a relative copy against the directory it was registered in', async () => {
@@ -686,7 +686,7 @@ describe('a failure the replay cannot re-derive', () => {
       await waitFor(() =>
         stateOf(kiss).failures.list.some((f) => f.view === '<site helpers>'),
       )
-      await kiss._helpersReady
+      await stateOf(kiss).render.helpersReady
       expect(kiss.report().ok).toBe(false)
     })
 

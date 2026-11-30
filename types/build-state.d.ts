@@ -64,6 +64,12 @@
  * @property {DependencyGraph} graph which pages rendered which partials, learned from rendering. Read by `handleChange` to scope a partial edit; cleared by a replay, never replaced, because the partials hold it
  * @property {Map<string, string>} bannerTexts each consent banner's text, by hash
  * @property {ReturnType<typeof createImageIndex>} imageIndex what this build's `{{image}}` calls asked for (`lib/images.js`), reset when a replay starts a new build. One object for the life of the instance, because the helpers hold it
+ * @property {string[]} partialNames the names the last `registerPartials()` pass registered, so the next one can unregister whatever has since left disk: Handlebars keeps a registration forever otherwise
+ * @property {Map<string, Error>} transformFailures the extensions whose `setup` failed. Shared with every registered partial, which reads it when it renders: registration is synchronous, the setups settle later, and a page renders only after they have
+ * @property {import('./site-helpers.js').OwnedHelper[]} siteHelpers what the site's own registrar registered on its last load, as `{ name, prior }` pairs, so a reload can undo exactly what that load did — restoring what each registration displaced rather than deleting the name. A kiss built-in the registrar overrode is displaced, not owned, and deleting it silently removed the built-in
+ * @property {string[]} builtinHelperNames the helper names kiss itself registered, snapshotted before the site's own registrar can run. Overriding one of these is a legitimate thing for a site to do; re-registering anything else that is already there means the registrar has been run twice
+ * @property {Promise<void>} helpersReady the site's own helpers, imported and registered by kiss, awaited by `generate()`. Never rejects
+ * @property {Promise<void>} transformsReady every partial transform's `setup`, run once from the constructor and awaited by `generate()` like the helpers. Never rejects
  */
 /**
  * One build's work. A replay starts a new one.
@@ -95,6 +101,10 @@
  * @property {Set<string>} imageOutputs every variant the last encode wrote, absolute: the next one removes those no page asks for any more
  * @property {{sourceDir: string, targetDir: string, directory: string}} defaultCopy the default asset copy, `folders.assets` → `folders.build`, resolved in the directory of construction
  * @property {Set<string>} copySources every source folder this instance has been asked to copy, resolved: the default asset copy and each `.copyAssets()`. `kiss-ssg images` reads it so a photo in a folder only copied still keeps the width this instance's `{{image}}` recipe needs
+ * @property {ReturnType<typeof import('./pipeline.js').createPipeline>|null} pipeline the site's `config.assets.pipeline`. The object owns the watch processes too, so it outlives one build and is torn down in close()
+ * @property {Map<string, Set<any>>} sassFailures the Sass failures each `.copyAssets()` owns, keyed on its resolved (source, target) pair and holding the very objects it pushed onto `failures.list`. A copy clears exactly what it recorded last time before recording this time — see `copyAssets()` for why identity cannot be a prefix of the view string
+ * @property {Map<string, { sourceDir: string, targetDir: string }>} copies the `.copyAssets()` calls whose stylesheets have an outstanding failure (and only those: `lib/asset-copy.js` drops a copy's entry once it compiles cleanly), keyed the same way and holding the arguments as the caller gave them — the UNSTAGED target, so a replay re-applies staging rather than baking in a staging path that has since been promoted
+ * @property {Map<string, {sourceDir: string, targetDir: string}>} restorable the copies whose owner still has a producer in the output registry, so a released page claim can restore them
  */
 /**
  * @typedef {Object} WatchPart
@@ -165,7 +175,7 @@ export function clearPageFailure(state: Pick<BuildState, "failures">, entry: Sta
  *
  * The bar is that the failure must still be TRUE after a replay — which is
  * satisfied either by a producer that re-checks it (`copyAssets`,
- * `_loadHelpers`) or by one whose failure is terminal and can never stop
+ * `reloadSiteHelpers`) or by one whose failure is terminal and can never stop
  * being true (`<dev server>`: startup runs once and nothing
  * retries it). An earlier version of this block said only the first half,
  * which made the one deliberate terminal case read as a mistake.
@@ -379,6 +389,30 @@ export type RenderPart = {
      * what this build's `{{image}}` calls asked for (`lib/images.js`), reset when a replay starts a new build. One object for the life of the instance, because the helpers hold it
      */
     imageIndex: ReturnType<typeof createImageIndex>;
+    /**
+     * the names the last `registerPartials()` pass registered, so the next one can unregister whatever has since left disk: Handlebars keeps a registration forever otherwise
+     */
+    partialNames: string[];
+    /**
+     * the extensions whose `setup` failed. Shared with every registered partial, which reads it when it renders: registration is synchronous, the setups settle later, and a page renders only after they have
+     */
+    transformFailures: Map<string, Error>;
+    /**
+     * what the site's own registrar registered on its last load, as `{ name, prior }` pairs, so a reload can undo exactly what that load did — restoring what each registration displaced rather than deleting the name. A kiss built-in the registrar overrode is displaced, not owned, and deleting it silently removed the built-in
+     */
+    siteHelpers: import("./site-helpers.js").OwnedHelper[];
+    /**
+     * the helper names kiss itself registered, snapshotted before the site's own registrar can run. Overriding one of these is a legitimate thing for a site to do; re-registering anything else that is already there means the registrar has been run twice
+     */
+    builtinHelperNames: string[];
+    /**
+     * the site's own helpers, imported and registered by kiss, awaited by `generate()`. Never rejects
+     */
+    helpersReady: Promise<void>;
+    /**
+     * every partial transform's `setup`, run once from the constructor and awaited by `generate()` like the helpers. Never rejects
+     */
+    transformsReady: Promise<void>;
 };
 /**
  * One build's work. A replay starts a new one.
@@ -509,6 +543,28 @@ export type AssetsPart = {
      * every source folder this instance has been asked to copy, resolved: the default asset copy and each `.copyAssets()`. `kiss-ssg images` reads it so a photo in a folder only copied still keeps the width this instance's `{{image}}` recipe needs
      */
     copySources: Set<string>;
+    /**
+     * the site's `config.assets.pipeline`. The object owns the watch processes too, so it outlives one build and is torn down in close()
+     */
+    pipeline: ReturnType<typeof import("./pipeline.js").createPipeline> | null;
+    /**
+     * the Sass failures each `.copyAssets()` owns, keyed on its resolved (source, target) pair and holding the very objects it pushed onto `failures.list`. A copy clears exactly what it recorded last time before recording this time — see `copyAssets()` for why identity cannot be a prefix of the view string
+     */
+    sassFailures: Map<string, Set<any>>;
+    /**
+     * the `.copyAssets()` calls whose stylesheets have an outstanding failure (and only those: `lib/asset-copy.js` drops a copy's entry once it compiles cleanly), keyed the same way and holding the arguments as the caller gave them — the UNSTAGED target, so a replay re-applies staging rather than baking in a staging path that has since been promoted
+     */
+    copies: Map<string, {
+        sourceDir: string;
+        targetDir: string;
+    }>;
+    /**
+     * the copies whose owner still has a producer in the output registry, so a released page claim can restore them
+     */
+    restorable: Map<string, {
+        sourceDir: string;
+        targetDir: string;
+    }>;
 };
 export type WatchPart = {
     /**

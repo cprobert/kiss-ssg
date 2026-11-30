@@ -4,40 +4,48 @@
 
 The build's asset copies as the engine runs them: one queued `copyAssets` run (`lib/assets.js`)
 per registration, and the bookkeeping around it — the `<sass: …>` failures each copy owns, the
-registrations a replay re-runs, and the copies a released page claim can restore. `lib/assets.js`
-is the copy itself and knows nothing of the instance; this module is what ties a copy to a build.
+registrations a replay re-runs, and the copies a released page claim can restore — and the
+`config.assets.pipeline` run queued ahead of them. `lib/assets.js` is the copy itself and knows
+nothing of the state; this module is what ties a copy to a build.
 
-`copyAssetFolder(kiss, …)` takes the `Kiss` instance and reads its state at call time. The state
-stays on `Kiss` — `_sassFailures`, `_assetCopies`, `_restorableAssets`
-— and `Kiss._copyAssets()` is a one-line delegator to it. The asset
-manifest, the output registry, the default copy's target (`assets.defaultCopy`), every source
-folder asked for (`assets.copySources`, resolved at the call, which `kiss-ssg images` reads), the
-staging folder, the failure list and the queue are read from the build state
-(`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`, `stateOf(kiss).failures.list`,
-`stateOf(kiss).build.assetQueue` and `.promises`; `AIKB/build-state.md`), and a failure is marked
-with `carry(stateOf(kiss), …)` from `lib/build-state.js`. The report is refreshed by calling
-`refreshReport(stateOf(kiss))` from `lib/build-finish.js` directly.
+Each function takes the build state as a `Pick` of the parts it reads (`AIKB/build-state.md`), and
+`Kiss._copyAssets()` is a one-line delegator passing `stateOf(this)`. The bookkeeping is in
+`state.assets`: `sassFailures`, `copies` and `restorable`, beside the asset manifest, the output
+registry, the default copy (`defaultCopy`), every source folder asked for (`copySources`, resolved
+at the call, which `kiss-ssg images` reads) and the pipeline (`pipeline`). The config and logger
+are `state.site`'s, as captured at construction. The staging folder, the failure list and the
+queue are read through `stagedPath(state, …)`, `state.failures.list` and `state.build.assetQueue`
+and `.promises`; a failure is marked with `carry(state, …)` from `lib/build-state.js`, and the
+report is refreshed by calling `refreshReport(state)` from `lib/build-finish.js` directly.
 
 ## Public interface
 
-- `copyAssetFolder(kiss, sourceDir, targetDir, watch = false, directory = process.cwd())` → the
+- `copyAssetFolder(state, sourceDir, targetDir, watch = false, directory = process.cwd())` → the
   queued run (a promise of `lib/assets.js`'s result). The body of `Kiss._copyAssets()`; the public
   `.copyAssets()`, the default copy and the watch re-copies all arrive here. `watch` keeps the run
   off `build.promises`; `directory` is what relative paths resolve against (below).
+- `queuePipeline(state)` → chains one run of the `config.assets.pipeline` steps onto
+  `build.assetQueue` and pushes it onto `build.generating`; nothing when no pipeline was created or
+  no step is configured. Called by `Kiss._start()` before the default copy, and by the replay
+  (`lib/rebuild.js`) when a step is configured. Each run reads its environment through the
+  module's own `pipelineEnv(state)` at the moment it runs (below).
 - `assetCopyKey(sourceDir, targetDir)` → a copy's identity: the canonicalised `(source, target)`
   pair joined by `\u0000`, or `null` when either half is missing (`folders.assets: null`). Also
-  imported by `lib/kiss.js`'s `_replay()`, which re-runs a registered copy by this key.
+  imported by the replay (`replaySession`, `lib/rebuild.js`), which re-runs a registered copy by
+  this key.
 - `canonical(path)` → `path` canonicalised through `realpathSync.native` as far as it exists, with
   the rest re-appended.
 
 ## Depends on
 
 `fs-extra` (`realpathSync.native`), `node:path`, `./utils.js` (`posixPath`), `./assets.js`
-(`copyAssets`, `assetCopyOwner`), `./build-finish.js` (`refreshReport`).
+(`copyAssets`, `assetCopyOwner`), `./build-state.js` (`carry`), `./staging.js` (`stagedPath`,
+`writeRoot`), `./build-finish.js` (`refreshReport`).
 
 ## Depended on by
 
-`lib/kiss.js` — `_copyAssets()` delegates to `copyAssetFolder`; `_replay()` uses `assetCopyKey`.
+`lib/kiss.js` — `_copyAssets()` delegates to `copyAssetFolder`; `_start()` calls `queuePipeline`.
+`lib/rebuild.js` — the replay calls `queuePipeline` and uses `assetCopyKey`.
 
 ## Non-obvious behavior
 
@@ -57,7 +65,7 @@ with `carry(stateOf(kiss), …)` from `lib/build-state.js`. The report is refres
   between `new Kiss()` and its first call still copies its own assets into its own build folder.
   The source, the target, the label and both `stagedPath` translations use it; an explicit
   `.copyAssets()` passes nothing.
-- **A copy owns its Sass failures by object identity**, through `_sassFailures`, a `Map` keyed on
+- **A copy owns its Sass failures by object identity**, through `assets.sassFailures`, a `Map` keyed on
   `assetCopyKey`. Two asset roots can each hold `css/theme.scss`, and a prefix match on the view
   string let a parent root's copy clear a nested root's unresolved failure (measured: a stylesheet
   that could not be written at all, on a build reporting `ok: true`). Each run clears exactly the
@@ -77,10 +85,16 @@ with `carry(stateOf(kiss), …)` from `lib/build-state.js`. The report is refres
   `canonical` walks up to the deepest existing ancestor for the same reason: a plain `realpath`
   with a `resolve` fallback keys one copy two ways across the folder's creation (reproduced through
   a symlinked parent, and on Windows with a case-different one).
-- **The registration (`_assetCopies`) exists exactly while a failure does**, because a replay
+- **The registration (`assets.copies`) exists exactly while a failure does**, because a replay
   re-runs a copy only to re-check one; both maps are pruned together on a clean run, so a
   long-lived process copying into a fresh destination each run does not grow them for ever.
-- **`report()` is refreshed after every copy** (`refreshReport(stateOf(kiss))`): an asset re-copy changes
+- **`report()` is refreshed after every copy** (`refreshReport(state)`): an asset re-copy changes
   `failures.list` and settles no build, so nothing else would.
-- `_restorableAssets` records a copy whose owner still has a producer in the output registry, so a
+- `assets.restorable` records a copy whose owner still has a producer in the output registry, so a
   replay's orphan sweep can restore an asset a released page claim had overwritten.
+- **A pipeline step's environment is read per run, not captured once.** `pipelineEnv(state)` gives
+  `KISS_BUILD` (`writeRoot(state)`), `KISS_ASSETS` and `KISS_DEV`, and `queuePipeline` calls it
+  inside the queued run: a staged build's write root becomes the real folder the moment
+  `complete()` promotes it, and `KISS_BUILD` names the staging folder while one is active, on
+  purpose, so a tool's output lands in the build being staged. Ordering, outputs and failures are
+  in `AIKB/kiss.md` (the `config.assets.pipeline` bullets) and `AIKB/pipeline.md`.

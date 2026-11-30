@@ -467,47 +467,6 @@ declare class Kiss {
      */
     constructor(config?: KissConfigInput);
     /** @private */
-    private _partialNames;
-    /** @private @type {Promise<void>} */
-    private _helpersReady;
-    /** @private @type {Promise<void>} */
-    private _transformsReady;
-    /** @private @type {Map<string, Error>} */
-    private _transformFailures;
-    /**
-     * What the site's own registrar registered on its last load, as
-     * `{ name, prior }` pairs, so a reload can undo exactly what that load did
-     * — restoring what each registration displaced rather than deleting the
-     * name. A kiss built-in the registrar overrode is displaced, not owned, and
-     * deleting it silently removed the built-in.
-     *
-     * @type {import('./site-helpers.js').OwnedHelper[]}
-     * @private
-     */
-    private _siteHelpers;
-    /**
-     * The helper names kiss itself registered, snapshotted before the site's
-     * own registrar can run. Overriding one of these is a legitimate thing for
-     * a site to do; re-registering anything else that is already there means
-     * the registrar has been run twice.
-     *
-     * @type {string[]}
-     * @private
-     */
-    private _builtinHelperNames;
-    /**
-     * @type {Map<string, Set<any>>}
-     * @private
-     */
-    private _sassFailures;
-    /**
-     * @type {Map<string, { sourceDir: string, targetDir: string }>}
-     * @private
-     */
-    private _assetCopies;
-    /** @private @type {Map<string, {sourceDir: string, targetDir: string}>} */
-    private _restorableAssets;
-    /** @private */
     private _unswept;
     /** @private */
     private _pendingReplay;
@@ -519,8 +478,6 @@ declare class Kiss {
     private _watcher;
     /** @private */
     private _devServer;
-    /** @private @type {ReturnType<typeof createPipeline>|null} */
-    private _pipeline;
     /** @type {KissConfig} */
     config: KissConfig;
     logger: any;
@@ -549,32 +506,6 @@ declare class Kiss {
      * @returns {string[]} the names now registered
      */
     registerPartials(): string[];
-    /**
-     * Runs every partial transform's `setup` once (`config.transforms`). A
-     * failure is recorded as `<transform .ext>` and carried across a replay —
-     * a setup is never re-run, so it stays true — and every page that calls a
-     * partial of that extension fails, naming it.
-     *
-     * @returns {Promise<void>}
-     * @private
-     */
-    private _setupTransforms;
-    /**
-     * Imports `config.folders.helpers`' entry and registers what it exports.
-     * A folder that is not there is the ordinary case and says nothing; a
-     * folder that fails to load is a build failure, recorded as
-     * `<site helpers>` so `complete()` rejects rather than shipping a site
-     * whose templates silently lost their helpers.
-     *
-     * @param {boolean} [fresh] bust the module caches (a watch reload)
-     * @returns {Promise<void>}
-     * @private
-     */
-    private _loadHelpers;
-    /** @private */
-    private _pipelineEnv;
-    /** @private */
-    private _queuePipeline;
     /**
      * Compiles every `*.scss`/`*.sass` under `sourceDir` to a sibling `.css` and
      * copies everything else straight through. Runs once at the first call for

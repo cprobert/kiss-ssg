@@ -12,12 +12,12 @@ It also holds the body of `watch()`, which wires `lib/watcher.js`'s callbacks to
 
 Every function takes the `Kiss` instance and reads its state at call time. The state stays on
 `Kiss` — `_pendingReplay`, `_pendingTargets`, `_pendingAssets`,
-`_watcher`, `_helpersReady`, `_transformsReady`, `_unswept`, and the rest of what a replay resets — and each
+`_watcher`, `_unswept`, and the rest of what a replay resets — and each
 private method on `Kiss` is a one-line delegator to the function here. **This is the module the
 late-binding rule exists for**: tests spy on or replace `_reload`, `_rebuild`, `_replay`,
 `_requestReplay`, `_requestRebuild` and `registerPartials` on the instance, call
 `_handleChange`, `_runRebuildQueue` and `_rebuild` directly, and overwrite `_pendingReplay`,
-`_helpersReady` and `_watcher` mid-test. So every call here goes through the instance —
+`render.helpersReady` and `_watcher` mid-test. So every call here goes through the instance —
 `kiss._replay()`, `kiss.registerPartials()`, `kiss.generate()`, never the function behind it —
 and the closures handed to `createWatcher` call `kiss._handleChange(…)` at event time. What has
 moved into the build state (`AIKB/build-state.md`) is read through `stateOf(kiss)` at the point of
@@ -28,8 +28,11 @@ asset manifest, and the `failures` part (a replay keeps only `failures.carried` 
 scanned set, the scan and replay flags, the standing output requests), the `build` part (the
 queues, `stack`, `idIndex`, `idNoticed`, `startedAt`, `debugWritten`, `report`,
 `pipelineResults`, `paths.*`, `results.*`, `runs.*` and the `redirects*` fields),
-`render.graph`, `render.imageIndex`, `assets.defaultCopy` and `watch.inFlight` (the queue's
-in-flight slot). A replay still resets each of those `build` fields by hand, one line each, until
+`render.graph`, `render.imageIndex`, `render.helpersReady` and `render.transformsReady`,
+`assets.defaultCopy`, `assets.sassFailures`, `assets.copies` and `assets.restorable`, and
+`watch.inFlight` (the queue's in-flight slot). Two calls go straight to a satellite: the replay
+runs `queuePipeline(stateOf(kiss))` (`lib/asset-copy.js`), and the helpers watcher chains
+`reloadSiteHelpers(stateOf(kiss), true)` (`lib/site-helpers.js`) onto `render.helpersReady`. A replay still resets each of those `build` fields by hand, one line each, until
 work order 7 wires `freshBuild()` in. It re-registers each page with
 `registerPage(stateOf(kiss), …)` from `lib/page-registry.js`, which is what the old private
 `_page()` did; the default copy's re-copy target goes through `stagedPath(stateOf(kiss), …)`.
@@ -56,7 +59,8 @@ Each is the body of the `Kiss` method named beside it:
 
 `fs-extra`, `node:path`, `./utils.js` (`posixPath`, `isInside`), `./partials.js`
 (`partialNameFor`), `./watcher.js` (`createWatcher`), `./site-helpers.js`
-(`isActiveHelpersEntry`), `./asset-copy.js` (`assetCopyKey`), `./markdown-copy.js`
+(`isActiveHelpersEntry`, `reloadSiteHelpers`), `./asset-copy.js` (`assetCopyKey`,
+`queuePipeline`), `./markdown-copy.js`
 (`markdownCopyPath`), `./build-finish.js` (`runLinkCheck`, `runAudit`, `refreshReport`).
 
 ## Depended on by
@@ -89,10 +93,10 @@ Each is the body of the `Kiss` method named beside it:
 - A replay re-runs `llms()` on the same rule and right after the sitemap, from `registry.requests.llms` — an entry's title, description or URL can all change with a model or controller edit, so a stale `llms.txt` is exactly as wrong as a stale `sitemap.xml` was.
 - A replay re-runs `feed()` too, from `registry.requests.feed`, immediately after the `llms()` re-issue and on the same rule. A feed item's title, description, date and URL all come from the same options a model or controller edit rewrites, so the three registry-derived files (`sitemap.xml`, `llms.txt`, the feed) are re-issued as one block and can never be a rebuild apart. `registry.requests.feed` is the one of the three fields `_replay()` does **not** reset — it is the standing request, not the result; `build.paths.feed` is reset beside `build.paths.llms`.
 - A replay re-runs `sitemap()` when one was ever requested: `sitemap()` records `registry.requests.sitemap = { options, callback }` (idempotent — the replay's own call re-records the same request), and `_replay()` re-issues it right after `generate()` so `complete()` drains it and `sitemap.xml` matches the new stack. v1 (and v2 before this) left `sitemap.xml` stale after a slug change in watch mode. Like the `generate` callback, the `sitemap` callback re-fires on every watch rebuild — once per replay, with that rebuild's `urls`, not just on the original call.
-- **A scoped re-render waits for readiness first.** `rebuildEntries` awaits `_helpersReady` and `_transformsReady` before it renders anything, the two promises `generate()` also awaits.
-  - **`_helpersReady`**: a helper reload removes the old registrations before it awaits the registrar, and a page edit landing in that window rendered against the gap.
-  - **`_transformsReady`**: a page edited while a `config.transforms` setup was still pending rendered before its transform could (Codex, 2026-11-14).
-  - **Neither rejects.** `_loadHelpers` and `_setupTransforms` record a failure rather than throwing, so the await is pure ordering. `test/integration/partial-transforms.test.js` pins the transforms half.
+- **A scoped re-render waits for readiness first.** `rebuildEntries` awaits `render.helpersReady` and `render.transformsReady` before it renders anything, the two promises `generate()` also awaits.
+  - **`render.helpersReady`**: a helper reload removes the old registrations before it awaits the registrar, and a page edit landing in that window rendered against the gap.
+  - **`render.transformsReady`**: a page edited while a `config.transforms` setup was still pending rendered before its transform could (Codex, 2026-11-14).
+  - **Neither rejects.** `reloadSiteHelpers` and `runTransformSetups` record a failure rather than throwing, so the await is pure ordering. `test/integration/partial-transforms.test.js` pins the transforms half.
 - Watcher rebuilds are fire-and-forget from the watcher's point of view — nothing awaits what `_handleChange` returns — but they are still _tracked_: `_rebuild(entries)` pushes each `page.generate().catch(() => {})` onto `build.generating` (caught there because `KissPage.generate()` now rethrows, and it has already logged; a scoped rebuild must not turn into an unhandled rejection or a `complete()` failure), so a replay's `allSettled` waits for it and `complete()` drains it. `build.generating` accumulates one entry per re-rendered page until the next replay resets the array.
 - **All rebuild work goes through one serial queue** (`_runRebuildQueue()`): one in-flight slot and one pending slot, where the pending slot is a set of scoped targets (stack entries to re-render) plus a "replay" bit. `_requestReplay()` sets the bit and clears the set — a replay rebuilds everything, so it supersedes every scoped rebuild — and returns the in-flight promise, so N rapid watcher events (save-all, a formatter, a branch switch) produce at most one in-flight run plus one follow-up and the last replay reads the newest files. `_requestRebuild(entries)` adds to the set, or is a no-op while the bit is set. Two rebuilds must never overlap, for two distinct reasons: `_replay()` resets `build.stack` synchronously, so two replays interleaved would let the older one's still-pending chains fill the new stack and the newer pages — the ones carrying the newest edit — would be rejected by `preparePage`'s `buildTo` dedupe with a `Page already processed` error, leaving stale output; and scoped work in flight when a replay starts re-renders from a stack the replay is about to discard. Two scoped rebuilds racing each other are the same hazard in miniature, which is why the queue covers both kinds rather than only replays. The follow-up run is _not_ chained into the returned promise (the `.finally()` callback returns `undefined`), so awaiting `_requestReplay()` waits only for the run that was in flight. Errors from either kind of run are caught and logged as `Error rebuilding site`.
 - **Live reload is issued from here, once per settled build**, because nothing watches the build folder any more (review finding F-E4 — see `AIKB/dev-server.md` for what was removed and why). `_reload(changed = '/')` is the single call site of the dev server's `refresh`; it is a no-op when there is no dev server, and it swallows anything the call throws, because a live-reload socket that has gone away must never fail the rebuild that triggered it. There are exactly three places it fires:

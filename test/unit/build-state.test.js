@@ -70,6 +70,12 @@ describe('createBuildState', () => {
           pagesUsing: expect.any(Function),
           reset: expect.any(Function),
         },
+        partialNames: [],
+        transformFailures: new Map(),
+        siteHelpers: [],
+        builtinHelperNames: [],
+        helpersReady: expect.any(Promise),
+        transformsReady: expect.any(Promise),
       },
       assets: {
         outputs: null,
@@ -77,6 +83,10 @@ describe('createBuildState', () => {
         imageOutputs: new Set(),
         defaultCopy: null,
         copySources: new Set(),
+        pipeline: null,
+        sassFailures: new Map(),
+        copies: new Map(),
+        restorable: new Map(),
       },
       build: {
         stack: [],

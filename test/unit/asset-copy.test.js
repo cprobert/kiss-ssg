@@ -11,11 +11,10 @@ import { createAssetManifest } from '../../lib/asset-manifest.js'
 import { OutputRegistry } from '../../lib/output-registry.js'
 import { silentLogger } from '../../lib/logger.js'
 import { resolveConfig } from '../../lib/config.js'
-import { bindState, stateOf } from '../helpers/state.js'
 import { refreshReport } from '../../lib/build-finish.js'
 
-// `copyAssetFolder` calls `refreshReport` directly: stubbed here, as the
-// instance's `_refreshReport` was, so a test can see the copy asked for it.
+// `copyAssetFolder` calls `refreshReport` directly: stubbed here, so a test
+// can see the copy asked for it.
 vi.mock('../../lib/build-finish.js', () => ({ refreshReport: vi.fn() }))
 
 let temp
@@ -27,18 +26,14 @@ afterEach(async () => {
 const makeTemp = async () =>
   (temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-asset-copy-')))
 
-// The state `copyAssetFolder` reads and writes on a Kiss instance, and no more:
-// the fields still on the instance, and the parts of its build state.
-const instance = (build) => {
-  const kiss = {
-    config: resolveConfig({ folders: { src: path.dirname(build), build } }),
-    logger: silentLogger,
-    _sassFailures: new Map(),
-    _assetCopies: new Map(),
-    _restorableAssets: new Map(),
-  }
+// The parts of the build state `copyAssetFolder` reads and writes, and no more.
+const fakeState = (build) => {
   vi.mocked(refreshReport).mockClear()
-  bindState(kiss, {
+  return {
+    site: {
+      config: resolveConfig({ folders: { src: path.dirname(build), build } }),
+      logger: silentLogger,
+    },
     staging: { stagingDir: null },
     failures: { list: [], carried: new WeakSet() },
     assets: {
@@ -46,10 +41,12 @@ const instance = (build) => {
       outputs: new OutputRegistry(silentLogger),
       defaultCopy: { targetDir: build },
       copySources: new Set(),
+      sassFailures: new Map(),
+      copies: new Map(),
+      restorable: new Map(),
     },
     build: { assetQueue: Promise.resolve(), promises: [] },
-  })
-  return kiss
+  }
 }
 
 describe('canonical', () => {
@@ -88,13 +85,13 @@ describe('copyAssetFolder', () => {
     await fs.outputFile(path.join(root, 'a', 'one.txt'), '1')
     await fs.outputFile(path.join(root, 'b', 'two.txt'), '2')
     const build = path.join(root, 'public')
-    const kiss = instance(build)
+    const state = fakeState(build)
 
-    const first = copyAssetFolder(kiss, path.join(root, 'a'), build)
-    const second = copyAssetFolder(kiss, path.join(root, 'b'), build)
+    const first = copyAssetFolder(state, path.join(root, 'a'), build)
+    const second = copyAssetFolder(state, path.join(root, 'b'), build)
 
-    expect(stateOf(kiss).build.assetQueue).toBe(second)
-    expect(stateOf(kiss).build.promises).toEqual([first, second])
+    expect(state.build.assetQueue).toBe(second)
+    expect(state.build.promises).toEqual([first, second])
     await second
     expect(await fs.readFile(path.join(build, 'one.txt'), 'utf8')).toBe('1')
     expect(await fs.readFile(path.join(build, 'two.txt'), 'utf8')).toBe('2')
@@ -103,14 +100,14 @@ describe('copyAssetFolder', () => {
   it('keeps a watch copy off build.promises', async () => {
     const root = await makeTemp()
     await fs.outputFile(path.join(root, 'a', 'one.txt'), '1')
-    const kiss = instance(path.join(root, 'public'))
+    const state = fakeState(path.join(root, 'public'))
     await copyAssetFolder(
-      kiss,
+      state,
       path.join(root, 'a'),
       path.join(root, 'public'),
       true,
     )
-    expect(stateOf(kiss).build.promises).toEqual([])
+    expect(state.build.promises).toEqual([])
   })
 
   it('records a stylesheet that will not compile as a failure the copy owns, and clears it when fixed', async () => {
@@ -118,28 +115,28 @@ describe('copyAssetFolder', () => {
     const source = path.join(root, 'assets')
     const build = path.join(root, 'public')
     await fs.outputFile(path.join(source, 'bad.scss'), 'a { color: ')
-    const kiss = instance(build)
+    const state = fakeState(build)
 
-    await copyAssetFolder(kiss, source, build)
-    const failures = () => stateOf(kiss).failures.list
+    await copyAssetFolder(state, source, build)
+    const failures = () => state.failures.list
     expect(failures()).toHaveLength(1)
     expect(failures()[0].view).toMatch(/^<sass: .*\/bad\.scss>$/)
     // A compile error, not a copy that could not run at all.
     expect(failures()[0].error.message).toMatch(/expected/i)
     expect(failures()[0].buildTo).toBe(null)
     const key = assetCopyKey(source, build)
-    expect(kiss._sassFailures.get(key)?.has(failures()[0])).toBe(true)
-    expect(kiss._assetCopies.get(key)).toEqual({
+    expect(state.assets.sassFailures.get(key)?.has(failures()[0])).toBe(true)
+    expect(state.assets.copies.get(key)).toEqual({
       sourceDir: source,
       targetDir: build,
     })
-    expect(refreshReport).toHaveBeenCalledWith(stateOf(kiss))
+    expect(refreshReport).toHaveBeenCalledWith(state)
 
     await fs.outputFile(path.join(source, 'bad.scss'), 'a { color: red }')
-    await copyAssetFolder(kiss, source, build)
+    await copyAssetFolder(state, source, build)
     expect(failures()).toEqual([])
-    expect(kiss._sassFailures.has(key)).toBe(false)
-    expect(kiss._assetCopies.has(key)).toBe(false)
+    expect(state.assets.sassFailures.has(key)).toBe(false)
+    expect(state.assets.copies.has(key)).toBe(false)
   })
 
   it("does not clear another copy's failure for a file of the same name", async () => {
@@ -150,11 +147,19 @@ describe('copyAssetFolder', () => {
       path.join(root, 'two', 'theme.scss'),
       'a { color: red }',
     )
-    const kiss = instance(build)
+    const state = fakeState(build)
 
-    await copyAssetFolder(kiss, path.join(root, 'one'), path.join(build, 'one'))
-    await copyAssetFolder(kiss, path.join(root, 'two'), path.join(build, 'two'))
-    expect(stateOf(kiss).failures.list).toHaveLength(1)
-    expect(stateOf(kiss).failures.list[0].view).toMatch(/one\/theme\.scss>$/)
+    await copyAssetFolder(
+      state,
+      path.join(root, 'one'),
+      path.join(build, 'one'),
+    )
+    await copyAssetFolder(
+      state,
+      path.join(root, 'two'),
+      path.join(build, 'two'),
+    )
+    expect(state.failures.list).toHaveLength(1)
+    expect(state.failures.list[0].view).toMatch(/one\/theme\.scss>$/)
   })
 })

@@ -27,11 +27,19 @@ Today the state holds nine parts:
   `requests` (the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests a replay
   re-issues).
 - **`render`**: `graph` (the dependency graph, partial → page), `bannerTexts` (each consent
-  banner's text, by hash) and `imageIndex` (what this build's `{{image}}` calls asked for) so far.
+  banner's text, by hash), `imageIndex` (what this build's `{{image}}` calls asked for),
+  `partialNames` (what the last `registerPartials()` pass registered), `transformFailures` (the
+  extensions whose transform `setup` failed, a `Map` every partial holds), `siteHelpers` (the
+  `{ name, prior }` pairs the site's registrar last registered), `builtinHelperNames` (kiss's own
+  helper names, snapshotted before the registrar runs), and the two readiness promises
+  `generate()` and a scoped re-render await, `helpersReady` and `transformsReady`.
 - **`assets`**, written by `lib/asset-copy.js`: `outputs` (the `OutputRegistry`), `manifest`
   (the asset manifest), `imageOutputs` (the variants the last encode wrote), `defaultCopy` (the
-  default asset copy, `folders.assets` → `folders.build`, with its directory of construction) and
-  `copySources` (every source folder this instance has copied) so far.
+  default asset copy, `folders.assets` → `folders.build`, with its directory of construction),
+  `copySources` (every source folder this instance has copied), `pipeline` (the
+  `config.assets.pipeline` runner, created at the start), `sassFailures` (the failures each copy
+  owns), `copies` (the copies with an outstanding failure, which a replay re-runs) and
+  `restorable` (the copies a released page claim can restore).
 - **`build`**, one build's work and results: `stack`, `promises`, `generating`, `callbacks`,
   `assetQueue`, `idIndex`, `idNoticed`, `startedAt`, `debugWritten`, `finishedAt`, `report`,
   `pipelineResults`, `paths` (`sitemap`, `llms`, `feed`, `redirects`, `redirectsJson`),
@@ -52,7 +60,10 @@ The meaning of each field is on its `@property` in the typedefs.
   start `null`, and `verbose` `false`, and are filled in by the `Kiss` constructor, because the
   logger is a `stagingLogger` built over this state and the output registry takes that logger.
   `render.imageIndex` is created here, outside `freshBuild()`, because the `{{image}}` helper
-  holds it; a replay calls its `reset()`.
+  holds it; a replay calls its `reset()`. `render.transformFailures` is created here for the same
+  reason: every registered partial holds the one `Map`. `render.helpersReady` and
+  `transformsReady` start resolved and are replaced by the constructor; `assets.pipeline` starts
+  `null` and is created by the first call on the instance.
 - `freshBuild()` → the `build` part at its initial values: new arrays, a new `Set`, new `paths`,
   `results` and `runs` objects with every field `null`, a resolved `assetQueue` and `startedAt`
   now. `createBuildState` uses it. Nothing else calls it yet: until work order 7 a replay still
@@ -85,14 +96,15 @@ The meaning of each field is on its `@property` in the typedefs.
 `render.graph` and `render.imageIndex` a new state starts with. Its typedefs import types from
 `lib/config.js`, `lib/logger.js`, `handlebars`, `lib/kiss.js`, `lib/kiss-page.js`,
 `lib/robots.js`, `lib/run-state.js`, `lib/output-registry.js`, `lib/asset-manifest.js`,
-`lib/build-report.js`, `lib/pipeline.js`, `lib/packages.js` and `lib/css-purge.js`.
+`lib/build-report.js`, `lib/pipeline.js`, `lib/packages.js`, `lib/css-purge.js` and
+`lib/site-helpers.js`.
 
 ## Depended on by
 
 `lib/kiss.js` (creates, binds and reads the state; `drain`), `lib/staging.js`,
-`lib/page-registry.js` and `lib/build-finish.js` (the typedefs, for their `Pick` parameters), and
-the satellites still taking `kiss` (`lib/asset-copy.js`, `lib/rebuild.js`), which read moved
-fields through `stateOf(kiss)`. Tests reach it through `test/helpers/state.js`, and import
+`lib/page-registry.js`, `lib/build-finish.js`, `lib/asset-copy.js` and `lib/site-helpers.js` (the
+typedefs, for their `Pick` parameters, and `carry`), and `lib/rebuild.js`, which still takes
+`kiss` and reads moved fields through `stateOf(kiss)`. Tests reach it through `test/helpers/state.js`, and import
 `drain` from it directly.
 
 ## Non-obvious behavior

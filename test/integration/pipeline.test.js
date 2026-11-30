@@ -12,6 +12,7 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 // Steps are `node -e` commands, so the suite needs no fixture tool and runs
 // the same everywhere. The executable is quoted for a path with spaces.
@@ -229,7 +230,7 @@ describe('config.assets.pipeline', () => {
 
     await kiss.complete()
     await vi.waitFor(() => expect(fs.existsSync(started)).toBe(true))
-    expect(kiss._pipeline.watching()).toEqual(['compiler'])
+    expect(stateOf(kiss).assets.pipeline.watching()).toEqual(['compiler'])
 
     await kiss.close()
     kiss = null
@@ -259,7 +260,7 @@ describe('config.assets.pipeline', () => {
 
     await kiss.complete()
 
-    expect(kiss._pipeline.watching()).toEqual([])
+    expect(stateOf(kiss).assets.pipeline.watching()).toEqual([])
     expect(await fs.pathExists(started)).toBe(false)
   })
 

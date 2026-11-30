@@ -1171,7 +1171,7 @@ describe('watch()', () => {
     await kiss.complete()
 
     let release
-    kiss._helpersReady = new Promise((r) => {
+    stateOf(kiss).render.helpersReady = new Promise((r) => {
       release = r
     })
     let rendered = false
