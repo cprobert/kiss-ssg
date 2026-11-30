@@ -1183,6 +1183,14 @@ and the integrity check.
      path") drops its `KISS_BUILD` clause: `_pipelineEnv` sets `KISS_BUILD` to `writeRoot()`, the
      staging folder while one is active, on purpose. `verify: grep -c "at construction" GUIDE.md`
      is two less than before, and `node docs` exits 0.
+  8. _Added 2026-11-30 (the operator, after Codex on work order 8):_ every settle check reads a
+     page as kiss wrote it. In `GUIDE.md`, where the integrity check or learning packages are
+     described, one sentence: the check and the zip see the page as kiss wrote it, so a page's
+     HTML is shaped in its templates, partials, helpers or controller, not by rewriting the file
+     in a `generate()` callback. `verify: node docs` exits 0.
+  9. _Added 2026-11-30 (the session):_ hand the session the 2.19.0 `### Upgrading` lines owed,
+     listed in the session file's Amendments (seven so far), checked against the code as it
+     stands.
 - **Stop and ask:** any number misses its target. The session takes it to the operator.
 - **Single test:** `npx vitest run test/aikb.test.js test/unit/boundary.test.js`
 

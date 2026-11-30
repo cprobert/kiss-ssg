@@ -406,10 +406,13 @@ describe('the facts parked at the write', () => {
       buildDir: site.build,
       slug: 'v',
       dev: true,
+      options: { package: 'a' },
     })
     await dev.generate()
     expect(dev.hash).not.toBeNull()
     expect(dev.integrity).toBeNull()
+    // Nor references: the packager does not run in dev either.
+    expect(dev.references).toBeNull()
   })
 
   it('clears both with the hash when a re-render fails', async () => {
@@ -430,15 +433,18 @@ describe('the facts parked at the write', () => {
 
   it('describes the new bytes after replaceInOutput, all four facts', async () => {
     site = await makeSite({})
-    const p = make(`<title>Old</title>${body}`, {
-      buildDir: site.build,
-      slug: 'r',
-      options: { package: 'a' },
-    })
+    // A document, so the audit reads it (`html: true`), and a title the
+    // replacement changes, so a stale audit fact cannot pass.
+    const p = make(
+      `<html><head><title>Old /s.js</title></head><body>${body}</body></html>`,
+      { buildDir: site.build, slug: 'r', options: { package: 'a' } },
+    )
     await p.generate()
+    expect(p.audit.title).toBe('Old /s.js')
     expect(await p.replaceInOutput('/s.js', '/t.js')).toBe(true)
     const html = await fs.readFile(p.outputPath, 'utf8')
     expect(html).toContain('/t.js')
+    expect(p.audit.title).toBe('Old /t.js')
     expect(p.links).toEqual(extractLinks(html))
     expect(p.audit).toEqual(extractPageFacts(html, p.outputPath))
     expect(p.references).toEqual(extractPackageReferences(html))

@@ -190,6 +190,18 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
   4. Pages found by `.scan()`, and pages a replay re-registers, no longer pass through the public `page()`.
   5. The default asset copy, the pipeline and (in dev) the server and watcher start at the first call on the instance, or when the tick ends, not inside `new Kiss()` (work order 1).
   6. The drive-letter fix (`globFiles`, the watcher, the helpers entry, partial names).
+- **2026-11-30, the operator: every settle check reads a page as kiss wrote it.** Codex's review of work order 8 (`6862840`) found two P2s with one cause. The integrity check and the learning-package writer now use facts parked at the write, so a `generate()` callback that rewrites a page afterwards is unseen: SRI it adds or breaks goes unchecked, an image it adds is left out of a zip, and a page it deletes no longer fails the integrity check. On `main` the link check, audit and consent steps already work this way. Measured before asking:
+  - no fleet site's callback writes HTML (they log, or call `complete()`);
+  - no site uses `package:` or an `integrity=` attribute;
+  - nothing in `lib/` writes a page's output path outside `kiss-page.js`'s two write sites, which both refresh the facts;
+  - the plan (§ 5, D4) never stated this loss.
+
+  The operator chose "as kiss wrote them" over reverting the two consumers to disk reads. Owed:
+  - a `GUIDE.md` sentence (work order 9);
+  - upgrade-note line **7**, "a page is checked and packaged as kiss wrote it: shape its HTML in templates, helpers or controllers, not by rewriting the file in a `generate()` callback";
+  - dev pages no longer extract `references` (done).
+
+  _Correction:_ the option put to the operator said "post-process HTML in a pipeline step or a template". The one-shot pipeline runs before rendering (Codex, checked by reading), so the pipeline half was wrong. The docs say templates, partials, helpers or controllers.
 
 ## Pulse log
 
