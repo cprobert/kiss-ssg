@@ -183,6 +183,13 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
   - **`GUIDE.md:1753` and `:2239`** ("at construction") are fixed on this branch, in work order 9 with the D12 sentence. `GUIDE.md`'s scope widens to those two sentences.
   - **The `lib/kiss.js:887` comment** (`_setupFolders`) loses its `KISS_BUILD` clause in work order 9. Measured: `_pipelineEnv` sets `KISS_BUILD: writeRoot(...)`, the staging folder while one is active (`lib/kiss.js:1044`).
   - **Work order 1's `await null` in `watch.test.js`:** kept.
+- **2026-11-30, the operator accepts "captured at construction", with an upgrade note.** From work order 4 on, `lib/` modules read `config`, `logger`, `verbose` and the Handlebars environment from `state.site`, as captured at `new Kiss()`. A site that later replaces one of those instance properties wholesale is no longer seen. Mutating them still works. Measured: none of the six fleet sites, `GUIDE.md` or `examples/` reassigns any of them, and no site subclasses `Kiss` or overrides `page()`. **The 2.19.0 `### Upgrading` lines owed so far:**
+  1. The instance has no `_` members; code reading one gets `undefined`, and `kiss.report().pages` is the supported list (D12).
+  2. `config`, `logger`, `verbose` and `handlebars` are read as they were at `new Kiss()`: replace them before the first call, or mutate them.
+  3. `KISS_REPORT`, `KISS_AIKB`, `KISS_IMAGES` and `KISS_IMAGES_REFRESH` are read once, at `new Kiss()` (§ 2).
+  4. Pages found by `.scan()`, and pages a replay re-registers, no longer pass through the public `page()`.
+  5. The default asset copy, the pipeline and (in dev) the server and watcher start at the first call on the instance, or when the tick ends, not inside `new Kiss()` (work order 1).
+  6. The drive-letter fix (`globFiles`, the watcher, the helpers entry, partial names).
 
 ## Pulse log
 
@@ -287,6 +294,25 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
   - _Out:_ DML-567 for learna-kiss and medulla, and rotating the Orchard token. Both are outside this repository.
 
   Decision: **continue** with work order 4.
+
+- **2026-11-30, after work orders 4 to 6 (`40455f7`, `d8a5525`, `a0ea426`, and the P3 fixes `e68802b`).** 0 commits behind `origin/main`; `scope-check` exit 0; the tree is clean. `npm run gates` passed at `a0ea426` (HEAD), all six. The criteria:
+  - **Coupling:** `privateReach` 16, `anyAnnotations` 68, `testPrivateReach` 153 (`node scripts/budgets.mjs` at HEAD). Partial against 0 / 70 / 0; `anyAnnotations` is already under 70.
+  - **`coreLines`** is 35,827 against 37,000. Running table, actual against the re-derived estimate: WO4 +24 (+15), WO5 −52 (−16), WO6 −42 (+19). The table counted the lines added and missed the field declarations that left `lib/kiss.js` (inferred).
+  - **Fleet**, main against each commit: `40455f7`, `d8a5525` and `a0ea426` each identical on six of six, with 0 pages changed, 0 files differing and no `.env` left.
+  - **Codex**, read-only, one review per order: no P1/P2 on work orders 4, 5 or 6. WO4's two test P3s are fixed in `e68802b`. Each fixed test was seen to fail on a planted break (`stack: state.build.stack` in `reportInputs`; `await prepareMultiplePages(state, options, [])` in `registerPage`'s catch), and both plants were reverted. WO5's P3, the `asset-copy.js` header, was fixed in WO6. WO6's P3, `AIKB/partials.md` and `pipeline.md`, is on work order 9's list. Reviews are in the scratchpad as `codex-wo4-review.txt` to `codex-wo6-review.txt`.
+  - **Departures ruled on:** in WO4, the "fails before it is prepared" test changed form, now strengthened. In WO5, three members moved early (`assets.defaultCopy`, `assets.copySources`, `watch.inFlight`) because the `Pick` typing refuses a reach through `site.api`, and `watch.test.js`'s `KISS_REPORT` stub moved before `new Kiss()`. That this passes on `main` is inferred: red-first cannot import the file there. In WO6, the name `runTransformSetups` and `pipelineEnv` left unexported.
+
+  **Eyeball: looked, by the advisor** (the operator's choice), on `lib/build-state.js`. A newcomer can follow what each field is, but not who writes it: at least five "written by" lines are wrong. `staging`'s `stagingDir` and `oldDir` are set by the folder preparation in `kiss.js`. `failures.list` is pushed by `registerPage`, the settle steps and the replay filter. `render` omits `site-helpers.js` and `rebuild.js`. `assets` is filled by the constructor and the start. `lifecycle` and `imageOutputs` are written by settle steps (inferred from § 3). Fix, after work order 7: grep each part's writers and reword each line as the main writer plus the others, in the file and in `AIKB/build-state.md`. Optional: name the four long inline object types. § 1's `site.markdown` and `site.directory` are absent; level the table in work order 9.
+
+  **Offer:** the "captured at construction" shift was put to the operator and accepted, with an upgrade note (Amendments).
+
+  **Open items:**
+  - _Done here:_ the writer lines in `build-state.js` after work order 7. The `started` comment naming `_start()` goes in work order 7's brief.
+  - _Work order 9:_ the six upgrade-note lines (Amendments), the stale mentions, and the § 1 table.
+  - _Asked, at the close:_ `/security-review`, and when the drive fix ships.
+  - _Out:_ DML-567 and the Orchard token.
+
+  Decision: **continue** with work order 7.
 
 ---
 
