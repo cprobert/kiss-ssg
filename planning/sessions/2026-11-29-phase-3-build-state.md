@@ -214,6 +214,19 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 
   The drive-letter fix belongs in the entry body, not under Upgrading: builds and `kiss-ssg dev` started from a working directory spelt with a lowercase drive letter (`c:\…`) now work. Measured: all nine v2 sites were grepped for a `_` reach on the instance, a reassigned `config`, `logger`, `verbose` or `handlebars`, `extends Kiss`, and a `page` override; none has any. A 2.18 `kiss-ssg` command running a 2.19 site does not throw. Its "built without complete()" message falls back to `config.folders.build`, which is the same folder, and loses only the "N page failures went unreported" clause. That earns no upgrade line.
 
+- **2026-11-30, `/branch-close` Step 4a: a fresh-context agent checked the 2.19.0 entry against the diff and `lib/`** (the first branch to get this check). Of 15 sentences it marked 7 held and 8 not held, and every sentence not held was rewritten to its wording:
+  - **Wider:**
+    - the instance "holds none of it": it keeps its public `config`, `logger`, `verbose`, `handlebars` and `markdown`;
+    - the drive fix "finds its pages, partials and helpers": the reported bug was `{{asset}}` ("is not in the build"), and helpers were never unfound, only a helpers edit under dev;
+    - "use `.sitemap()` to list pages": it needs `siteUrl` and drops canonical-elsewhere and `generate: false` pages;
+    - reassignment "is not seen": the run state's line and the helpers registrar are exceptions;
+    - "`verbose` is read once": `config.verbose` is still read live for per-page debug output, and the folders and `cleanBuild` are consumed in the constructor;
+    - "`kiss-ssg build` sets them": it hands its request through the preload, and sets no variable.
+  - **Half false:** "pages a watch rebuild registers again" no longer go through `page()`. On `main` the replay already called `_page`, so only the re-scan changed.
+  - **More precise:** the watcher starts with the rest, and `close()` before any call means nothing starts.
+
+  Its missing items: assets, now in the entry. And a config change made between `new Kiss()` and the first call is now seen for `dev`, `port`, `devHost` and `assets.pipeline`; that is rare and left out. It found no changelog line needed for `partialNameFor`: its only caller is the dev rebuild's classification, and registration names partials through `globFiles`.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
