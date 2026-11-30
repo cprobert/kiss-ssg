@@ -24,11 +24,11 @@ describe('reportInputs', () => {
     const kiss = {
       config: { folders: { build: 'public' } },
       _stackForRecord: () => ['the stack as recorded'],
-      _failures: [],
     }
     bindState(kiss, {
       site: { checkMode },
       staging,
+      failures: { list: [] },
       assets: { manifest: {}, outputs: { snapshot: () => [] } },
     })
     return kiss
@@ -87,13 +87,12 @@ describe('runLinkCheck', () => {
 
 describe('runAudit', () => {
   it('does not audit a failed build', () => {
-    expect(
-      runAudit({
-        _audit: null,
-        _failures: [{ view: 'x.hbs' }],
-        config: { dev: false, audit: { check: true } },
-      }),
-    ).toBe(null)
+    const kiss = {
+      _audit: null,
+      config: { dev: false, audit: { check: true } },
+    }
+    bindState(kiss, { failures: { list: [{ view: 'x.hbs' }] } })
+    expect(runAudit(kiss)).toBe(null)
   })
 })
 

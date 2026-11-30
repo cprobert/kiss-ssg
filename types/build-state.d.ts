@@ -27,6 +27,26 @@
  * @property {string|null} promotedFrom the staging folder a promotion has already swept away. `stagingDir` is cleared by `promote`, but the dependency graph's page keys were recorded while the pages were still being written into staging, so `finishBuild` needs the old prefix to map them back. Not used by the report, whose paths are already real by then
  */
 /**
+ * One registered page on the stack, as `preparePage` (`lib/page-registry.js`) builds it.
+ *
+ * @typedef {Object} StackEntry
+ * @property {string} view
+ * @property {string|null} buildTo
+ * @property {import('./kiss-page.js').KissPage} page
+ * @property {number} runCount
+ * @property {string|null} id
+ * @property {boolean} explicit
+ * @property {{ model: string, controller: string }} origin
+ * @property {number} order
+ */
+/**
+ * @typedef {Object} FailuresPart
+ * @property {import('./kiss.js').BuildFailure[]} list this build's failures. Reassigned, never held: read it at the point of use
+ * @property {boolean} reported whether a complete() call has already reported this build's failures. Reset with `list`
+ * @property {WeakSet<object>} carried the `list` entries a whole-site replay must carry rather than drop, marked by their producer at the moment it pushes them (`lib/kiss.js`)
+ * @property {WeakMap<StackEntry, import('./kiss.js').BuildFailure>} byPage the failure each stack entry's last render recorded, so the next render of that entry can drop it. Keyed on the entry rather than on its `view`, which is the template TEXT for an inline page and is not unique
+ */
+/**
  * @typedef {Object} AssetsPart
  * @property {import('./output-registry.js').OutputRegistry} outputs which writer owns each written file
  * @property {ReturnType<typeof import('./asset-manifest.js').createAssetManifest>} manifest what each asset copy emitted, read back by the `asset` helper. Per instance for the same reason the Handlebars environment is: two sites in one process must never link each other's files
@@ -36,6 +56,7 @@
  * @property {SitePart} site fixed at configure; everything reads it
  * @property {LifecyclePart} lifecycle written by `lib/kiss.js`
  * @property {StagingPart} staging written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check
+ * @property {FailuresPart} failures written through the ledger functions below
  * @property {AssetsPart} assets written by `lib/asset-copy.js`
  */
 /**
@@ -50,6 +71,48 @@ export function createBuildState({ config, api, run }: {
     api: import("./kiss.js").default;
     run: import("./run-state.js").RunRequest;
 }): BuildState;
+/**
+ * Records a page's render failure, and remembers which stack entry owns it.
+ *
+ * The ownership is the point. A page failure is the one kind that a later
+ * event can prove wrong — the author fixes the view and it re-renders — so
+ * something has to be able to find and drop it, and that something must not
+ * be a string match on `view`: an inline template's `view` IS the template
+ * text, and two pages can share one. The entry itself is the identity, held
+ * in a `WeakMap` so a replay discarding the stack discards these with it.
+ *
+ * @param {Pick<BuildState, 'failures'>} state
+ * @param {StackEntry} entry
+ * @param {Error} error
+ */
+export function recordPageFailure(state: Pick<BuildState, "failures">, entry: StackEntry, error: Error): void;
+/**
+ * Drops the failure a previous render of this entry recorded, if any —
+ * called by whatever is about to re-render it.
+ *
+ * @param {Pick<BuildState, 'failures'>} state
+ * @param {StackEntry} entry
+ */
+export function clearPageFailure(state: Pick<BuildState, "failures">, entry: StackEntry): void;
+/**
+ * Marks a failure as one a whole-site replay carries rather than drops,
+ * and returns it so the caller can push it in one expression.
+ *
+ * The bar is that the failure must still be TRUE after a replay — which is
+ * satisfied either by a producer that re-checks it (`copyAssets`,
+ * `_loadHelpers`) or by one whose failure is terminal and can never stop
+ * being true (`<dev server>`: startup runs once and nothing
+ * retries it). An earlier version of this block said only the first half,
+ * which made the one deliberate terminal case read as a mistake.
+ *
+ * @template {{ view: string }} T
+ * @param {Pick<BuildState, 'failures'>} state
+ * @param {T} failure
+ * @returns {T}
+ */
+export function carry<T extends {
+    view: string;
+}>(state: Pick<BuildState, "failures">, failure: T): T;
 /**
  * @param {object} kiss
  * @param {BuildState} state
@@ -142,6 +205,40 @@ export type StagingPart = {
      */
     promotedFrom: string | null;
 };
+/**
+ * One registered page on the stack, as `preparePage` (`lib/page-registry.js`) builds it.
+ */
+export type StackEntry = {
+    view: string;
+    buildTo: string | null;
+    page: import("./kiss-page.js").KissPage;
+    runCount: number;
+    id: string | null;
+    explicit: boolean;
+    origin: {
+        model: string;
+        controller: string;
+    };
+    order: number;
+};
+export type FailuresPart = {
+    /**
+     * this build's failures. Reassigned, never held: read it at the point of use
+     */
+    list: import("./kiss.js").BuildFailure[];
+    /**
+     * whether a complete() call has already reported this build's failures. Reset with `list`
+     */
+    reported: boolean;
+    /**
+     * the `list` entries a whole-site replay must carry rather than drop, marked by their producer at the moment it pushes them (`lib/kiss.js`)
+     */
+    carried: WeakSet<object>;
+    /**
+     * the failure each stack entry's last render recorded, so the next render of that entry can drop it. Keyed on the entry rather than on its `view`, which is the template TEXT for an inline page and is not unique
+     */
+    byPage: WeakMap<StackEntry, import("./kiss.js").BuildFailure>;
+};
 export type AssetsPart = {
     /**
      * which writer owns each written file
@@ -165,6 +262,10 @@ export type BuildState = {
      * written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check
      */
     staging: StagingPart;
+    /**
+     * written through the ledger functions below
+     */
+    failures: FailuresPart;
     /**
      * written by `lib/asset-copy.js`
      */

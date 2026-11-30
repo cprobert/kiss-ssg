@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { bindState, createBuildState, stateOf } from '../../lib/build-state.js'
+import {
+  bindState,
+  carry,
+  clearPageFailure,
+  createBuildState,
+  recordPageFailure,
+  stateOf,
+} from '../../lib/build-state.js'
 
 describe('createBuildState', () => {
   const config = { folders: { build: 'public' } }
@@ -33,6 +40,12 @@ describe('createBuildState', () => {
         settled: false,
         promotedFrom: null,
       },
+      failures: {
+        list: [],
+        reported: false,
+        carried: new WeakSet(),
+        byPage: new WeakMap(),
+      },
       assets: { outputs: null, manifest: null },
     })
   })
@@ -42,6 +55,39 @@ describe('createBuildState', () => {
     expect(Object.isFrozen(state.site.run)).toBe(true)
     expect(state.site.run).not.toBe(run)
     expect(Object.isFrozen(run)).toBe(false)
+  })
+})
+
+describe('the failure ledger', () => {
+  const fresh = () => createBuildState({ config: {}, api: {}, run: {} })
+
+  it('carry marks the very object and hands it back', () => {
+    const state = fresh()
+    const failure = { view: '<x>', buildTo: null, error: new Error('x') }
+    expect(carry(state, failure)).toBe(failure)
+    expect(state.failures.carried.has(failure)).toBe(true)
+    expect(state.failures.carried.has({ ...failure })).toBe(false)
+  })
+
+  it('a page failure is owned by its entry, and only that entry clears it', () => {
+    const state = fresh()
+    const one = { view: 'same.hbs', buildTo: 'public/a.html' }
+    const two = { view: 'same.hbs', buildTo: 'public/b.html' }
+    const error = new Error('boom')
+    recordPageFailure(state, one, error)
+    recordPageFailure(state, two, error)
+    expect(state.failures.list).toEqual([
+      { view: 'same.hbs', buildTo: 'public/a.html', error },
+      { view: 'same.hbs', buildTo: 'public/b.html', error },
+    ])
+    clearPageFailure(state, one)
+    expect(state.failures.list).toEqual([
+      { view: 'same.hbs', buildTo: 'public/b.html', error },
+    ])
+    expect(state.failures.byPage.has(one)).toBe(false)
+    // Nothing recorded for it: a no-op.
+    clearPageFailure(state, one)
+    expect(state.failures.list).toHaveLength(1)
   })
 })
 

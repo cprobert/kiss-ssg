@@ -527,12 +527,6 @@ declare class Kiss {
     private _aikbVerdict;
     /** @private */
     private _finishedAt;
-    /** @private */
-    private _failures;
-    /** @private */
-    private _carriedFailures;
-    /** @private */
-    private _pageFailures;
     /**
      * @type {Map<string, Set<any>>}
      * @private
@@ -549,8 +543,6 @@ declare class Kiss {
     private _restorableAssets;
     /** @private @type {{sourceDir: string, targetDir: string, directory: string}} */
     private _defaultAssetCopy;
-    /** @private */
-    private _failuresReported;
     /** @private */
     private _replaying;
     /** @private */
@@ -708,59 +700,6 @@ declare class Kiss {
     copyAssets(sourceDir: string, targetDir: string): this;
     /** @private */
     private _copyAssets;
-    /**
-     * Records a page's render failure, and remembers which stack entry owns it.
-     *
-     * The ownership is the point. A page failure is the one kind that a later
-     * event can prove wrong — the author fixes the view and it re-renders — so
-     * something has to be able to find and drop it, and that something must not
-     * be a string match on `view`: an inline template's `view` IS the template
-     * text, and two pages can share one. The entry itself is the identity, held
-     * in a `WeakMap` so a replay discarding the stack discards these with it.
-     *
-     * @param {any} entry
-     * @param {Error} error
-     * @private
-     */
-    private _recordPageFailure;
-    /**
-     * Drops the failure a previous render of this entry recorded, if any —
-     * called by whatever is about to re-render it.
-     *
-     * @param {any} entry
-     * @private
-     */
-    private _clearPageFailure;
-    /**
-     * Marks a failure as one a whole-site replay carries rather than drops,
-     * and returns it so the caller can push it in one expression.
-     *
-     * The bar is that the failure must still be TRUE after a replay — which is
-     * satisfied either by a producer that re-checks it (`copyAssets`,
-     * `_loadHelpers`) or by one whose failure is terminal and can never stop
-     * being true (`<dev server>`: startup runs once and nothing
-     * retries it). An earlier version of this block said only the first half,
-     * which made the one deliberate terminal case read as a mistake.
-     *
-     * @template {{ view: string }} T
-     * @param {T} failure
-     * @returns {T}
-     * @private
-     */
-    private _carry;
-    /**
-     * Records an output the build asked for (`.sitemap()`, `.llms()`,
-     * `.robots()`, `.feed()`) that could not be written, or was skipped for a
-     * missing input, as a build failure. Not carried across a replay: the
-     * replay re-issues the request, which fails again if it still must. Like a
-     * callback's failure it can land after a build settled, so the report is
-     * re-derived in place.
-     *
-     * @param {string} view the pseudo-view naming the output, e.g. `<sitemap>`
-     * @param {Error} error
-     * @private
-     */
-    private _recordOutputFailure;
     /** @private */
     private _finishBuild;
     /** @private */

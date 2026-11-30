@@ -8,7 +8,7 @@ whose member table says where every field of the old class goes. The state is mo
 part over Phase 3's work orders; until work order 7, fields not yet moved are still private fields
 on `Kiss`.
 
-Today the state holds four parts:
+Today the state holds five parts:
 
 - **`site`**, fixed at configure and read by everything: `config` and `logger` (the same values as
   `kiss.config` and `kiss.logger`), `api` (the public instance), `run` (the frozen `RunRequest`
@@ -18,6 +18,10 @@ Today the state holds four parts:
   `generateRequested`, `packagesDevNoticed`.
 - **`staging`**, written by `lib/staging.js`: `stagingDir`, `oldDir`, `buildTarget`, `settled`,
   `promotedFrom`.
+- **`failures`**, written through the ledger functions here: `list` (the build's failures,
+  `{ view, buildTo, error }`), `reported` (the once-per-build latch `complete()` sets), `carried`
+  (a `WeakSet` of the entries a whole-site replay keeps) and `byPage` (a `WeakMap` from a stack
+  entry to the failure its last render recorded).
 - **`assets`**, written by `lib/asset-copy.js`: `outputs` (the `OutputRegistry`) and `manifest`
   (the asset manifest).
 
@@ -33,7 +37,14 @@ The meaning of each field is on its `@property` in the typedefs.
 - `bindState(kiss, state)` and `stateOf(kiss)`: a module-level `WeakMap` from the instance to its
   state. The constructor creates the state and binds it before anything reads it; `stateOf` of an
   unbound object is `undefined`.
-- The typedefs `BuildState`, `SitePart`, `LifecyclePart`, `StagingPart` and `AssetsPart`. A
+- The failure ledger, each taking `Pick<BuildState, 'failures'>`: `carry(state, failure)` marks a
+  failure as one a replay keeps and returns it, so a producer pushes it in one expression;
+  `recordPageFailure(state, entry, error)` pushes a page's failure and records it under its stack
+  entry; `clearPageFailure(state, entry)` drops the failure that entry's last render recorded, if
+  any. The fourth recorder, `recordOutputFailure`, is a module function in `lib/kiss.js`, because
+  it also logs and refreshes the report.
+- The typedefs `BuildState`, `SitePart`, `LifecyclePart`, `StagingPart`, `FailuresPart`,
+  `AssetsPart` and `StackEntry` (one registered page, as `preparePage` builds it). A
   satellite takes the parts it needs typed as a `Pick`
   (`@param {Pick<BuildState, 'site'|'staging'>} state`), and `npm run typecheck` refuses a read
   of a part the function did not declare.
@@ -41,7 +52,8 @@ The meaning of each field is on its `@property` in the typedefs.
 ## Depends on
 
 Nothing at run time. Its typedefs import types from `lib/config.js`, `lib/logger.js`,
-`lib/kiss.js`, `lib/run-state.js`, `lib/output-registry.js` and `lib/asset-manifest.js`.
+`lib/kiss.js`, `lib/kiss-page.js`, `lib/run-state.js`, `lib/output-registry.js` and
+`lib/asset-manifest.js`.
 
 ## Depended on by
 
@@ -55,6 +67,11 @@ Nothing at run time. Its typedefs import types from `lib/config.js`, `lib/logger
 - **Not public API.** `package.json`'s `exports` names `.` and `./package.json` only, so
   `stateOf` cannot be imported by a site. A site that read a moved private field (`kiss._stagingDir`)
   now gets `undefined` (the plan's D12; the upgrade note is work order 9's).
+- **`failures.list` is reassigned, never held.** `clearPageFailure`, a replay, the helpers load,
+  `registerPartials()` and an asset copy each replace the array with a filtered one, so every
+  reader reads `state.failures.list` at the point of use. `kiss.report().failures` is the copy a
+  test or consumer reads after a settle; `kiss.report()` is `null` before the first settle and from
+  the start of a replay until it settles.
 - **One state for the life of the instance.** Nothing replaces a part: a replay and the watcher
   write into the same objects, so a closure holding `state` never holds a dead one.
 - **The mid-branch idiom.** Until work order 7 a satellite that still takes `kiss` reads a moved

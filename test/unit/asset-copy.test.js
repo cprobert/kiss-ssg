@@ -11,7 +11,7 @@ import { createAssetManifest } from '../../lib/asset-manifest.js'
 import { OutputRegistry } from '../../lib/output-registry.js'
 import { silentLogger } from '../../lib/logger.js'
 import { resolveConfig } from '../../lib/config.js'
-import { bindState } from '../helpers/state.js'
+import { bindState, stateOf } from '../helpers/state.js'
 
 let temp
 afterEach(async () => {
@@ -30,17 +30,16 @@ const instance = (build) => {
     logger: silentLogger,
     _assetQueue: Promise.resolve(),
     _promises: [],
-    _failures: [],
     _sassFailures: new Map(),
     _assetCopies: new Map(),
     _copySources: new Set(),
     _restorableAssets: new Map(),
     _defaultAssetCopy: { targetDir: build },
-    _carry: (failure) => failure,
     _refreshReport: vi.fn(),
   }
   bindState(kiss, {
     staging: { stagingDir: null },
+    failures: { list: [], carried: new WeakSet() },
     assets: {
       manifest: createAssetManifest(),
       outputs: new OutputRegistry(silentLogger),
@@ -118,13 +117,14 @@ describe('copyAssetFolder', () => {
     const kiss = instance(build)
 
     await copyAssetFolder(kiss, source, build)
-    expect(kiss._failures).toHaveLength(1)
-    expect(kiss._failures[0].view).toMatch(/^<sass: .*\/bad\.scss>$/)
+    const failures = () => stateOf(kiss).failures.list
+    expect(failures()).toHaveLength(1)
+    expect(failures()[0].view).toMatch(/^<sass: .*\/bad\.scss>$/)
     // A compile error, not a copy that could not run at all.
-    expect(kiss._failures[0].error.message).toMatch(/expected/i)
-    expect(kiss._failures[0].buildTo).toBe(null)
+    expect(failures()[0].error.message).toMatch(/expected/i)
+    expect(failures()[0].buildTo).toBe(null)
     const key = assetCopyKey(source, build)
-    expect(kiss._sassFailures.get(key)?.has(kiss._failures[0])).toBe(true)
+    expect(kiss._sassFailures.get(key)?.has(failures()[0])).toBe(true)
     expect(kiss._assetCopies.get(key)).toEqual({
       sourceDir: source,
       targetDir: build,
@@ -133,7 +133,7 @@ describe('copyAssetFolder', () => {
 
     await fs.outputFile(path.join(source, 'bad.scss'), 'a { color: red }')
     await copyAssetFolder(kiss, source, build)
-    expect(kiss._failures).toEqual([])
+    expect(failures()).toEqual([])
     expect(kiss._sassFailures.has(key)).toBe(false)
     expect(kiss._assetCopies.has(key)).toBe(false)
   })
@@ -150,7 +150,7 @@ describe('copyAssetFolder', () => {
 
     await copyAssetFolder(kiss, path.join(root, 'one'), path.join(build, 'one'))
     await copyAssetFolder(kiss, path.join(root, 'two'), path.join(build, 'two'))
-    expect(kiss._failures).toHaveLength(1)
-    expect(kiss._failures[0].view).toMatch(/one\/theme\.scss>$/)
+    expect(stateOf(kiss).failures.list).toHaveLength(1)
+    expect(stateOf(kiss).failures.list[0].view).toMatch(/one\/theme\.scss>$/)
   })
 })

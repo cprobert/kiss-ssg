@@ -239,7 +239,9 @@ describe('a stylesheet that does not compile', () => {
     await fs.remove(`${site.src}/assets/css/broken.scss`)
     kiss.copyAssets(site.folders.src + '/assets', site.build)
     await kiss._assetQueue
-    expect(kiss._failures.filter((f) => /^<sass:/.test(f.view))).toEqual([])
+    expect(
+      kiss.report().failures.filter((f) => /^<sass:/.test(f.view)),
+    ).toEqual([])
   })
 
   it('says nothing when every stylesheet compiles', async () => {
@@ -287,7 +289,7 @@ describe('a root helpers/ folder that kiss does not own', () => {
 
   // The message called a helpers module a page — `1 page(s) failed to build:
   // .../helpers/index.js` — which sends the author to look at their pages.
-  // Every pseudo-view on `_failures` has the same problem: `<pipeline>`,
+  // Every pseudo-view on `failures.list` has the same problem: `<pipeline>`,
   // `<redirects>`, `<dev server>` are not pages either.
   it('names the failure as site helpers rather than as a page', async () => {
     site = await makeSite({

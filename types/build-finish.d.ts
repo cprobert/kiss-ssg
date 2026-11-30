@@ -15,7 +15,7 @@ export function reportInputs(kiss: any): any;
  *
  * `report()` is the machine verdict, and between settles it was a stale one:
  * a watch asset save that broke a stylesheet, or a helpers reload that
- * failed, put the failure on `_failures` and logged it in red immediately
+ * failed, put the failure on `failures.list` and logged it in red immediately
  * while `report().ok` went on saying `true` until the next whole-site
  * replay. Measured. A scoped re-render and an asset re-copy settle no build,
  * so neither calls `_finishBuild()` — and re-running `_finishBuild()` here

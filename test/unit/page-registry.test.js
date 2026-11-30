@@ -11,7 +11,7 @@ import {
   stackForRecord,
 } from '../../lib/page-registry.js'
 import { makeSite, waitFor } from '../helpers/site.js'
-import { bindState } from '../helpers/state.js'
+import { bindState, stateOf } from '../helpers/state.js'
 
 describe('defaultIdForPath', () => {
   it('is the served location as a key: .html and a trailing /index removed', () => {
@@ -198,7 +198,7 @@ describe('registerPage', () => {
 })
 
 // A model that cannot be resolved is a build failure like a controller that
-// throws, and each failed page is ONE entry on `_failures`: the model and the
+// throws, and each failed page is ONE entry on `failures.list`: the model and the
 // controller fail inside one chain, and two catches that each pushed would
 // count a controller failure twice.
 describe('registerPage: a page that fails before it is prepared', () => {
@@ -208,23 +208,29 @@ describe('registerPage: a page that fails before it is prepared', () => {
     site = null
   })
 
-  const fakeKiss = (root) => ({
-    config: {
-      folders: { models: `${root}/models`, controllers: `${root}/controllers` },
-      fetch: {},
-    },
-    logger: { error: vi.fn(), debug: vi.fn(), info: vi.fn() },
-    _replaying: false,
-    _scanning: false,
-    _scanned: new Set(),
-    _registrations: [],
-    _registrationDirectories: new Map(),
-    _registrationSeq: 0,
-    _promises: [],
-    _failures: [],
-    _preparePage: vi.fn(),
-    _prepareMultiplePages: vi.fn(),
-  })
+  const fakeKiss = (root) => {
+    const kiss = {
+      config: {
+        folders: {
+          models: `${root}/models`,
+          controllers: `${root}/controllers`,
+        },
+        fetch: {},
+      },
+      logger: { error: vi.fn(), debug: vi.fn(), info: vi.fn() },
+      _replaying: false,
+      _scanning: false,
+      _scanned: new Set(),
+      _registrations: [],
+      _registrationDirectories: new Map(),
+      _registrationSeq: 0,
+      _promises: [],
+      _preparePage: vi.fn(),
+      _prepareMultiplePages: vi.fn(),
+    }
+    bindState(kiss, { failures: { list: [] } })
+    return kiss
+  }
 
   it.each([
     ['a missing .json model', { model: 'missing.json' }],
@@ -247,8 +253,8 @@ describe('registerPage: a page that fails before it is prepared', () => {
       expect(kiss._promises).toHaveLength(1)
       const settled = await kiss._promises[0]
       expect(settled.data).toBeNull()
-      expect(kiss._failures).toHaveLength(1)
-      expect(kiss._failures[0]).toEqual({
+      expect(stateOf(kiss).failures.list).toHaveLength(1)
+      expect(stateOf(kiss).failures.list[0]).toEqual({
         view: 'page.hbs',
         buildTo: null,
         error: settled.error,

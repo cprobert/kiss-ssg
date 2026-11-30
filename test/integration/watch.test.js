@@ -1078,7 +1078,7 @@ describe('watch()', () => {
     await waitFor(() => kiss.handlebars.helpers.shout === undefined)
   })
 
-  // `_failures` is cleared by `_replay()` and by nothing else, and a helpers
+  // `failures.list` is cleared by `_replay()` and by nothing else, and a helpers
   // reload is a scoped rebuild rather than a replay — so a broken save left a
   // `<site helpers>` entry in `report()` for the rest of the session, long
   // after the file was fixed. A stale failure is worse than none: it is the
@@ -1100,14 +1100,16 @@ describe('watch()', () => {
     await kiss._watcher.ready
 
     await site.touch('helpers/index.js', "throw new Error('broken save')")
-    await waitFor(() => kiss._failures.some((f) => f.view === '<site helpers>'))
+    await waitFor(() =>
+      kiss.report().failures.some((f) => f.view === '<site helpers>'),
+    )
     await site.touch(
       'helpers/index.js',
       "export function registerHelpers(kiss) { kiss.handlebars.registerHelper('shout', (s) => 'TWO-' + s) }",
     )
     await waitFor(async () => (await site.read('public/index.html')) === 'ok')
     await waitFor(
-      () => !kiss._failures.some((f) => f.view === '<site helpers>'),
+      () => !kiss.report().failures.some((f) => f.view === '<site helpers>'),
     )
   })
 

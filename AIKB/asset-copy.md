@@ -10,10 +10,11 @@ is the copy itself and knows nothing of the instance; this module is what ties a
 `copyAssetFolder(kiss, …)` takes the `Kiss` instance and reads its state at call time. The state
 stays on `Kiss` — `_assetQueue`, `_sassFailures`, `_assetCopies`, `_copySources` (every
 source folder asked for, resolved at the call, which `kiss-ssg images` reads), `_restorableAssets`,
-`_failures`, `_promises` — and `Kiss._copyAssets()` is a one-line delegator to it. The asset
-manifest, the output registry and the staging folder are read from the build state
-(`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`; `AIKB/build-state.md`). Calls back into
-the instance go through it (`kiss._carry()`, `kiss._refreshReport()`).
+`_promises` — and `Kiss._copyAssets()` is a one-line delegator to it. The asset
+manifest, the output registry, the staging folder and the failure list are read from the build
+state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`, `stateOf(kiss).failures.list`;
+`AIKB/build-state.md`), and a failure is marked with `carry(stateOf(kiss), …)` from
+`lib/build-state.js`. Calls back into the instance go through it (`kiss._refreshReport()`).
 
 ## Public interface
 
@@ -59,7 +60,7 @@ the instance go through it (`kiss._carry()`, `kiss._refreshReport()`).
   string let a parent root's copy clear a nested root's unresolved failure (measured: a stylesheet
   that could not be written at all, on a build reporting `ok: true`). Each run clears exactly the
   set it recorded last time before recording this time, which is also what lets a deleted or
-  renamed broken stylesheet lose its entry. Failures are `kiss._carry()`-marked: a replay keeps
+  renamed broken stylesheet lose its entry. Failures are `carry()`-marked: a replay keeps
   them, because an asset re-copy is the only thing that can re-check one.
 - **A source folder that is not there is an `<assets: …>` failure**, owned and cleared the same way
   as a Sass failure, so the copy that finds the folder clears it. `copyAssets` returns
@@ -78,6 +79,6 @@ the instance go through it (`kiss._carry()`, `kiss._refreshReport()`).
   re-runs a copy only to re-check one; both maps are pruned together on a clean run, so a
   long-lived process copying into a fresh destination each run does not grow them for ever.
 - **`report()` is refreshed after every copy** (`kiss._refreshReport()`): an asset re-copy changes
-  `_failures` and settles no build, so nothing else would.
+  `failures.list` and settles no build, so nothing else would.
 - `_restorableAssets` records a copy whose owner still has a producer in the output registry, so a
   replay's orphan sweep can restore an asset a released page claim had overwritten.

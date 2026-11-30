@@ -172,7 +172,7 @@ describe('builtAssetPath', () => {
 })
 
 // A model that cannot be resolved is a build failure, and a replay drops every
-// failure it does not carry (`_carriedFailures`: a stylesheet, the helpers, the
+// failure it does not carry (`failures.carried`: a stylesheet, the helpers, the
 // dev server). So a model file missing on the first build and saved before the
 // next replay clears the failure with no code of its own; carrying it would
 // leave the build red with the page built.
@@ -200,7 +200,7 @@ describe('replaySession and a model failure', () => {
 
     await site.touch('src/models/about.json', '{ "title": "About us" }')
     await kiss._replay()
-    expect(kiss._failures).toEqual([])
+    expect(kiss.report().failures).toEqual([])
     expect(kiss.report().ok).toBe(true)
     expect(await site.read('public/about.html')).toBe('About us')
   })
