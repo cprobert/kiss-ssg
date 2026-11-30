@@ -10,6 +10,8 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 
 ## Morning report, 2026-11-30 (the night run)
 
+> **Answered 2026-11-30:** the operator signed `coreLines` at 37,000 (Amendments; `b32e8cf`). Work order 3 landed as `3c12193` with both P3s, and work orders 4 to 9 continue. The report below is kept as written that morning.
+
 **The run stopped at work order 3, on your `coreLines` bar, and is waiting on one decision from you.** Phase 3 cannot finish inside both of your bars: D8's 35,803 ceiling at every commit and 35,703 or fewer at the close.
 
 - Work order 3 (the failure ledger) is implemented, verified and reviewed, but **parked, not committed**: `stash@{0}` = `5706ffc`, also saved as `scratchpad/wo3.patch`.

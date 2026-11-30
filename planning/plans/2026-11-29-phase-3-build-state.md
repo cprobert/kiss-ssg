@@ -1394,3 +1394,31 @@ The operator approved the revised plan at `62f57d6` and took every recommendatio
 
 Work order 0 may start. No `lib/` work order starts until learna-kiss and medulla pass
 `kiss-ssg check` on 2.18.1 (the session's criterion).
+
+## Amended 2026-11-30: `coreLines` signed at 37,000 (the operator)
+
+The operator signed one ceiling for the rest of the branch and its close: "I'm happy to increase
+the budget to 37000". It was re-recorded in its own commit (`b32e8cf`). This replaces D8's two
+bars (35,803 at every commit, 35,703 or fewer at the close), the V-budget allowance for work
+orders 1 and 2, and work order 9 step 1's `coreLines 35,703 or fewer`, which now reads
+**`coreLines` 37,000 or fewer**. V-budget is `node scripts/budgets.mjs --check` exits 0, in every
+work order. Nothing else in D2 or D8 changes: `privateReach`, `anyAnnotations` and
+`testPrivateReach` may not grow, and their exit bar is still 0 / 70 / 0.
+
+The ceiling no longer catches an order that runs well over its estimate, so each work order's
+handback gives its measured `coreLines` net beside the re-derived table's, and the session's
+pulse keeps the running table. Work order 3 landed as `3c12193` at 35,897: the parked diff's
+35,896, plus one line from `162a987` (a drive-case fix in `lib/site-helpers.js`, committed
+after the stash).
+
+**Notes for work orders 4 to 9:**
+
+- `lib/kiss.js` line numbers in § 9 predate work orders 1 to 3. Find a member by name.
+- `freshBuild()` is not wired into the replay until work order 7, so a field that work orders
+  4 to 6 move keeps its line in `rebuild.js`'s reset list, renamed one for one. The fleet check
+  cannot see a replay: `replay-equivalence.test.js` and the watch tests are the gate there.
+- `promote` reading `state.build.stack` (work order 4 step 2) reads the stack after the swap's
+  awaits again, which reverses what work order 2's note recorded. Record that in work order 4's
+  Corrected note.
+- A test that spies on the public `page()` and sees `scanPages` stop calling it is this plan's
+  stop for work order 4, not an assertion to adjust.

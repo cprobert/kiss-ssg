@@ -47,7 +47,7 @@ afterEach(async () => {
   dev.refresh.mockReset()
 })
 
-const views = (k) => stateOf(k).failures.list.map((f) => f.view)
+const views = (k) => k.report().failures.map((f) => f.view)
 const settled = async (k) => {
   while (k._rebuildInFlight) await k._rebuildInFlight
 }
@@ -130,7 +130,10 @@ describe('a failure the replay cannot re-derive', () => {
     kiss.watch({ entry: null })
     await kiss._watcher.ready
     await site.touch('src/assets/css/site.scss', 'body { color: red; }')
-    await waitFor(() => !views(kiss).some((v) => v.startsWith('<sass:')))
+    await waitFor(
+      () =>
+        !stateOf(kiss).failures.list.some((f) => f.view.startsWith('<sass:')),
+    )
     await kiss._assetQueue
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
   })
