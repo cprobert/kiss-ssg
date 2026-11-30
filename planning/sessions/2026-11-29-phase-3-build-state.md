@@ -10,7 +10,7 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 
 ## Morning report, 2026-11-30 (the night run)
 
-> **Where it stands, 2026-11-30 (evening):** all nine work orders are committed and pushed, the gates pass, and the fleet is identical on six of six with whole reports deep-equal. The last pulse entry has the evidence. `/branch-close` waits for the operator. The morning report below is kept as written. It was answered when the operator signed `coreLines` at 37,000 (`b32e8cf`).
+> **Where it stands, 2026-11-30 (evening):** all nine work orders are committed and pushed, the gates pass, and the fleet is identical on six of six at `4ebbb15`, with whole reports deep-equal. The last pulse entry has the evidence. `/branch-close` waits for the operator. The morning report below is kept as written. It was answered when the operator signed `coreLines` at 37,000 (`b32e8cf`).
 
 **The run stopped at work order 3, on your `coreLines` bar, and is waiting on one decision from you.** Phase 3 cannot finish inside both of your bars: D8's 35,803 ceiling at every commit and 35,703 or fewer at the close.
 
@@ -337,12 +337,12 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 
   Decision: **continue** with work order 7.
 
-- **2026-11-30, after work orders 7 to 9 and the close-out checks (HEAD `0a0f75b`).** 0 commits behind `origin/main`; `scope-check` exit 0; the tree is clean; `npm run gates` exits 0 at `0a0f75b`, all six. The criteria:
+- **2026-11-30, after work orders 7 to 9 and the close-out checks (`lib/` final at `0a0f75b`; fleet and reports re-run at `4ebbb15`).** 0 commits behind `origin/main`; `scope-check` exit 0; the tree is clean; `npm run gates` exits 0 at `0a0f75b`, all six. The criteria:
   - **Design approved first:** met (2026-11-29).
   - **Coupling at or below the approved bar:** met. `node scripts/budgets.mjs` at `0a0f75b` gives `privateReach` 0, `anyAnnotations` 68 and `testPrivateReach` 0, against a bar of 0 / 70 / 0 and opening values of 116 / 97 / 295. None was re-recorded upward.
   - **No other budget grows unsigned:** met. `coreLines` is 35,894 against the operator's 37,000, recorded in `b32e8cf`. Running table, actual against the re-derived estimate: WO7 −37 (−76), WO8 +100 (+50), WO9 0. `claudeMdBytes` is 37,034 of 37,037. Bench: `node scripts/bench.mjs --pages=4000 --scenario=scan` gives `msPerPage` 1.8 against 2.5.
   - **New measures:** met (`45dc4c2`). `aikbBytes` 1,048,407 and `sessionLogs` 77 at the closing HEAD; neither gates.
-  - **Fleet identical:** met. main against `f51b51b`, `6663ae3`, `b2a68ee` and `3f6166c`: six of six identical each time, with no `.env` left. **Work order 9 step 5:** whole `kiss-ssg check` reports, base against branch, are deep-equal on all six sites. Only `duration` and `pipeline[].duration` were normalised (`scratchpad/report-compare.mjs`). The first attempt found three `aikb.notes.dangling` differences on a1k9training and learna-kiss. They moved to the other side when the refs were swapped, so the cause was fleet-check's run order, not the engine. Fixed in `a547110`: each side removes its build folder after keeping a copy. The operator kept that fix.
+  - **Fleet identical:** met. main against `f51b51b`, `6663ae3`, `b2a68ee`, `3f6166c` and the closing HEAD `4ebbb15` (whose `lib/` is `0a0f75b`'s): six of six identical each time, with no `.env` left. **Work order 9 step 5:** whole `kiss-ssg check` reports, base against branch, are deep-equal on all six sites. Only `duration` and `pipeline[].duration` were normalised (`scratchpad/report-compare.mjs`). The first attempt found three `aikb.notes.dangling` differences on a1k9training and learna-kiss. They moved to the other side when the refs were swapped, so the cause was fleet-check's run order, not the engine. Fixed in `a547110`: each side removes its build folder after keeping a copy. The operator kept that fix.
   - **CMS sites' gate:** met (2026-11-29).
   - **Multi-build guard, tests off private fields:** met. `atomic-build.test.js` passes at every work order, and `testPrivateReach` is 0.
   - **Gates:** met at `0a0f75b`.
