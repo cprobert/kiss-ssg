@@ -66,7 +66,9 @@ const functionsOf = (text) => {
     const above = text.slice(0, match.index).trimEnd()
     const previousEnd = above.lastIndexOf('*/', above.length - 3)
     const block = above.endsWith('*/')
-      ? above.slice(above.indexOf('/*', previousEnd + 2))
+      ? above.slice(
+          above.indexOf('/*', previousEnd === -1 ? 0 : previousEnd + 2),
+        )
       : ''
     const jsdoc = block.startsWith('/**') ? block : null
     found.push({ exported: !!match[1], name: match[2], params, jsdoc })

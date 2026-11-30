@@ -13,26 +13,34 @@ The state holds nine parts:
   `verbose` (the same values as `kiss.config`, `kiss.logger`, `kiss.handlebars` and
   `kiss.verbose`), `api` (the public instance), `run` (the frozen `RunRequest` the build was made
   under), `checkMode`, `ownsFolder`, `keepFolder`, `helpersExplicit` and `imageCacheDir`.
-- **`lifecycle`**, written by `lib/kiss.js`: `started`, `closing`, `drainDepth`,
-  `generateRequested`, `packagesDevNoticed`.
-- **`staging`**, written by `lib/staging.js`: `stagingDir`, `oldDir`, `buildTarget`, `settled`,
-  `promotedFrom`.
-- **`failures`**, written through the ledger functions here: `list` (the build's failures,
+- **`lifecycle`**, written by `lib/kiss.js` (`packagesDevNoticed` by the packages step in
+  `lib/build-finish.js`): `started`, `closing`, `drainDepth`, `generateRequested`,
+  `packagesDevNoticed`.
+- **`staging`**, written by `lib/staging.js` (`stagingDir` and `oldDir` first set by the folder
+  setup in `lib/kiss.js`): `stagingDir`, `oldDir`, `buildTarget`, `settled`, `promotedFrom`.
+- **`failures`**, pushed by every producer (`kiss.js`, `page-registry.js`, `asset-copy.js`,
+  `site-helpers.js`, the settle steps in `build-finish.js`), filtered by a replay (`rebuild.js`)
+  and by the ledger functions here: `list` (the build's failures,
   `{ view, buildTo, error }`), `reported` (the once-per-build latch `complete()` sets), `carried`
   (a `WeakSet` of the entries a whole-site replay keeps) and `byPage` (a `WeakMap` from a stack
   entry to the failure its last render recorded).
-- **`registry`**, written by `lib/page-registry.js`: `registrations` (every page registration as
+- **`registry`**, written by `lib/page-registry.js` (`requests` by `lib/kiss.js`, `replaying` by
+  `lib/rebuild.js`): `registrations` (every page registration as
   passed), `directories`, `scanned`, `scanning`, `scanRequested`, `replaying`, `seq` and
   `requests` (the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests a replay
   re-issues).
-- **`render`**: `graph` (the dependency graph, partial → page), `bannerTexts` (each consent
+- **`render`**, written by `lib/kiss.js` (setup), `lib/site-helpers.js` (the site's helpers) and
+  `lib/rebuild.js` (a helpers reload), and through the references `lib/partials.js` and the
+  helpers hold: `graph` (the dependency graph, partial → page), `bannerTexts` (each consent
   banner's text, by hash), `imageIndex` (what this build's `{{image}}` calls asked for),
   `partialNames` (what the last `registerPartials()` pass registered), `transformFailures` (the
   extensions whose transform `setup` failed, a `Map` every partial holds), `siteHelpers` (the
   `{ name, prior }` pairs the site's registrar last registered), `builtinHelperNames` (kiss's own
   helper names, snapshotted before the registrar runs), and the two readiness promises
   `generate()` and a scoped re-render await, `helpersReady` and `transformsReady`.
-- **`assets`**, written by `lib/asset-copy.js`: `outputs` (the `OutputRegistry`), `manifest`
+- **`assets`**, written by `lib/asset-copy.js` (`outputs`, `manifest` and `defaultCopy` filled by
+  the constructor, `pipeline` by the start, `imageOutputs` by the images step in
+  `lib/build-finish.js`): `outputs` (the `OutputRegistry`), `manifest`
   (the asset manifest), `imageOutputs` (the variants the last encode wrote), `defaultCopy` (the
   default asset copy, `folders.assets` → `folders.build`, with its directory of construction),
   `copySources` (every source folder this instance has copied), `pipeline` (the

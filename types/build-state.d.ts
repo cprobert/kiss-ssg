@@ -118,15 +118,15 @@
  */
 /**
  * @typedef {Object} BuildState
- * @property {SitePart} site fixed at configure; everything reads it
- * @property {LifecyclePart} lifecycle written by `lib/kiss.js`
- * @property {StagingPart} staging written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check
- * @property {FailuresPart} failures written through the ledger functions below
- * @property {RegistryPart} registry written by `lib/page-registry.js`
- * @property {RenderPart} render written by `lib/kiss.js`, `lib/partials.js`, the helpers
- * @property {AssetsPart} assets written by `lib/asset-copy.js`
- * @property {BuildPart} build one build's work; reset by a replay
- * @property {WatchPart} watch written by `lib/rebuild.js`
+ * @property {SitePart} site filled by the constructor (`lib/kiss.js`) and fixed after; everything reads it
+ * @property {LifecyclePart} lifecycle written by `lib/kiss.js`; `packagesDevNoticed` by the packages step (`lib/build-finish.js`)
+ * @property {StagingPart} staging written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check; `stagingDir` and `oldDir` are first set by the folder setup in `lib/kiss.js`
+ * @property {FailuresPart} failures pushed by every producer (`kiss.js`, `page-registry.js`, `asset-copy.js`, `site-helpers.js`, the settle steps in `build-finish.js`), filtered by a replay (`rebuild.js`) and by the ledger functions below
+ * @property {RegistryPart} registry written by `lib/page-registry.js`; the standing requests by `lib/kiss.js`, `replaying` by `lib/rebuild.js`
+ * @property {RenderPart} render written by `lib/kiss.js` (setup), `lib/site-helpers.js` (the site's helpers) and `lib/rebuild.js` (a helpers reload); `graph` and `transformFailures` are also written through the references `lib/partials.js` and the helpers hold
+ * @property {AssetsPart} assets written by `lib/asset-copy.js`; `outputs`, `manifest` and `defaultCopy` filled by the constructor, `pipeline` by the start, `imageOutputs` by the images step (`lib/build-finish.js`)
+ * @property {BuildPart} build one build's work, written by its producers across `lib/`; reset by a replay (`resetBuild`)
+ * @property {WatchPart} watch written by `lib/rebuild.js`; the watcher and dev server first set by the start (`lib/kiss.js`)
  */
 /**
  * The `build` part at its initial values: a new build's.
@@ -616,39 +616,39 @@ export type WatchPart = {
 };
 export type BuildState = {
     /**
-     * fixed at configure; everything reads it
+     * filled by the constructor (`lib/kiss.js`) and fixed after; everything reads it
      */
     site: SitePart;
     /**
-     * written by `lib/kiss.js`
+     * written by `lib/kiss.js`; `packagesDevNoticed` by the packages step (`lib/build-finish.js`)
      */
     lifecycle: LifecyclePart;
     /**
-     * written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check
+     * written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check; `stagingDir` and `oldDir` are first set by the folder setup in `lib/kiss.js`
      */
     staging: StagingPart;
     /**
-     * written through the ledger functions below
+     * pushed by every producer (`kiss.js`, `page-registry.js`, `asset-copy.js`, `site-helpers.js`, the settle steps in `build-finish.js`), filtered by a replay (`rebuild.js`) and by the ledger functions below
      */
     failures: FailuresPart;
     /**
-     * written by `lib/page-registry.js`
+     * written by `lib/page-registry.js`; the standing requests by `lib/kiss.js`, `replaying` by `lib/rebuild.js`
      */
     registry: RegistryPart;
     /**
-     * written by `lib/kiss.js`, `lib/partials.js`, the helpers
+     * written by `lib/kiss.js` (setup), `lib/site-helpers.js` (the site's helpers) and `lib/rebuild.js` (a helpers reload); `graph` and `transformFailures` are also written through the references `lib/partials.js` and the helpers hold
      */
     render: RenderPart;
     /**
-     * written by `lib/asset-copy.js`
+     * written by `lib/asset-copy.js`; `outputs`, `manifest` and `defaultCopy` filled by the constructor, `pipeline` by the start, `imageOutputs` by the images step (`lib/build-finish.js`)
      */
     assets: AssetsPart;
     /**
-     * one build's work; reset by a replay
+     * one build's work, written by its producers across `lib/`; reset by a replay (`resetBuild`)
      */
     build: BuildPart;
     /**
-     * written by `lib/rebuild.js`
+     * written by `lib/rebuild.js`; the watcher and dev server first set by the start (`lib/kiss.js`)
      */
     watch: WatchPart;
 };
