@@ -879,6 +879,40 @@ the four ledger functions in `lib/build-state.js`.
 - **Stop and ask:** `scanPages` calling `registerPage` directly changes a test's log
   expectation.
 - **Single test:** `npx vitest run test/unit/page-registry.test.js`
+- **Corrected 2026-11-30, after the implementation (not committed; the implementer's measurements):**
+  - **`promote(state)` reads `state.build.stack` after the swap's awaits again.** This reverses work order 2's note, which had `promote` take the stack before them. A replay that replaces the stack mid-promote is still not on a supported path, because dev does not stage (reachability inferred, as in work order 2).
+  - **`SitePart` gained `handlebars` and `verbose`.** Both are in § 1's `site` row. `preparePage` needs the environment, and step 2 names `state.site.verbose`. The constructor fills both after `createBuildState`, as it fills `logger`. `markdown` was not added, because nothing moved reads it yet.
+  - **`RenderPart` starts with `graph` alone,** outside `freshBuild()`, because the partials hold it.
+  - **`StackEntry.order` was mistyped as `number`.** The code has always built `[registration, item]`. The typedef was corrected to `number[]` under § 7's rule, and that was the only type error.
+  - **Callers the step-1 list does not name moved too:**
+    - seven `kiss._stackForRecord()` calls in `lib/build-finish.js`, now `stackForRecord(stateOf(kiss))` (M: `grep -c`);
+    - the replay's `kiss._page(…)` in `lib/rebuild.js`, now `registerPage(stateOf(kiss), …)`, which bypasses `_start()` as `_page` did;
+    - the two `{{link}}` closures in the constructor;
+    - `_checkLinks` (a work-order-5 forwarder), which reads `stateOf(this).build.stack`.
+  - **One assertion changed form, and the session should rule on it (§ 9 stop: an assertion's meaning).** In `page-registry.test.js` § "fails before it is prepared", `expect(kiss._preparePage).not.toHaveBeenCalled()` and the same check on `_prepareMultiplePages` had nothing left to spy on: `registerPage` now calls the module functions directly. They became two checks:
+    - the one failure's message matches the model's or the controller's own error (`/^Model not found/`, `/^Model folder empty or missing/`, `/controller broke/`);
+    - `state.build.stack` is empty.
+
+    The first check is what keeps the test discriminating. The fake state has no `render` part, so a `preparePage` that was reached would throw a `TypeError` inside the same `try`. That would still be recorded as one failure with an empty stack, so a stack check alone would pass (I: from reading the code, not run against a broken build). Also, the `reportInputs` fake in `build-finish.test.js` now gives `build.stack` and an empty `idIndex` in place of a `_stackForRecord` stub, so the real `stackForRecord` returns the stack itself.
+
+  - **No test spies on `page`.** `scanPages` calling `registerPage` changed no log expectation.
+  - **`types/asset-copy.d.ts` changed.** `copyAssetFolder` now has an inferred return type in place of `any` (M: the emitted diff). The cause is inferred: `build.assetQueue` is typed `Promise<unknown>`, where the field was `Promise<any>`.
+  - **Two behaviour shifts for work order 9's upgrade note:**
+    - `lib/page-registry.js` now reads the logger, `verbose` and the Handlebars environment from `site`, as captured at construction. A site that reassigned `kiss.logger`, `kiss.verbose` or `kiss.handlebars` after `new Kiss()` is no longer seen there. No test does this (M: grep of `test/` and `lib/`).
+    - Pages that `.scan()` finds, and a replay's re-registrations, no longer pass through the public `page()`.
+  - **The coupling numbers landed exactly on § 7:** 63 / 73 / 184.
+  - **`coreLines`** was +24 against the re-derived +15 (range −5 to +35): 35,921.
+  - **Stale mentions for work order 9, outside this order's scope:**
+    - comments naming `_preparePage` or `_lookupPage` in `lib/build-report.js:373`, `lib/handlebars-helpers.js:231` and `lib/redirects.js:566`;
+    - the same in `test/unit/build-report.test.js:15`, `test/unit/handlebars-helpers.test.js:743` and `test/unit/redirects.test.js:23`;
+    - the AIKB docs of modules this order did not change that still name moved members: `aikb.md`, `assets.md`, `audit.md`, `build-report.md`, `controller-resolver.md`, `css-purge.md`, `handlebars-helpers.md`, `kiss-page.md`, `llms.md`, `model-resolver.md`, `pipeline.md`, `redirects.md`, `robots.md`, `site-helpers.md`, `testing.md`, `utils.md` and `watcher.md`;
+    - outside `lib/`, `test/` and `AIKB/` (M: `git grep`, `planning/` excluded):
+      - `CLAUDE.md:152`, the pipeline paragraph (`_promises`, `_stack`);
+      - `CLAUDE.md:202`, the Rules line naming `Kiss._promises`. `claudeMdBytes` has 10 bytes of headroom (37,027 against 37,037);
+      - `GUIDE.md:2525`;
+      - `examples/9-migrated-from-v1/src/pages/smaller-changes.hbs:60`.
+
+      None of these is running code.
 
 ### Work order 5: results, latches, the frozen request and the step list
 

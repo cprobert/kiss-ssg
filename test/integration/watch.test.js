@@ -19,6 +19,7 @@ import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
 import { stateOf } from '../helpers/state.js'
 import { discardStaging } from '../../lib/staging.js'
+import { drain } from '../../lib/build-state.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -92,7 +93,7 @@ describe('review regressions', () => {
   it('round five: links are rechecked after a restoration copies newly added assets', async () => {
     await start({ 'src/pages/old.hbs': 'PAGE', 'extra/old.html': 'ASSET' })
     kiss.copyAssets(`${site.root}/extra`, site.build)
-    await kiss._assetQueue
+    await stateOf(kiss).build.assetQueue
     await site.touch('extra/new.txt', 'NEW')
     await site.touch('src/pages/index.hbs', '<a href="/new.txt">New</a>')
     kiss.watch({ entry: null })
@@ -160,7 +161,7 @@ describe('review regressions', () => {
     async (broken) => {
       await start({ 'src/pages/old.hbs': 'PAGE', 'extra/old.html': 'ASSET' })
       kiss.copyAssets(`${site.root}/extra`, site.build)
-      await kiss._assetQueue
+      await stateOf(kiss).build.assetQueue
       expect(await site.read('public/old.html')).toBe('PAGE')
       await fs.unlink(`${site.src}/pages/old.hbs`)
       if (broken)
@@ -282,9 +283,9 @@ describe('review regressions', () => {
 
   it('round three: repeated watch copies do not retain settled promises', async () => {
     await start({ 'src/assets/a.txt': 'A' })
-    const count = kiss._promises.length
+    const count = stateOf(kiss).build.promises.length
     for (let i = 0; i < 6; i++) await event('a.txt')
-    expect(kiss._promises).toHaveLength(count)
+    expect(stateOf(kiss).build.promises).toHaveLength(count)
   })
 
   it('round three: page writes and orphan cleanup keep their registered paths across chdir', async () => {
@@ -325,7 +326,7 @@ describe('review regressions', () => {
     // One turn first: with no call after `new Kiss()`, the start (and so the
     // default copy) is queued as a microtask, not run by the constructor.
     await null
-    await kiss._assetQueue
+    await stateOf(kiss).build.assetQueue
     const staging = stateOf(kiss).staging.stagingDir
     // fs.rm, not fs.remove: the discard removes with Node's own retries now,
     // and a spy on the old call would let this test pass without running.
@@ -445,12 +446,12 @@ describe('review regressions', () => {
     })
       .scan()
       .generate()
-    // Wait the way the engine does before it discards: `_drain()`, not
-    // `_promises`. generate()'s renders are on `_generating`, so the old wait
+    // Wait the way the engine does before it discards: `drain()`, not
+    // `build.promises`. generate()'s renders are on `build.generating`, so the old wait
     // returned with the page write still in flight about one run in four on
     // Windows; the write landed in the folder mid-removal, fs.remove failed
     // with ENOTEMPTY, and discardStaging swallows that before clearing claims.
-    await kiss._drain()
+    await drain(stateOf(kiss))
     const file = `${stateOf(kiss).staging.stagingDir}/file.txt`
     expect(stateOf(kiss).assets.outputs.owner(file)).not.toBeNull()
     await discardStaging(stateOf(kiss))
@@ -1167,7 +1168,7 @@ describe('watch()', () => {
       release = r
     })
     let rendered = false
-    const run = kiss._rebuild([...kiss._stack]).then(() => {
+    const run = kiss._rebuild([...stateOf(kiss).build.stack]).then(() => {
       rendered = true
     })
     await sleep(60)
@@ -1495,7 +1496,7 @@ describe('watch()', () => {
 
   it('coalesces overlapping rebuild requests onto the newest edit', async () => {
     // A slow model keeps the first replay in flight while the second is
-    // requested: without coalescing the second resets _stack under the first,
+    // requested: without coalescing the second resets build.stack under the first,
     // whose pending page then wins the buildTo dedupe and strands stale output.
     let payload = { title: 'm1' }
     vi.stubGlobal('fetch', async () => {
@@ -1521,8 +1522,8 @@ describe('watch()', () => {
     await waitFor(async () => (await site.read('public/index.html')) === 'm2')
     await sleep(50)
 
-    expect(kiss._stack).toHaveLength(1)
-    expect(kiss._stack[0].runCount).toBe(1)
+    expect(stateOf(kiss).build.stack).toHaveLength(1)
+    expect(stateOf(kiss).build.stack[0].runCount).toBe(1)
     expect(logger.error).not.toHaveBeenCalledWith(
       'Page already processed',
       expect.anything(),
@@ -1530,7 +1531,7 @@ describe('watch()', () => {
   })
 
   it('waits for an in-flight build before replaying', async () => {
-    // A replay that resets _stack while the first build's page chain is still
+    // A replay that resets build.stack while the first build's page chain is still
     // pending lets that stale chain fill the new stack, so the replay's own
     // page loses the buildTo dedupe and the old model's output survives.
     let version = 'v1'
@@ -1553,7 +1554,7 @@ describe('watch()', () => {
         (await site.exists('public/index.html')) &&
         (await site.read('public/index.html')) === 'v2',
     )
-    expect(kiss._stack).toHaveLength(1)
+    expect(stateOf(kiss).build.stack).toHaveLength(1)
     expect(logger.error).not.toHaveBeenCalledWith(
       'Page already processed',
       expect.anything(),
@@ -1896,7 +1897,7 @@ describe('watch()', () => {
 
   it('a replay that fails while rendering still sweeps the pages it dropped', async () => {
     // The other side of the gate above: once the pages are re-queued, every
-    // one of them has a buildTo in the stack (`_preparePage` runs before the
+    // one of them has a buildTo in the stack (`preparePage` runs before the
     // render), so `previous` minus the stack is genuinely stale even though
     // the rebuild went on to fail. Deleting the partial fails index's render;
     // deleting the view drops gone from the registrations entirely.
@@ -1926,7 +1927,7 @@ describe('watch()', () => {
   })
 
   it('adding a page view to a scanned site builds it on the next rebuild', async () => {
-    // Flipped by W1-2b: a replay used to re-run only `_registrations` — the
+    // Flipped by W1-2b: a replay used to re-run only `registry.registrations` — the
     // page list `.scan()` produced when it ran — so a view created while
     // watching was in no registration and never built. `.scan()` is now
     // remembered and re-run at the start of every replay.
@@ -1950,11 +1951,11 @@ describe('watch()', () => {
   })
 
   it('does not double-register a view that .page() already took when .scan() follows it', async () => {
-    // `.scan()`'s dedupe used to filter against `_stack`, which is still empty
+    // `.scan()`'s dedupe used to filter against `build.stack`, which is still empty
     // during a synchronous `.page(…).scan()` chain (pages are queued, not
     // prepared), so the same view was registered twice and the second one was
-    // rejected by `_preparePage`'s buildTo dedupe with an error. It now checks
-    // `_registrations`, which is written synchronously by `page()`.
+    // rejected by `preparePage`'s buildTo dedupe with an error. It now checks
+    // `registry.registrations`, which is written synchronously by `page()`.
     site = await makeSite({ 'src/pages/index.hbs': 'home' })
     const logger = { ...silentLogger, error: vi.fn() }
     kiss = new Kiss({ folders: site.folders, logger })
@@ -1966,8 +1967,8 @@ describe('watch()', () => {
       'Page already processed',
       expect.anything(),
     )
-    expect(kiss._stack).toHaveLength(1)
-    expect(kiss._registrations).toHaveLength(1)
+    expect(stateOf(kiss).build.stack).toHaveLength(1)
+    expect(stateOf(kiss).registry.registrations).toHaveLength(1)
     expect(await site.read('public/index.html')).toBe('home')
   })
 
@@ -2056,7 +2057,7 @@ describe('rebuild queue', () => {
       .page({ view: 'index.hbs', model: 'http://models.test/index.json' })
       .generate()
     await kiss.complete()
-    const entry = kiss._stack[0]
+    const entry = stateOf(kiss).build.stack[0]
     return { entry, rendered: vi.spyOn(entry.page, 'generate') }
   }
   const drained = () =>
@@ -2279,12 +2280,12 @@ describe('partial and layout fast path', () => {
       .page({ view: 'index.hbs' })
       .generate()
     await kiss.complete()
-    const stale = kiss._stack[0]
+    const stale = stateOf(kiss).build.stack[0]
     const rendered = vi.spyOn(stale.page, 'generate')
 
     await kiss._requestReplay() // the replay discards the stack `stale` is from
     await drained()
-    expect(kiss._stack[0]).not.toBe(stale)
+    expect(stateOf(kiss).build.stack[0]).not.toBe(stale)
 
     await kiss._requestRebuild([stale])
     await drained()

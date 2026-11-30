@@ -27,10 +27,10 @@ export function explicitIdOf(options: any): string;
  */
 export function idSlugMismatch(id: string | null, given: unknown, written: string): string | null;
 /**
- * @param {any} kiss
- * @param {any} options
- * @param {any} [origin]
- * @param {string|null} [idPrefix] given only by `_prepareMultiplePages`: what
+ * @param {Pick<BuildState, 'site'|'staging'|'failures'|'registry'|'render'|'assets'|'build'>} state
+ * @param {PageOptions} options
+ * @param {ReturnType<typeof pageOrigin>} [origin]
+ * @param {string|null} [idPrefix] given only by `prepareMultiplePages`: what
  * this fan-out's items prefix their default ids with, in place of the view
  * route. Its presence is also what tells a fan-out item from a `.page()` page.
  * @param {string} [directory]
@@ -38,51 +38,75 @@ export function idSlugMismatch(id: string | null, given: unknown, written: strin
  * registered in, which the stack does not keep (it fills in the order models
  * resolve). A learning package lists its pages by it (`lib/packages.js`).
  */
-export function preparePage(kiss: any, options: any, origin?: any, idPrefix?: string | null, directory?: string, order?: number[]): {
+export function preparePage(state: Pick<BuildState, "site" | "staging" | "failures" | "registry" | "render" | "assets" | "build">, options: PageOptions, origin?: ReturnType<typeof pageOrigin>, idPrefix?: string | null, directory?: string, order?: number[]): {
     view: any;
     buildTo: string;
     page: KissPage;
     runCount: number;
     id: string;
     explicit: boolean;
-    origin: any;
+    origin: {
+        model: string;
+        controller: string;
+    };
     order: number[];
 };
-export function idIndexFor(kiss: any): any;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'build'>} state
+ */
+export function idIndexFor(state: Pick<BuildState, "site" | "build">): {
+    byId: Map<string, import("./build-state.js").StackEntry>;
+    withdrawn: Map<string, string[]>;
+};
+/**
+ * @param {Pick<BuildState, 'site'|'build'>} state
  * @param {string} id
  * @returns {{ entry: any }|{ withdrawn: true, views: string[] }|null}
  */
-export function lookupPage(kiss: any, id: string): {
+export function lookupPage(state: Pick<BuildState, "site" | "build">, id: string): {
     entry: any;
 } | {
     withdrawn: true;
     views: string[];
 } | null;
-export function stackForRecord(kiss: any): any;
-export function prepareMultiplePages(kiss: any, options: any, data: any, fresh: boolean, origin: any, directory?: string, registration?: number): Promise<void>;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'build'>} state
+ */
+export function stackForRecord(state: Pick<BuildState, "site" | "build">): import("./build-state.js").StackEntry[];
+/**
+ * @param {Pick<BuildState, 'site'|'staging'|'failures'|'registry'|'render'|'assets'|'build'>} state
+ * @param {PageOptions} options
+ * @param {unknown} data
+ * @param {boolean} [fresh]
+ * @param {ReturnType<typeof pageOrigin>} [origin]
+ * @param {string} [directory]
+ * @param {number} [registration]
+ */
+export function prepareMultiplePages(state: Pick<BuildState, "site" | "staging" | "failures" | "registry" | "render" | "assets" | "build">, options: PageOptions, data: unknown, fresh?: boolean, origin?: ReturnType<typeof pageOrigin>, directory?: string, registration?: number): Promise<void>;
+/**
+ * @param {Pick<BuildState, 'site'|'staging'|'failures'|'registry'|'render'|'assets'|'build'>} state
  * @param {PageOptions} options
  * @param {string} directory
  */
-export function registerPage(kiss: any, options: PageOptions, directory: string): void;
+export function registerPage(state: Pick<BuildState, "site" | "staging" | "failures" | "registry" | "render" | "assets" | "build">, options: PageOptions, directory: string): void;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'|'failures'|'registry'|'render'|'assets'|'build'>} state
  * Queues every `.hbs` under `config.folders.pages` not already registered by
  * `view`, with default options. Repeated on every whole-site watch rebuild,
  * so page files added or deleted mid-session are picked up.
  *
  */
-export function scanPages(kiss: any): void;
+export function scanPages(state: Pick<BuildState, "site" | "staging" | "failures" | "registry" | "render" | "assets" | "build">): void;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'|'assets'|'build'>} state
  * Logs the queued-promise and prepared-page counts, and — with
  * `verbose: true` — writes `debug.json` into the build folder: each page's
  * view, output path, run count and options, the options without `config`.
  *
  */
-export function logViewStats(kiss: any): void;
+export function logViewStats(state: Pick<BuildState, "site" | "staging" | "assets" | "build">): void;
 export type PageOptions = import("./kiss.js").PageOptions;
+export type BuildState = import("./build-state.js").BuildState;
+export type StackEntry = import("./build-state.js").StackEntry;
+import { pageOrigin } from './aikb.js';
 import { KissPage } from './kiss-page.js';

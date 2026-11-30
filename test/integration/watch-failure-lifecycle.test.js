@@ -134,7 +134,7 @@ describe('a failure the replay cannot re-derive', () => {
       () =>
         !stateOf(kiss).failures.list.some((f) => f.view.startsWith('<sass:')),
     )
-    await kiss._assetQueue
+    await stateOf(kiss).build.assetQueue
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
   })
 
@@ -283,7 +283,7 @@ describe('a failure the replay cannot re-derive', () => {
       // Fixed, and re-copied through the other spelling of the same folder.
       await site.touch('src/assets/css/site.scss', 'body { color: red; }')
       kiss.copyAssets(`${site.root}/aliased`, `${site.root}/out`)
-      await kiss._assetQueue
+      await stateOf(kiss).build.assetQueue
       expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
     },
   )
@@ -319,7 +319,7 @@ describe('a failure the replay cannot re-derive', () => {
 
       await site.touch('vendor/css/lib.scss', 'body { color: red; }')
       kiss.copyAssets(`${site.root}/vendor`, `${site.root}/out`)
-      await kiss._assetQueue
+      await stateOf(kiss).build.assetQueue
       expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
     },
   )
@@ -346,7 +346,7 @@ describe('a failure the replay cannot re-derive', () => {
 
       await site.touch('src/assets/css/site.scss', 'body { color: red; }')
       kiss.copyAssets(`${site.root}/src/ASSETS`, `${site.root}/out`)
-      await kiss._assetQueue
+      await stateOf(kiss).build.assetQueue
       expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
     },
   )
@@ -544,7 +544,7 @@ describe('a failure the replay cannot re-derive', () => {
 
     await new Promise((r) => setTimeout(r, 120))
     kiss.copyAssets(`${site.root}/src/assets`, `${site.root}/public`)
-    await kiss._assetQueue
+    await stateOf(kiss).build.assetQueue
     expect(kiss.report().duration).toBe(settled)
   })
 
@@ -568,7 +568,7 @@ describe('a failure the replay cannot re-derive', () => {
       logger: silentLogger,
     })
     kiss.copyAssets(`${site.root}/vendor`, `${site.root}/out`) // succeeds
-    kiss._assetQueue.then(() =>
+    stateOf(kiss).build.assetQueue.then(() =>
       // Synchronous, so it has certainly landed before the second copy reads it.
       fs.writeFileSync(`${site.root}/vendor/css/lib.scss`, 'body { color: '),
     )
@@ -582,8 +582,8 @@ describe('a failure the replay cannot re-derive', () => {
 
     await site.touch('vendor/css/lib.scss', 'body { color: red; }')
     await kiss._replay().catch(() => {})
-    await Promise.allSettled(kiss._promises)
-    await kiss._assetQueue
+    await Promise.allSettled(stateOf(kiss).build.promises)
+    await stateOf(kiss).build.assetQueue
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
   })
 
@@ -648,7 +648,7 @@ describe('a failure the replay cannot re-derive', () => {
       await waitFor(() =>
         stateOf(kiss).failures.list.some((f) => f.view.startsWith('<sass:')),
       )
-      await kiss._assetQueue
+      await stateOf(kiss).build.assetQueue
       expect(kiss.report().ok).toBe(false)
       expect(kiss.report().failures).toHaveLength(1)
 
@@ -657,7 +657,7 @@ describe('a failure the replay cannot re-derive', () => {
         () =>
           !stateOf(kiss).failures.list.some((f) => f.view.startsWith('<sass:')),
       )
-      await kiss._assetQueue
+      await stateOf(kiss).build.assetQueue
       expect(kiss.report().ok).toBe(true)
     })
 
@@ -719,7 +719,7 @@ describe('a failure the replay cannot re-derive', () => {
         await waitFor(() =>
           stateOf(kiss).failures.list.some((f) => f.view.startsWith('<sass:')),
         )
-        await kiss._assetQueue
+        await stateOf(kiss).build.assetQueue
         expect(kiss.report().ok).toBe(false)
         const afterSave = (await site.read('report.jsonl')).trim().split('\n')
         expect(afterSave).toHaveLength(1)

@@ -2,6 +2,8 @@
  * @typedef {Object} SitePart
  * @property {import('./config.js').KissConfig} config the resolved config, the same object as `kiss.config`
  * @property {ReturnType<typeof import('./logger.js').createLogger>} logger the same logger as `kiss.logger`: the site's own, through `stagingLogger`
+ * @property {typeof import('handlebars')} handlebars the same environment as `kiss.handlebars`
+ * @property {boolean} verbose the same as `kiss.verbose`
  * @property {import('./kiss.js').default} api the public instance: the `this` of a site's callback, the site helpers' registrar argument, and a replay
  * @property {Readonly<import('./run-state.js').RunRequest>} run the request this build was made under, read once at construction
  * @property {boolean} checkMode whether the run asked for a check: build into staging, report, and discard; the real build folder is neither emptied nor written
@@ -37,7 +39,7 @@
  * @property {string|null} id
  * @property {boolean} explicit
  * @property {{ model: string, controller: string }} origin
- * @property {number} order
+ * @property {number[]} order `[registration, item]`: the order the page was registered in
  */
 /**
  * @typedef {Object} FailuresPart
@@ -45,6 +47,35 @@
  * @property {boolean} reported whether a complete() call has already reported this build's failures. Reset with `list`
  * @property {WeakSet<object>} carried the `list` entries a whole-site replay must carry rather than drop, marked by their producer at the moment it pushes them (`lib/kiss.js`)
  * @property {WeakMap<StackEntry, import('./kiss.js').BuildFailure>} byPage the failure each stack entry's last render recorded, so the next render of that entry can drop it. Keyed on the entry rather than on its `view`, which is the template TEXT for an inline page and is not unique
+ */
+/**
+ * @typedef {Object} RegistryPart
+ * @property {import('./kiss.js').PageOptions[]} registrations every page registration as the caller passed it, before any mutation, so a watch replay can re-register each page from its original options
+ * @property {WeakMap<object, string>} directories the working directory each registration was made in
+ * @property {WeakSet<object>} scanned the registrations `scan()` created, held by identity rather than by a key on the registration itself: `registrations` entries are spread into a re-registration on replay, so any own key would reach the render context and (every key but `config`) the dev-mode `.json` sibling
+ * @property {boolean} scanning set while `scanPages` registers, read synchronously by `registerPage`
+ * @property {boolean} scanRequested whether `scan()` was called, so a watch replay scans again and picks up new page files
+ * @property {boolean} replaying set while a replay re-registers, read synchronously by `registerPage`
+ * @property {number} seq the next page registration's place in the order pages were registered in, which the stack does not keep (`lib/page-registry.js`)
+ * @property {{ sitemap: { options: import('./kiss.js').SitemapOptions|null, callback: Function }|null, llms: { options: import('./kiss.js').LlmsOptions, callback: Function }|null, feed: { options: import('./kiss.js').FeedOptions, callback: Function }|null, robots: { options: import('./robots.js').RobotsOptions, callback: Function }|null }} requests the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests, so a watch replay re-issues each. Not reset by a replay: each is the request, not the result, and the replay's own call re-records it
+ */
+/**
+ * @typedef {Object} RenderPart
+ * @property {DependencyGraph} graph which pages rendered which partials, learned from rendering. Read by `handleChange` to scope a partial edit; cleared by a replay, never replaced, because the partials hold it
+ */
+/**
+ * One build's work. A replay starts a new one.
+ *
+ * @typedef {Object} BuildPart
+ * @property {StackEntry[]} stack every prepared page. A replay replaces the array
+ * @property {Promise<import('./kiss.js').BuildDatum>[]} promises the page chains and registration asset copies: the `data` array `generate()` and `complete()` hand back
+ * @property {Promise<unknown>[]} generating render runs, output writes and the pipeline: drained by the settle, never handed back
+ * @property {Promise<unknown>[]} callbacks promises returned by generate()/sitemap() callbacks, already given their own catch by `runCallback`, so `drain` can await them without rejecting
+ * @property {Promise<unknown>} assetQueue the chain every asset copy and pipeline run is queued on, so they run one after another. Typed on sequencing only: what a copy resolves to is not part of the chain's contract
+ * @property {{ byId: Map<string, StackEntry>, withdrawn: Map<string, string[]> }|null} idIndex page identity resolved over the live `stack`, memoised. Never a snapshot — a replay replaces `stack` with a new array, and a page registered after another has already rendered changes the answer — so it is invalidated on every `preparePage` push and reset by a replay
+ * @property {Set<string>} idNoticed the ids whose collision notice has been logged, one line per id per build, since the index is rebuilt many times as registration proceeds
+ * @property {number} startedAt when this build started. The build report's `duration` is measured from construction, not from the first page: a model that takes ten seconds to fetch is part of the build
+ * @property {boolean} debugWritten whether `viewStats()` has put `debug.json` — every page's options and models — into this build. State rather than disk, because that write is not awaited and an audit that looked for the file would race it
  */
 /**
  * @typedef {Object} AssetsPart
@@ -57,11 +88,21 @@
  * @property {LifecyclePart} lifecycle written by `lib/kiss.js`
  * @property {StagingPart} staging written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check
  * @property {FailuresPart} failures written through the ledger functions below
+ * @property {RegistryPart} registry written by `lib/page-registry.js`
+ * @property {RenderPart} render written by `lib/kiss.js`, `lib/partials.js`, the helpers
  * @property {AssetsPart} assets written by `lib/asset-copy.js`
+ * @property {BuildPart} build one build's work; reset by a replay
  */
 /**
- * A new state at its initial values. `logger`, `outputs` and `manifest` are
- * filled in by the constructor: the logger is built over this state.
+ * The `build` part at its initial values: a new build's.
+ *
+ * @returns {BuildPart}
+ */
+export function freshBuild(): BuildPart;
+/**
+ * A new state at its initial values. `logger`, `handlebars`, `verbose`,
+ * `outputs` and `manifest` are filled in by the constructor: the logger is
+ * built over this state.
  *
  * @param {{ config: import('./config.js').KissConfig, api: import('./kiss.js').default, run: import('./run-state.js').RunRequest }} from
  * @returns {BuildState}
@@ -71,6 +112,11 @@ export function createBuildState({ config, api, run }: {
     api: import("./kiss.js").default;
     run: import("./run-state.js").RunRequest;
 }): BuildState;
+/**
+ * @param {Pick<BuildState, 'build'>} state
+ * @param {boolean} [skipCallbacks]
+ */
+export function drain(state: Pick<BuildState, "build">, skipCallbacks?: boolean): Promise<void>;
 /**
  * Records a page's render failure, and remembers which stack entry owns it.
  *
@@ -132,6 +178,14 @@ export type SitePart = {
      * the same logger as `kiss.logger`: the site's own, through `stagingLogger`
      */
     logger: ReturnType<typeof import("./logger.js").createLogger>;
+    /**
+     * the same environment as `kiss.handlebars`
+     */
+    handlebars: typeof import("handlebars");
+    /**
+     * the same as `kiss.verbose`
+     */
+    verbose: boolean;
     /**
      * the public instance: the `this` of a site's callback, the site helpers' registrar argument, and a replay
      */
@@ -219,7 +273,10 @@ export type StackEntry = {
         model: string;
         controller: string;
     };
-    order: number;
+    /**
+     * `[registration, item]`: the order the page was registered in
+     */
+    order: number[];
 };
 export type FailuresPart = {
     /**
@@ -238,6 +295,107 @@ export type FailuresPart = {
      * the failure each stack entry's last render recorded, so the next render of that entry can drop it. Keyed on the entry rather than on its `view`, which is the template TEXT for an inline page and is not unique
      */
     byPage: WeakMap<StackEntry, import("./kiss.js").BuildFailure>;
+};
+export type RegistryPart = {
+    /**
+     * every page registration as the caller passed it, before any mutation, so a watch replay can re-register each page from its original options
+     */
+    registrations: import("./kiss.js").PageOptions[];
+    /**
+     * the working directory each registration was made in
+     */
+    directories: WeakMap<object, string>;
+    /**
+     * the registrations `scan()` created, held by identity rather than by a key on the registration itself: `registrations` entries are spread into a re-registration on replay, so any own key would reach the render context and (every key but `config`) the dev-mode `.json` sibling
+     */
+    scanned: WeakSet<object>;
+    /**
+     * set while `scanPages` registers, read synchronously by `registerPage`
+     */
+    scanning: boolean;
+    /**
+     * whether `scan()` was called, so a watch replay scans again and picks up new page files
+     */
+    scanRequested: boolean;
+    /**
+     * set while a replay re-registers, read synchronously by `registerPage`
+     */
+    replaying: boolean;
+    /**
+     * the next page registration's place in the order pages were registered in, which the stack does not keep (`lib/page-registry.js`)
+     */
+    seq: number;
+    /**
+     * the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests, so a watch replay re-issues each. Not reset by a replay: each is the request, not the result, and the replay's own call re-records it
+     */
+    requests: {
+        sitemap: {
+            options: import("./kiss.js").SitemapOptions | null;
+            callback: Function;
+        } | null;
+        llms: {
+            options: import("./kiss.js").LlmsOptions;
+            callback: Function;
+        } | null;
+        feed: {
+            options: import("./kiss.js").FeedOptions;
+            callback: Function;
+        } | null;
+        robots: {
+            options: import("./robots.js").RobotsOptions;
+            callback: Function;
+        } | null;
+    };
+};
+export type RenderPart = {
+    /**
+     * which pages rendered which partials, learned from rendering. Read by `handleChange` to scope a partial edit; cleared by a replay, never replaced, because the partials hold it
+     */
+    graph: DependencyGraph;
+};
+/**
+ * One build's work. A replay starts a new one.
+ */
+export type BuildPart = {
+    /**
+     * every prepared page. A replay replaces the array
+     */
+    stack: StackEntry[];
+    /**
+     * the page chains and registration asset copies: the `data` array `generate()` and `complete()` hand back
+     */
+    promises: Promise<import("./kiss.js").BuildDatum>[];
+    /**
+     * render runs, output writes and the pipeline: drained by the settle, never handed back
+     */
+    generating: Promise<unknown>[];
+    /**
+     * promises returned by generate()/sitemap() callbacks, already given their own catch by `runCallback`, so `drain` can await them without rejecting
+     */
+    callbacks: Promise<unknown>[];
+    /**
+     * the chain every asset copy and pipeline run is queued on, so they run one after another. Typed on sequencing only: what a copy resolves to is not part of the chain's contract
+     */
+    assetQueue: Promise<unknown>;
+    /**
+     * page identity resolved over the live `stack`, memoised. Never a snapshot — a replay replaces `stack` with a new array, and a page registered after another has already rendered changes the answer — so it is invalidated on every `preparePage` push and reset by a replay
+     */
+    idIndex: {
+        byId: Map<string, StackEntry>;
+        withdrawn: Map<string, string[]>;
+    } | null;
+    /**
+     * the ids whose collision notice has been logged, one line per id per build, since the index is rebuilt many times as registration proceeds
+     */
+    idNoticed: Set<string>;
+    /**
+     * when this build started. The build report's `duration` is measured from construction, not from the first page: a model that takes ten seconds to fetch is part of the build
+     */
+    startedAt: number;
+    /**
+     * whether `viewStats()` has put `debug.json` — every page's options and models — into this build. State rather than disk, because that write is not awaited and an audit that looked for the file would race it
+     */
+    debugWritten: boolean;
 };
 export type AssetsPart = {
     /**
@@ -267,7 +425,20 @@ export type BuildState = {
      */
     failures: FailuresPart;
     /**
+     * written by `lib/page-registry.js`
+     */
+    registry: RegistryPart;
+    /**
+     * written by `lib/kiss.js`, `lib/partials.js`, the helpers
+     */
+    render: RenderPart;
+    /**
      * written by `lib/asset-copy.js`
      */
     assets: AssetsPart;
+    /**
+     * one build's work; reset by a replay
+     */
+    build: BuildPart;
 };
+import { DependencyGraph } from './dependency-graph.js';

@@ -96,16 +96,9 @@ export function renameForPromote(from: string, to: string, folder: string): Prom
  */
 export function restorePrevious(state: Pick<BuildState, "site" | "staging">, old: string, target: string): Promise<void>;
 /**
- * @param {Pick<BuildState, 'site'|'staging'|'assets'>} state
- * @param {{ page: { buildDir: string, buildTo: string }, buildTo: string }[]} stack
+ * @param {Pick<BuildState, 'site'|'staging'|'assets'|'build'>} state
  */
-export function promote(state: Pick<BuildState, "site" | "staging" | "assets">, stack: {
-    page: {
-        buildDir: string;
-        buildTo: string;
-    };
-    buildTo: string;
-}[]): Promise<void>;
+export function promote(state: Pick<BuildState, "site" | "staging" | "assets" | "build">): Promise<void>;
 /**
  * @param {Pick<BuildState, 'site'|'staging'>} state
  * @param {string} staging

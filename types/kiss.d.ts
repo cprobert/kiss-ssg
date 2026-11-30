@@ -467,35 +467,7 @@ declare class Kiss {
      */
     constructor(config?: KissConfigInput);
     /** @private */
-    private _stack;
-    /** @private */
-    private _promises;
-    /** @private */
-    private _generating;
-    /** @private */
-    private _callbacks;
-    /** @private */
-    private _registrations;
-    /** @private @type {WeakMap<object, string>} */
-    private _registrationDirectories;
-    /** @private */
-    private _scanned;
-    /** @private */
-    private _scanning;
-    /** @private */
-    private _scanRequested;
-    /** @private */
     private _partialNames;
-    /**
-     * Which pages rendered which partials, learned from rendering. Read by
-     * `_handleChange` to scope a partial edit; cleared by `_replay()`.
-     * @type {DependencyGraph} @private
-     */
-    private _graph;
-    /** @private @type {{ byId: Map<string, any>, withdrawn: Map<string, string[]> }|null} */
-    private _idIndex;
-    /** @private */
-    private _idNoticed;
     /** @private @type {Promise<void>} */
     private _helpersReady;
     /** @private @type {Promise<void>} */
@@ -544,8 +516,6 @@ declare class Kiss {
     /** @private @type {{sourceDir: string, targetDir: string, directory: string}} */
     private _defaultAssetCopy;
     /** @private */
-    private _replaying;
-    /** @private */
     private _unswept;
     /** @private */
     private _rebuildInFlight;
@@ -555,28 +525,16 @@ declare class Kiss {
     private _pendingTargets;
     /** @private */
     private _pendingAssets;
-    /** @private */
-    private _sitemapRequest;
-    /** @private */
-    private _llmsRequest;
-    /** @private */
-    private _feedRequest;
-    /** @private */
-    private _robotsRequest;
     /** @private @type {BuildRobots|null} */
     private _robotsResult;
     /** @private */
     private _watcher;
     /** @private */
     private _devServer;
-    /** @private @type {Promise<any>} */
-    private _assetQueue;
     /** @private @type {ReturnType<typeof createPipeline>|null} */
     private _pipeline;
     /** @private @type {import('./pipeline.js').PipelineResult[]} */
     private _pipelineResults;
-    /** @private */
-    private _startedAt;
     /** @private */
     private _report;
     /** @private */
@@ -589,8 +547,6 @@ declare class Kiss {
     private _links;
     /** @private @type {import('./build-report.js').BuildAudit|null} */
     private _audit;
-    /** @private */
-    private _debugWritten;
     /** @private */
     private _redirectsPath;
     /** @private */
@@ -631,8 +587,6 @@ declare class Kiss {
     private _cacheHeadersRun;
     /** @private @type {import('./build-report.js').BuildCacheHeaders|null} */
     private _cacheHeadersResult;
-    /** @private */
-    private _registrationSeq;
     /** @type {KissConfig} */
     config: KissConfig;
     logger: any;
@@ -732,23 +686,6 @@ declare class Kiss {
     private _lastBuildRecord;
     /** @private */
     private _redirectFindings;
-    /** @private */
-    private _preparePage;
-    /** @private */
-    private _idIndexFor;
-    /** @private */
-    private _lookupPage;
-    /** @private */
-    private _stackForRecord;
-    /** @private */
-    private _prepareMultiplePages;
-    /**
-     * @private
-     * @param {PageOptions} options
-     * @param {string} directory
-     * @returns {this}
-     */
-    private _page;
     /**
      * Queues one page. Nothing is rendered until `.generate()`.
      *
@@ -779,8 +716,6 @@ declare class Kiss {
      * @returns {this}
      */
     viewStats(): this;
-    /** @private */
-    private _drain;
     /** @private */
     private _generatePending;
     /** @private */

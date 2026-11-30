@@ -17,6 +17,7 @@ import Kiss from '../../lib/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
 import { stateOf } from '../helpers/state.js'
+import { drain } from '../../lib/build-state.js'
 import { discardStaging } from '../../lib/staging.js'
 
 let site
@@ -155,7 +156,7 @@ describe('discarding a staging folder that will not go', () => {
   async function staged(logger = silentLogger) {
     site = await makeSite({ 'src/assets/file.txt': 'A' })
     kiss = new Kiss({ folders: site.folders, cleanBuild: 'atomic', logger })
-    await kiss._drain()
+    await drain(stateOf(kiss))
     return stateOf(kiss).staging.stagingDir
   }
   // Both spellings: the discard used to call fs.remove, and a test that

@@ -91,11 +91,11 @@ describe('handleChange', () => {
         },
       },
       logger: silent(),
-      _stack: [page],
       _rebuildInFlight: null,
       _requestReplay: vi.fn(),
       _requestRebuild: vi.fn(),
     }
+    bindState(kiss, { build: { stack: [page] } })
     return { kiss, page }
   }
 

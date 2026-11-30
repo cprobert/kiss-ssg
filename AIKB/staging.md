@@ -12,7 +12,7 @@ Every function except `stagingSiblings`, `unstageText` and `renameForPromote` ta
 the build state it needs as its first argument, typed as a `Pick` of `BuildState`
 (`lib/build-state.js`, `AIKB/build-state.md`), and reads them at call time: `site` (config,
 logger), `staging` (`stagingDir`, `buildTarget`, `oldDir`, `settled`, `promotedFrom`) and
-`assets` (`outputs`). The module owns no state. `npm run typecheck` refuses a read of a part the
+`assets` (`outputs`), and for `promote` alone `build` (`stack`). The module owns no state. `npm run typecheck` refuses a read of a part the
 function did not declare. Callers pass the whole state (`stateOf(kiss)`); unit tests pass an
 object with only the declared parts. One step calls another directly (`swapIn(state, …)`,
 `renameForPromote(…)`); a test that needs to see the swap spies on `fsp.rename`
@@ -91,10 +91,11 @@ object with only the declared parts. One step calls another directly (`swapIn(st
     read the same way before this logger existed, and changing it was outside the branch that added
     the logger (second review, 2026-11-08).
 - `renameForPromote(from, to, folder)`.
-- `restorePrevious(state, old, target)`, `promote(state, stack)`, `swapIn(state, staging, target)`,
+- `restorePrevious(state, old, target)`, `promote(state)`, `swapIn(state, staging, target)`,
   `discardStaging(state)`, `abandonStaging(state, staging)`, `removeStaging(state, staging, which)`
-  — called by `complete()` and `close()` in `lib/kiss.js`, and by each other. `promote` takes the
-  stack as its second argument, to re-point each entry at the real folder.
+  — called by `complete()` and `close()` in `lib/kiss.js`, and by each other. `promote` also takes
+  the `build` part, and reads `state.build.stack` after the swap to re-point each entry at the
+  real folder.
 
 ## Depends on
 

@@ -4,9 +4,12 @@ import {
   carry,
   clearPageFailure,
   createBuildState,
+  drain,
+  freshBuild,
   recordPageFailure,
   stateOf,
 } from '../../lib/build-state.js'
+import { DependencyGraph } from '../../lib/dependency-graph.js'
 
 describe('createBuildState', () => {
   const config = { folders: { build: 'public' } }
@@ -18,6 +21,8 @@ describe('createBuildState', () => {
       site: {
         config,
         logger: null,
+        handlebars: null,
+        verbose: false,
         api,
         run: { mode: 'check', owner: null },
         checkMode: false,
@@ -46,8 +51,46 @@ describe('createBuildState', () => {
         carried: new WeakSet(),
         byPage: new WeakMap(),
       },
+      registry: {
+        registrations: [],
+        directories: new WeakMap(),
+        scanned: new WeakSet(),
+        scanning: false,
+        scanRequested: false,
+        replaying: false,
+        seq: 0,
+        requests: { sitemap: null, llms: null, feed: null, robots: null },
+      },
+      render: { graph: expect.any(DependencyGraph) },
       assets: { outputs: null, manifest: null },
+      build: {
+        stack: [],
+        promises: [],
+        generating: [],
+        callbacks: [],
+        assetQueue: expect.any(Promise),
+        idIndex: null,
+        idNoticed: new Set(),
+        startedAt: expect.any(Number),
+        debugWritten: false,
+      },
     })
+  })
+
+  it('gives each state its own build part, and freshBuild a new one each call', () => {
+    const one = createBuildState({ config, api, run })
+    const two = createBuildState({ config, api, run })
+    expect(one.build).not.toBe(two.build)
+    expect(one.render.graph).not.toBe(two.render.graph)
+    const a = freshBuild()
+    const b = freshBuild()
+    expect(a).toEqual({
+      ...b,
+      startedAt: a.startedAt,
+      assetQueue: a.assetQueue,
+    })
+    expect(a.stack).not.toBe(b.stack)
+    expect(a.idNoticed).not.toBe(b.idNoticed)
   })
 
   it('keeps a frozen copy of the run request, never the request itself', () => {
@@ -88,6 +131,60 @@ describe('the failure ledger', () => {
     // Nothing recorded for it: a no-op.
     clearPageFailure(state, one)
     expect(state.failures.list).toHaveLength(1)
+  })
+})
+
+describe('drain', () => {
+  const later = () => {
+    let resolve
+    const promise = new Promise((r) => (resolve = r))
+    return { promise, resolve }
+  }
+
+  it('waits for work queued while it waits', async () => {
+    const state = { build: freshBuild() }
+    const first = later()
+    const second = later()
+    state.build.promises.push(first.promise)
+    let done = false
+    const drained = drain(state).then(() => (done = true))
+    // Queued while the drain waits on the first: it must wait for this too.
+    first.promise.then(() => state.build.generating.push(second.promise))
+    first.resolve()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(done).toBe(false)
+    second.resolve()
+    await drained
+    expect(done).toBe(true)
+  })
+
+  it('waits for an asset queue replaced while it waits, with no list growing', async () => {
+    const state = { build: freshBuild() }
+    const first = later()
+    const copy = later()
+    state.build.promises.push(first.promise)
+    let done = false
+    const drained = drain(state).then(() => (done = true))
+    // A copy replaces the queue rather than pushing: the lengths stay the same.
+    first.promise.then(() => (state.build.assetQueue = copy.promise))
+    first.resolve()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(done).toBe(false)
+    copy.resolve()
+    await drained
+    expect(done).toBe(true)
+  })
+
+  it('leaves the callbacks out when asked to', async () => {
+    const state = { build: freshBuild() }
+    state.build.callbacks.push(new Promise(() => {}))
+    await drain(state, true)
+    const pending = Symbol('pending')
+    const raced = await Promise.race([
+      drain(state),
+      new Promise((r) => setTimeout(() => r(pending), 20)),
+    ])
+    expect(raced).toBe(pending)
   })
 })
 

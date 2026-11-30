@@ -6,6 +6,7 @@ import { inspect } from 'node:util'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 let site
 afterEach(async () => {
@@ -238,7 +239,7 @@ describe('a stylesheet that does not compile', () => {
 
     await fs.remove(`${site.src}/assets/css/broken.scss`)
     kiss.copyAssets(site.folders.src + '/assets', site.build)
-    await kiss._assetQueue
+    await stateOf(kiss).build.assetQueue
     expect(
       kiss.report().failures.filter((f) => /^<sass:/.test(f.view)),
     ).toEqual([])
@@ -377,7 +378,7 @@ describe('complete()', () => {
   })
 
   it('renders a page queued after the last generate(), however slow its model', async () => {
-    // generate() snapshots _promises, so before the fix whether this page was
+    // generate() snapshots build.promises, so before the fix whether this page was
     // rendered depended purely on how fast its model resolved.
     const server = http.createServer((req, res) => {
       setTimeout(() => {

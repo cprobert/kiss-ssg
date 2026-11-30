@@ -8,12 +8,12 @@ whose member table says where every field of the old class goes. The state is mo
 part over Phase 3's work orders; until work order 7, fields not yet moved are still private fields
 on `Kiss`.
 
-Today the state holds five parts:
+Today the state holds eight parts:
 
-- **`site`**, fixed at configure and read by everything: `config` and `logger` (the same values as
-  `kiss.config` and `kiss.logger`), `api` (the public instance), `run` (the frozen `RunRequest`
-  the build was made under), `checkMode`, `ownsFolder`, `keepFolder`, `helpersExplicit` and
-  `imageCacheDir`.
+- **`site`**, fixed at configure and read by everything: `config`, `logger`, `handlebars` and
+  `verbose` (the same values as `kiss.config`, `kiss.logger`, `kiss.handlebars` and
+  `kiss.verbose`), `api` (the public instance), `run` (the frozen `RunRequest` the build was made
+  under), `checkMode`, `ownsFolder`, `keepFolder`, `helpersExplicit` and `imageCacheDir`.
 - **`lifecycle`**, written by `lib/kiss.js`: `started`, `closing`, `drainDepth`,
   `generateRequested`, `packagesDevNoticed`.
 - **`staging`**, written by `lib/staging.js`: `stagingDir`, `oldDir`, `buildTarget`, `settled`,
@@ -22,8 +22,15 @@ Today the state holds five parts:
   `{ view, buildTo, error }`), `reported` (the once-per-build latch `complete()` sets), `carried`
   (a `WeakSet` of the entries a whole-site replay keeps) and `byPage` (a `WeakMap` from a stack
   entry to the failure its last render recorded).
+- **`registry`**, written by `lib/page-registry.js`: `registrations` (every page registration as
+  passed), `directories`, `scanned`, `scanning`, `scanRequested`, `replaying`, `seq` and
+  `requests` (the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests a replay
+  re-issues).
+- **`render`**: `graph` (the dependency graph, partial → page) so far.
 - **`assets`**, written by `lib/asset-copy.js`: `outputs` (the `OutputRegistry`) and `manifest`
   (the asset manifest).
+- **`build`**, one build's work: `stack`, `promises`, `generating`, `callbacks`, `assetQueue`,
+  `idIndex`, `idNoticed`, `startedAt` and `debugWritten` so far.
 
 The meaning of each field is on its `@property` in the typedefs.
 
@@ -31,9 +38,17 @@ The meaning of each field is on its `@property` in the typedefs.
 
 - `createBuildState({ config, api, run })` → a `BuildState` with every field at its initial value.
   `run` is stored as `Object.freeze({ ...run })`: a copy, because `currentRun()` can return the
-  process's own request object. `logger`, `outputs` and `manifest` start `null` and are filled in
-  by the `Kiss` constructor, because the logger is a `stagingLogger` built over this state and the
-  output registry takes that logger.
+  process's own request object. `logger`, `handlebars`, `outputs` and `manifest` start `null`, and
+  `verbose` `false`, and are filled in by the `Kiss` constructor, because the logger is a
+  `stagingLogger` built over this state and the output registry takes that logger.
+- `freshBuild()` → the `build` part at its initial values: new arrays, a new `Set`, a resolved
+  `assetQueue` and `startedAt` now. `createBuildState` uses it. Nothing else calls it yet: until
+  work order 7 a replay still resets each `build` field by hand (`lib/rebuild.js`).
+- `drain(state, skipCallbacks = false)` — takes `Pick<BuildState, 'build'>`. Waits until every
+  queued promise has settled (`build.assetQueue`, `promises`, `generating` and, unless
+  `skipCallbacks`, `callbacks`), re-checking because settled work can queue more, and because an
+  asset copy replaces `assetQueue` rather than pushing. `skipCallbacks` is for a `complete()`
+  called from inside a callback, which would otherwise wait on itself.
 - `bindState(kiss, state)` and `stateOf(kiss)`: a module-level `WeakMap` from the instance to its
   state. The constructor creates the state and binds it before anything reads it; `stateOf` of an
   unbound object is `undefined`.
@@ -44,23 +59,26 @@ The meaning of each field is on its `@property` in the typedefs.
   any. The fourth recorder, `recordOutputFailure`, is a module function in `lib/kiss.js`, because
   it also logs and refreshes the report.
 - The typedefs `BuildState`, `SitePart`, `LifecyclePart`, `StagingPart`, `FailuresPart`,
-  `AssetsPart` and `StackEntry` (one registered page, as `preparePage` builds it). A
+  `RegistryPart`, `RenderPart`, `AssetsPart`, `BuildPart` and `StackEntry` (one registered page,
+  as `preparePage` builds it). A
   satellite takes the parts it needs typed as a `Pick`
   (`@param {Pick<BuildState, 'site'|'staging'>} state`), and `npm run typecheck` refuses a read
   of a part the function did not declare.
 
 ## Depends on
 
-Nothing at run time. Its typedefs import types from `lib/config.js`, `lib/logger.js`,
-`lib/kiss.js`, `lib/kiss-page.js`, `lib/run-state.js`, `lib/output-registry.js` and
+`lib/dependency-graph.js` at run time, for the `render.graph` a new state starts with. Its
+typedefs import types from `lib/config.js`, `lib/logger.js`, `handlebars`, `lib/kiss.js`,
+`lib/kiss-page.js`, `lib/robots.js`, `lib/run-state.js`, `lib/output-registry.js` and
 `lib/asset-manifest.js`.
 
 ## Depended on by
 
-`lib/kiss.js` (creates, binds and reads the state), `lib/staging.js` (the typedef, for its
-`Pick` parameters), and the satellites still taking `kiss` (`lib/asset-copy.js`,
-`lib/build-finish.js`, `lib/page-registry.js`, `lib/rebuild.js`), which read moved fields through
-`stateOf(kiss)`. Tests reach it through `test/helpers/state.js`.
+`lib/kiss.js` (creates, binds and reads the state; `drain`), `lib/staging.js` and
+`lib/page-registry.js` (the typedefs, for their `Pick` parameters), and the satellites still
+taking `kiss` (`lib/asset-copy.js`, `lib/build-finish.js`, `lib/rebuild.js`), which read moved
+fields through `stateOf(kiss)`. Tests reach it through `test/helpers/state.js`, and import
+`drain` from it directly.
 
 ## Non-obvious behavior
 
@@ -73,7 +91,13 @@ Nothing at run time. Its typedefs import types from `lib/config.js`, `lib/logger
   test or consumer reads after a settle; `kiss.report()` is `null` before the first settle and from
   the start of a replay until it settles.
 - **One state for the life of the instance.** Nothing replaces a part: a replay and the watcher
-  write into the same objects, so a closure holding `state` never holds a dead one.
+  write into the same objects, so a closure holding `state` never holds a dead one. A replay
+  replaces the arrays inside `build` (`build.stack = []`), so a reader reads `state.build.stack`
+  at the point of use, never a held array. `render.graph` is cleared in place (`clear()`), never
+  replaced, because the partials hold it.
+- **`registry` is not reset by a replay.** The registrations are what a replay re-issues, and
+  `seq` keeps counting across builds; the four `requests` are re-recorded by the replay's own
+  calls.
 - **The mid-branch idiom.** Until work order 7 a satellite that still takes `kiss` reads a moved
   member through `stateOf(kiss)` at the point of use, never hoisted, and its unit tests bind a fake
   instance to a fake state holding only the parts it reads (`bindState(fake, { … })`). `stateOf`

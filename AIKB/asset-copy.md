@@ -8,11 +8,12 @@ registrations a replay re-runs, and the copies a released page claim can restore
 is the copy itself and knows nothing of the instance; this module is what ties a copy to a build.
 
 `copyAssetFolder(kiss, …)` takes the `Kiss` instance and reads its state at call time. The state
-stays on `Kiss` — `_assetQueue`, `_sassFailures`, `_assetCopies`, `_copySources` (every
-source folder asked for, resolved at the call, which `kiss-ssg images` reads), `_restorableAssets`,
-`_promises` — and `Kiss._copyAssets()` is a one-line delegator to it. The asset
-manifest, the output registry, the staging folder and the failure list are read from the build
-state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`, `stateOf(kiss).failures.list`;
+stays on `Kiss` — `_sassFailures`, `_assetCopies`, `_copySources` (every
+source folder asked for, resolved at the call, which `kiss-ssg images` reads), `_restorableAssets`
+— and `Kiss._copyAssets()` is a one-line delegator to it. The asset
+manifest, the output registry, the staging folder, the failure list and the queue are read from
+the build state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`,
+`stateOf(kiss).failures.list`, `stateOf(kiss).build.assetQueue` and `.promises`;
 `AIKB/build-state.md`), and a failure is marked with `carry(stateOf(kiss), …)` from
 `lib/build-state.js`. Calls back into the instance go through it (`kiss._refreshReport()`).
 
@@ -21,7 +22,7 @@ state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`, `stateOf(kiss).
 - `copyAssetFolder(kiss, sourceDir, targetDir, watch = false, directory = process.cwd())` → the
   queued run (a promise of `lib/assets.js`'s result). The body of `Kiss._copyAssets()`; the public
   `.copyAssets()`, the default copy and the watch re-copies all arrive here. `watch` keeps the run
-  off `_promises`; `directory` is what relative paths resolve against (below).
+  off `build.promises`; `directory` is what relative paths resolve against (below).
 - `assetCopyKey(sourceDir, targetDir)` → a copy's identity: the canonicalised `(source, target)`
   pair joined by `\u0000`, or `null` when either half is missing (`folders.assets: null`). Also
   imported by `lib/kiss.js`'s `_replay()`, which re-runs a registered copy by this key.
@@ -39,11 +40,11 @@ state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`, `stateOf(kiss).
 
 ## Non-obvious behavior
 
-- **Copies run one after another, in registration order**, chained on `_assetQueue`: one copy's
+- **Copies run one after another, in registration order**, chained on `build.assetQueue`: one copy's
   target can be a subdirectory of another's source (a site copying into its own assets folder), and
   concurrent `fs.copy` walks racing there fail with `ENOENT`. A registration's run is pushed onto
-  `_promises`; a watch re-copy (`watch: true`) is tracked by the rebuild queue instead, and
-  `generate()` / `_drain()` await the `_assetQueue` slot as well as registration work.
+  `build.promises`; a watch re-copy (`watch: true`) is tracked by the rebuild queue instead, and
+  `generate()` / `drain()` await the `build.assetQueue` slot as well as registration work.
 - **Paths are resolved at registration, in the caller's working directory**, and the queued run
   copies against those. Re-resolving the raw arguments when the queue drained copied a different
   `./vendor` once anything had moved the working directory in between — measured: neither

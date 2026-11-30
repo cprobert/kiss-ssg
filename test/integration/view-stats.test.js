@@ -5,6 +5,7 @@ import { inspect } from 'node:util'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 let site
 let kiss
@@ -202,7 +203,7 @@ describe('the config stays out of the debug files and the log', () => {
     expect(await site.read('public/index.html')).toContain(
       '<p>https://example.com</p>',
     )
-    expect(kiss._stack[0].page.options.config.siteUrl).toBe(
+    expect(stateOf(kiss).build.stack[0].page.options.config.siteUrl).toBe(
       'https://example.com',
     )
   })
@@ -282,8 +283,8 @@ describe('the config stays out of the debug files and the log', () => {
         .generate()
       await kiss.complete()
 
-      expect(kiss._stack).toHaveLength(2)
-      for (const { page } of kiss._stack)
+      expect(stateOf(kiss).build.stack).toHaveLength(2)
+      for (const { page } of stateOf(kiss).build.stack)
         expect(page.options.config.fetch.headers).toEqual({
           Authorization: '[redacted]',
         })
@@ -343,7 +344,9 @@ describe('the config stays out of the debug files and the log', () => {
         },
       ])
       expect(kiss.config.fetch.headers.Authorization).toBe(`Bearer ${TOKEN}`)
-      expect(kiss._stack[0].page.options.config.fetch.headers).toEqual({
+      expect(
+        stateOf(kiss).build.stack[0].page.options.config.fetch.headers,
+      ).toEqual({
         Authorization: '[redacted]',
       })
     })

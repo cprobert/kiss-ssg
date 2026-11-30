@@ -23,13 +23,17 @@ describe('reportInputs', () => {
   const instance = ({ checkMode = false, ...staging } = {}) => {
     const kiss = {
       config: { folders: { build: 'public' } },
-      _stackForRecord: () => ['the stack as recorded'],
     }
     bindState(kiss, {
       site: { checkMode },
       staging,
       failures: { list: [] },
       assets: { manifest: {}, outputs: { snapshot: () => [] } },
+      // Nothing withdrawn, so the stack as recorded is the stack itself.
+      build: {
+        stack: ['the stack as recorded'],
+        idIndex: { byId: new Map(), withdrawn: new Map() },
+      },
     })
     return kiss
   }

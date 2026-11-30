@@ -28,8 +28,6 @@ const instance = (build) => {
   const kiss = {
     config: resolveConfig({ folders: { src: path.dirname(build), build } }),
     logger: silentLogger,
-    _assetQueue: Promise.resolve(),
-    _promises: [],
     _sassFailures: new Map(),
     _assetCopies: new Map(),
     _copySources: new Set(),
@@ -44,6 +42,7 @@ const instance = (build) => {
       manifest: createAssetManifest(),
       outputs: new OutputRegistry(silentLogger),
     },
+    build: { assetQueue: Promise.resolve(), promises: [] },
   })
   return kiss
 }
@@ -79,7 +78,7 @@ describe('assetCopyKey', () => {
 })
 
 describe('copyAssetFolder', () => {
-  it('queues registration copies in order and tracks them on _promises', async () => {
+  it('queues registration copies in order and tracks them on build.promises', async () => {
     const root = await makeTemp()
     await fs.outputFile(path.join(root, 'a', 'one.txt'), '1')
     await fs.outputFile(path.join(root, 'b', 'two.txt'), '2')
@@ -89,14 +88,14 @@ describe('copyAssetFolder', () => {
     const first = copyAssetFolder(kiss, path.join(root, 'a'), build)
     const second = copyAssetFolder(kiss, path.join(root, 'b'), build)
 
-    expect(kiss._assetQueue).toBe(second)
-    expect(kiss._promises).toEqual([first, second])
+    expect(stateOf(kiss).build.assetQueue).toBe(second)
+    expect(stateOf(kiss).build.promises).toEqual([first, second])
     await second
     expect(await fs.readFile(path.join(build, 'one.txt'), 'utf8')).toBe('1')
     expect(await fs.readFile(path.join(build, 'two.txt'), 'utf8')).toBe('2')
   })
 
-  it('keeps a watch copy off _promises', async () => {
+  it('keeps a watch copy off build.promises', async () => {
     const root = await makeTemp()
     await fs.outputFile(path.join(root, 'a', 'one.txt'), '1')
     const kiss = instance(path.join(root, 'public'))
@@ -106,7 +105,7 @@ describe('copyAssetFolder', () => {
       path.join(root, 'public'),
       true,
     )
-    expect(kiss._promises).toEqual([])
+    expect(stateOf(kiss).build.promises).toEqual([])
   })
 
   it('records a stylesheet that will not compile as a failure the copy owns, and clears it when fixed', async () => {
