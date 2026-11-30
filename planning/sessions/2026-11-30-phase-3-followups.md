@@ -1,7 +1,7 @@
 ---
 branch: chore/phase-3-followups
 base: main
-status: open
+status: closed
 opened: 2026-11-30
 worktree: C:/Code/kiss-ssg-phase-3-followups
 scope: lib/rebuild.js, lib/watcher.js, AIKB/rebuild.md, AIKB/watcher.md, AIKB/testing.md, test/integration/watch.test.js, test/unit/rebuild.test.js, scripts/fleet-check.mjs, test/unit/fleet-check.test.js, .claude/skills/branch-pulse/SKILL.md, .claude/skills/branch-close/SKILL.md, .claude/skills/branch-open/SKILL.md, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**
@@ -67,3 +67,26 @@ scope: lib/rebuild.js, lib/watcher.js, AIKB/rebuild.md, AIKB/watcher.md, AIKB/te
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Log — 2026-11-30: Phase 3 follow-ups
+
+**What we shipped:** PR #105 (opened as a draft at the first pulse, taken over at this close). The `watch.test.js` flake fixed in the test (`133afe3`); `scripts/fleet-check.mjs` compares the whole reports, paired by build folder (`a180319`, `8f8b3a6`); `/branch-pulse` offers a draft PR at the first engine slice and runs the close's finders before "ready to close", with `/branch-close` taking the draft over (`305a3ad`, `a533c17`, `e65a763`); budgets re-recorded downward (`ff70fe5`). No version bump; nothing to publish.
+
+**Supervision:** between planned and emergent, as expected: two items went as mapped, the flake was found by evidence rather than guessed. Active supervisor. The standout was the operator's steer mid-branch, "where 'done' is 'done'", which turned a complaint about closes into a mechanism: the close's finders now run at the pulse, and run early here they found a straggler of this branch's own (`/branch-open` Step 3's fleet sentence) before the close could. The eyeball chosen at the open (the operator reads the draft-PR step) went to the advisor at the operator's choice: the same pattern Phase 3's Feedback named, now two branches running. Intended versus actual supervision: Claude reported the slices "done" before any pulse ran, and the advisor caught two claims wider than their evidence (a fleet run with the same engine on both sides; a "0 in 30" with no "before"). The pulse came after the fact, prompted by the advisor, not offered by Claude, despite the inherited feedback written into this branch's own Intent.
+
+**Feedback for next time:**
+
+- **Claude — offer the pulse at the first slice, not after the third.** The Intent named this as inherited feedback (2026-11-16, 11-18), and it still slipped: three slices landed and were reported before a pulse ran. That is three logs now; `/memory-consolidate` should weigh it.
+- **Claude — a measurement needs a "before".** The flake's "0 in 30 under load" was offered as evidence when the unfixed test also never failed under that load. The useful evidence came from forcing the order (10/10 red, 10/10 green) and from reading the hashes the old failures named. When a natural rate will not reproduce, force the mechanism, and say which you did.
+- **Claude — a comparison tool is proven across a real difference.** The first fleet run compared 2.19.0 with itself; the run across the Phase 3 merge (2.18.2 against 2.19.0) is the one that showed no per-run path needed normalising.
+- **Operator — the eyeball went to the advisor again.** It worked here (three fixes landed), and the choice was yours. But the open named you as reader, so the record says "read, not run" by a same-family model. On the next branch, choose at the open one artefact you will read yourself, and keep it.
+- **Process — a rule that assumes an order needs its siblings swept when the order changes.** The draft PR met three rules written for "no PR before the close" (`/branch-close`'s refusal, `CLAUDE.md`'s "Never push for a PR without it", `/secrets-scan`'s "before pushing"). Two were found by Claude, one by the advisor.
+
+**Did we achieve the objective?** Met, under the Amendments.
+
+- [x] The flake: cause named (the test's predicate read the old hashed stylesheet after the copy had removed it; every logged ENOENT is the original's hash); forced order failed the bare read 10/10 and the fix passed 10/10; the "0 in 30" clause replaced by that evidence at the operator's choice (Amendment).
+- [x] Fleet check: whole-report comparison folded into the exit code; four planted breaks each failed one test; a1k9training identical against `main` and across the Phase 3 merge.
+- [x] `/branch-pulse` offers a draft PR at the first `lib/` or `bin/` slice, the operator deciding each time; exercised for real (#105, CI started on the draft); `/branch-close` takes it over at this close.
+- [x] `npm run gates` exit 0 (test, lint, typecheck, format, pack, budgets); CI green on all four legs at `ff70fe5`.
+
+Open: none inside the branch. Out: the Orchard token rotation (the operator's), issue #90 (a non-goal). Not independently reviewed: `scripts/fleet-check.mjs`'s change (tests proven by planted breaks; read by the advisor only).
