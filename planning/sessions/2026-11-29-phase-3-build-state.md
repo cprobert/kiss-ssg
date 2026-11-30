@@ -3,7 +3,7 @@ branch: refactor/phase-3-build-state
 base: main
 status: open
 opened: 2026-11-29
-scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml, GUIDE.md, scripts/fleet-check.mjs
+scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml, GUIDE.md, scripts/fleet-check.mjs, scripts/bench.mjs
 ---
 
 # Session — 2026-11-29: Phase 3, a boundary inside the orchestrator
@@ -202,6 +202,8 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
   - dev pages no longer extract `references` (done).
 
   _Correction:_ the option put to the operator said "post-process HTML in a pipeline step or a template". The one-shot pipeline runs before rendering (Codex, checked by reading), so the pipeline half was wrong. The docs say templates, partials, helpers or controllers.
+
+- **2026-11-30, the scope widens to `scripts/bench.mjs`**, for one comment: `:712` names `Kiss._reload`, which work order 7 made `reload(state)` in `lib/rebuild.js`. `examples/9-migrated-from-v1/src/pages/smaller-changes.hbs:60` also names `_stack`. It is left as is, because it says underscored fields are "internal and unversioned", which stays true.
 
 ## Pulse log
 
