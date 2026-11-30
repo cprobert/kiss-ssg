@@ -317,6 +317,17 @@ describe('compareReports', () => {
     expect(result.differs).toBe(true)
   })
 
+  // diffReports pairs reports by build folder; the whole comparison must too,
+  // or two engines that print a multi-folder site's reports in another order
+  // differ with nothing changed.
+  it('pairs the whole reports by build folder, not by the order printed', () => {
+    const docs = report(pages)
+    const archive = report([], { buildDir: 'archive' })
+    const result = compareReports([docs, archive], [archive, docs])
+    expect(result.whole).toEqual([])
+    expect(result.differs).toBe(false)
+  })
+
   // Every reading above passes this pair: same pages, assets and counts. Only
   // the whole comparison sees that the finding now says something else.
   it('differs when only a finding’s text moves, and says where', () => {

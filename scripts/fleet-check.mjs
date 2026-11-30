@@ -344,7 +344,13 @@ export function compareReports(before = [], after = []) {
   const foldersDiffer = folders(was) !== folders(now)
   const linesDiffer =
     [...baseLines].sort().join('\n') !== [...branchLines].sort().join('\n')
-  const whole = compareWhole(before, after)
+  // Paired by build folder, as `diffReports` pairs them: the order `check`
+  // prints a multi-folder site's reports in is not something the site sees.
+  const byFolder = (/** @type {any[]} */ reports) =>
+    [...reports].sort((x, y) =>
+      String(x?.buildDir).localeCompare(String(y?.buildDir)),
+    )
+  const whole = compareWhole(byFolder(before), byFolder(after))
   const differs =
     foldersDiffer ||
     linesDiffer ||
