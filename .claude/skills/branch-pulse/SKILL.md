@@ -154,6 +154,17 @@ State the call plainly, with its reason: **continue** (on track) / **adjust cour
 - **Asked**: put to the operator with `AskUserQuestion`, with "fix it here" recommended for anything inside the branch's theme.
 - **Out**: a non-goal or a blocked item (waiting on a release, a freeze), named with its reason.
 
+**Before "ready to close", run the close's finders here,** so the close confirms what this pulse found rather than discovering it:
+
+```bash
+node .claude/skills/docs-sweep/scripts/scope.mjs
+node .claude/skills/corpse-collector/scripts/scan.mjs
+node scripts/budgets.mjs --check
+gh pr checks
+```
+
+Judge each triggered doc and each corpse row as the close would; a doc this branch made stale is fixed now, and a row it did not cause is named as such. Decide the version bump with the operator now (`/branch-close` Step 4a's table), and log it. With a pull request open, push first and read its checks green; a red or pending leg means not ready. Every finding joins the open-items list above. The operator asked for this on 2026-11-30: closes kept ending with "there's still more to do", because the sweeps that find the stragglers first ran at the close.
+
 "Ready to close" is decided only when the list is empty or holds only **out** items. Phase 2 reached "ready to close" and its PR with four straggling items. The PR carried them as "What's deferred", and the operator had to open a second branch after the merge (2026-11-16). An Amendment's promise was likewise missed by two pulses (2026-11-14).
 
 Then **offer one explanation**: name the single decision Claude took since the last pulse whose reasoning the operator is least likely to have seen — one sentence of what, one of why, one of what it would cost if wrong — and ask whether they want it explained further or overturned. One, not a digest. The operator was told twice to ask for an explanation (2026-09-05, 09-26) and did not; a lesson that depends on someone remembering to ask belongs in the beat that stops for them.
