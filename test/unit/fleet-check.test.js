@@ -3,6 +3,8 @@
 // once the engine's own version string is set aside, and how to run the site.
 // Each is tested here on small in-memory fixtures; the git, npm and build
 // calls around them are thin and run only from the command line.
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -11,11 +13,14 @@ import {
   buildArgs,
   compareFolders,
   compareHashes,
+  compareWhole,
   compareReports,
   exitCodeFor,
   isInside,
   parseArgs,
   reportLine,
+  resetSite,
+  settledOrder,
   siteEntry,
   summaryLines,
   zeroDurations,
@@ -314,6 +319,136 @@ describe('compareReports', () => {
     )
     expect(result.foldersDiffer).toBe(true)
     expect(result.differs).toBe(true)
+  })
+
+  // diffReports pairs reports by build folder; the whole comparison must too,
+  // or two engines that print a multi-folder site's reports in another order
+  // differ with nothing changed.
+  it('pairs the whole reports by build folder, not by the order printed', () => {
+    const docs = report(pages)
+    const archive = report([], { buildDir: 'archive' })
+    const result = compareReports([docs, archive], [archive, docs])
+    expect(result.whole).toEqual([])
+    expect(result.differs).toBe(false)
+  })
+
+  // Every reading above passes this pair: same pages, assets and counts. Only
+  // the whole comparison sees that the finding now says something else.
+  it('differs when only a finding’s text moves, and says where', () => {
+    const finding = (message) => ({
+      audit: { findings: [{ code: 'x', message }] },
+    })
+    const result = compareReports(
+      [report(pages, finding('old words'))],
+      [report(pages, finding('new words'))],
+    )
+    expect(result.diffs.every((d) => d.changed.length === 0)).toBe(true)
+    expect(result.linesDiffer).toBe(false)
+    expect(result.whole).toEqual([
+      '[0].audit.findings[0].message: "old words" vs "new words"',
+    ])
+    expect(result.differs).toBe(true)
+  })
+
+  it('sets aside the build’s and each pipeline step’s duration, and nothing else', () => {
+    const timed = (duration, step) =>
+      report(pages, { duration, pipeline: [{ name: 'tw', duration: step }] })
+    expect(compareReports([timed(10, 100)], [timed(99, 250)]).whole).toEqual([])
+    const named = (duration) => report(pages, { notes: [{ duration }] })
+    expect(compareReports([named('1s')], [named('2s')]).whole).toEqual([
+      '[0].notes[0].duration: "1s" vs "2s"',
+    ])
+  })
+
+  it('names a key only one side has', () => {
+    const result = compareReports(
+      [report(pages)],
+      [report(pages, { extra: true })],
+    )
+    expect(result.whole).toEqual(['[0].extra: missing vs true'])
+  })
+})
+
+describe('settledOrder', () => {
+  // The stack holds pages in the order their models resolved, so two runs of
+  // one engine can list the same pages in another order (Copilot, PR #105).
+  it('compares the same pages and failures in another order as equal', () => {
+    const a = { buildTo: 'docs/a.html', hash: 'h1' }
+    const b = { buildTo: 'docs/b.html', hash: 'h2' }
+    const fa = { buildTo: 'docs/x.html', message: 'one' }
+    const fb = { buildTo: 'docs/y.html', message: 'two' }
+    const result = compareReports(
+      [{ ...report([]), pages: [a, b], failures: [fa, fb] }],
+      [{ ...report([]), pages: [b, a], failures: [fb, fa] }],
+    )
+    expect(result.whole).toEqual([])
+    expect(result.differs).toBe(false)
+  })
+
+  it('keeps the order of every other list', () => {
+    const steps = (names) => ({
+      ...report([]),
+      pipeline: names.map((name) => ({ name, duration: 0 })),
+    })
+    expect(settledOrder(steps(['b', 'a'])).pipeline.map((s) => s.name)).toEqual(
+      ['b', 'a'],
+    )
+    expect(
+      compareReports([steps(['a', 'b'])], [steps(['b', 'a'])]).whole,
+    ).not.toEqual([])
+  })
+})
+
+describe('resetSite', () => {
+  it('puts the copy back as it was before a side ran, keeping node_modules', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-reset-'))
+    try {
+      const site = path.join(root, 'site')
+      const pristine = path.join(root, 'pristine')
+      fs.mkdirSync(path.join(site, 'node_modules', 'kiss-ssg'), {
+        recursive: true,
+      })
+      fs.mkdirSync(path.join(site, 'src'))
+      fs.writeFileSync(path.join(site, 'src', 'page.hbs'), 'as committed')
+      fs.cpSync(site, pristine, {
+        recursive: true,
+        filter: (src) => path.basename(src) !== 'node_modules',
+      })
+      // What a side's check and build leave behind.
+      fs.mkdirSync(path.join(site, '.image-cache'))
+      fs.writeFileSync(path.join(site, '.image-cache', 'v.webp'), 'encoded')
+      fs.writeFileSync(path.join(site, 'src', 'page.hbs'), 'changed')
+      fs.writeFileSync(path.join(site, 'node_modules', 'kiss-ssg', 'x'), 'kept')
+
+      resetSite(site, pristine)
+
+      expect(fs.existsSync(path.join(site, '.image-cache'))).toBe(false)
+      expect(fs.readFileSync(path.join(site, 'src', 'page.hbs'), 'utf8')).toBe(
+        'as committed',
+      )
+      expect(
+        fs.readFileSync(
+          path.join(site, 'node_modules', 'kiss-ssg', 'x'),
+          'utf8',
+        ),
+      ).toBe('kept')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('compareWhole', () => {
+  it('stops at the limit', () => {
+    const many = (v) => [{ list: Array.from({ length: 50 }, () => v) }]
+    expect(compareWhole(many(1), many(2), 5)).toHaveLength(5)
+  })
+
+  it('compares a value and an object of a different kind at the path', () => {
+    expect(compareWhole([{ a: null }], [{ a: {} }])).toEqual([
+      '[0].a: null vs {}',
+    ])
+    expect(compareWhole([{ a: [] }], [{ a: {} }])).toEqual(['[0].a: [] vs {}'])
   })
 })
 

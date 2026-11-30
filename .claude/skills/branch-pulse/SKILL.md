@@ -67,6 +67,17 @@ Go through the success criteria one at a time. For each, state **met / partial /
 
 - **Engine changed** (`lib/**`) → `npm test` (the cheap subset — **not** `npm run gates`; the full battery is the close's job). Narrow it while iterating: `npx vitest run test/unit/<module>.test.js`.
 - **The first engine slice of the branch has landed** (`lib/` changed since the base, and no review of it has run) → the independent review belongs **here**, not only at the close's Step 7. Ask the operator to run `/code-review` on the slice now, or run a fresh-context agent over `git diff <base>...HEAD -- lib bin` under a stop rule agreed first, and put its findings in this pulse's entry. A review at the close reads code that has been built on for days: the fleet check and the review that ran mid-branch each found a branch-made defect (2026-11-04), the operator's `/code-review` of the first fix commit was the only check all session that found the regression (2026-11-06), and the close's review is still owed either way.
+- **The first engine slice has landed and no pull request is open** (`lib/` or `bin/` changed since the base, and `gh pr list --head <branch>` exits 0 and prints nothing: an empty answer from a failed or signed-out `gh` is unknown, not "none") → ask the operator, with `AskUserQuestion`, whether to push the branch and open a **draft** pull request now. A logged "no" stands until `lib/` or `bin/` changes again after that pulse; then ask once more. CI runs only on a pull request into the base and on a push to the base (`.github/workflows/ci.yml`), so until a pull request is open the branch's code never runs on Linux or on the Node floor. Phase 3 dropped a `posixPath` in its first engine slice; Linux CI first ran a day later, when `/branch-close` opened PR #104 after every closing check, and the fix then changed `lib/` under that evidence (2026-11-29). Opening a pull request is the operator's call (`CLAUDE.md` § Git workflow), so ask every time and record the answer in this pulse's entry. On a yes, run `/secrets-scan` first (its cheap scan, before any push; the semantic review stays at the close), then push and open it as a draft; `/branch-close` Step 9 writes the real body and marks it ready:
+
+  ```bash
+  git push -u origin HEAD
+  gh pr create --draft --base <base name> --title "<the objective, short>" --body-file - <<'EOF'
+  Draft, opened at the first pulse so CI runs mid-branch. The intent is in planning/sessions/<this branch's file>; /branch-close writes this body.
+  EOF
+  ```
+
+  At each later pulse, push the slices since, then read CI (`gh pr checks`): checks read only the last pushed head, so evidence from an older push describes older code. Treat a red leg as a finding of the slice it ran on.
+
 - **New module added** → `/test-coverage-check` (advisory, no flag) to surface logic lacking a `test/unit/` sibling early, so the close's `--gate` mode never surprises. If a `lib/` module was added or removed, also run `npx vitest run test/aikb.test.js` — it fails on a missing or unlisted `AIKB/` doc.
 - **Public API or generated output changed** → smoke-run the example that exercises it and look at what it wrote:
 
@@ -142,6 +153,17 @@ State the call plainly, with its reason: **continue** (on track) / **adjust cour
 - **Done here**: the next step does it.
 - **Asked**: put to the operator with `AskUserQuestion`, with "fix it here" recommended for anything inside the branch's theme.
 - **Out**: a non-goal or a blocked item (waiting on a release, a freeze), named with its reason.
+
+**Before "ready to close", run the close's finders here,** so the close confirms what this pulse found rather than discovering it:
+
+```bash
+node .claude/skills/docs-sweep/scripts/scope.mjs
+node .claude/skills/corpse-collector/scripts/scan.mjs
+node scripts/budgets.mjs --check
+gh pr checks
+```
+
+Judge each triggered doc and each corpse row as the close would; a doc this branch made stale is fixed now, and a row it did not cause is named as such. Decide the version bump with the operator now (`/branch-close` Step 4a's table), and log it. With a pull request open, push first and read its checks green; a red or pending leg means not ready. Every finding joins the open-items list above. The operator asked for this on 2026-11-30: closes kept ending with "there's still more to do", because the sweeps that find the stragglers first ran at the close.
 
 "Ready to close" is decided only when the list is empty or holds only **out** items. Phase 2 reached "ready to close" and its PR with four straggling items. The PR carried them as "What's deferred", and the operator had to open a second branch after the merge (2026-11-16). An Amendment's promise was likewise missed by two pulses (2026-11-14).
 

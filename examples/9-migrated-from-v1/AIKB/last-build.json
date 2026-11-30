@@ -84,21 +84,21 @@
       "skipped": false
     },
     {
-      "view": "404.hbs",
-      "buildTo": "./public/404.html",
+      "view": "shelf/item.hbs",
+      "buildTo": "./public/shelf/arch-blend.html",
       "ok": true,
-      "hash": "6ce3a60c6d10c2f2324d5373ed2e48abb5a5de76",
-      "id": "404",
+      "hash": "0bba0b5b3205204f9bd0be8863ed884ec390f00c",
+      "id": "shelf/item/arch-blend",
       "canonical": null,
       "markdown": null,
       "skipped": false
     },
     {
       "view": "shelf/item.hbs",
-      "buildTo": "./public/shelf/arch-blend.html",
+      "buildTo": "./public/shelf/guji-uraga.html",
       "ok": true,
-      "hash": "0bba0b5b3205204f9bd0be8863ed884ec390f00c",
-      "id": "shelf/item/arch-blend",
+      "hash": "cd89ac203930e86179c8e24d8204ea700edb28a6",
+      "id": "shelf/item/guji-uraga",
       "canonical": null,
       "markdown": null,
       "skipped": false
@@ -114,11 +114,11 @@
       "skipped": false
     },
     {
-      "view": "shelf/item.hbs",
-      "buildTo": "./public/shelf/guji-uraga.html",
+      "view": "404.hbs",
+      "buildTo": "./public/404.html",
       "ok": true,
-      "hash": "cd89ac203930e86179c8e24d8204ea700edb28a6",
-      "id": "shelf/item/guji-uraga",
+      "hash": "6ce3a60c6d10c2f2324d5373ed2e48abb5a5de76",
+      "id": "404",
       "canonical": null,
       "markdown": null,
       "skipped": false

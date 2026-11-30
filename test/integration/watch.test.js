@@ -798,10 +798,13 @@ describe('watch filesystem reconciliation', () => {
     ])
     await waitFor(async () => {
       const name = stateOf(kiss).assets.manifest.lookup('style.css')
-      return (
-        (await site.read('public/index.html')) === `two ${name}` &&
-        (await site.read(`public/${name}`)).includes('blue')
-      )
+      const html = await site.read('public/index.html')
+      // A missing stylesheet is "not yet", not a failure. When the page's
+      // re-render lands before the asset event, the page names the red file
+      // until the copy writes the blue one and removes it, which can happen
+      // between these two reads (`waitFor` does not retry a throw).
+      const css = await site.read(`public/${name}`).catch(() => '')
+      return html === `two ${name}` && css.includes('blue')
     })
     await rebuildSettled()
     expect(
