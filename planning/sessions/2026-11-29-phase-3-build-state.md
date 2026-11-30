@@ -22,22 +22,34 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
   - **(c) then (d): remove the forwarders first (about −150 lines, inferred), then stop early,** with work orders 3 to 9 in a second branch. This is the only route that keeps both of your bars, closing at about 35,651 (inferred), with D2 re-decided. Measured at HEAD: 28 `Kiss` methods are single `fn(this, …)` pass-throughs, spanning 112 lines without the blank lines between them, so (c)'s premise holds. Its −150 counts those blank lines.
   - (a) and (e) are costed and ruled out in that section.
 - The section also argues both ways whether `coreLines` measures what Phase 3 is for. The coupling numbers are what its exit names. Claude read it end to end and checked its sums. The running totals add up, and the 13-line gap between the table's 35,888 and "about 35,880" is one Fable flagged itself.
+- **A second, independent estimate, from Codex** (read-only; it estimated work orders 4 to 8 itself from § 1's member table and the measured costs of `ac19ef1` and `5706ffc`; `scratchpad/codex-estimate.txt`). It sits beside Fable's figures and is not merged with them:
+
+  |                              | Fable         | Codex                                              |
+  | ---------------------------- | ------------- | -------------------------------------------------- |
+  | Close (I)                    | about 35,880  | about 35,899                                       |
+  | Peak (I)                     | about 35,915  | about 35,943, after WO4                            |
+  | Range (I)                    | 35,810–35,980 | 35,751–36,081 (an envelope, not a CI)              |
+  | (c), the forwarders first    | about −150    | −109 measured in memory, about −106 with imports   |
+  | (c)'s tests rewritten twice? | yes (I)       | not forced, if helpers absorb the later change (I) |
+
+  Codex says 35,980 covers both central estimates, with a margin of 81 at the close and 37 at the peak, but not the top of its envelope, which is 101 over. If you sign (b), the number is yours. A signature with headroom above 35,980, or one re-measured after work order 4, is an option neither designer proposed.
+
 - **Even stopping where we are needs your signature.** `npm run gates` at HEAD: test, lint, typecheck, format and pack pass; **`budgets` fails** on `coreLines` (35,802 after the fix below, against 35,704). Every route in that section ends with a signed re-record, except (c) and then (d).
 - **The drive-letter fix now waits on this decision.** The a1k9training session was told it ships in 2.19.0, which needs this branch to close. If you want it out sooner, that is a choice for you, beside the options above. Until then, starting from an uppercase-drive path works around it.
 - **The branch is pushed** to `origin/refactor/phase-3-build-state`, after a clean `/secrets-scan`. No PR is open, and a push to this branch runs no CI. **Work order 3 is local only:** `stash@{0}` (`5706ffc`) on this disk is its record, and the scratchpad patch can be cleared by a reboot. The scan's step 2 found security-relevant paths (`utils`, `watcher`, `staging`, `asset-copy`, `page-registry`). Whether to run `/security-review` is your call, and it is left for `/branch-close`.
 
 **What landed, all identical on all six fleet sites (Codex coverage below):**
 
-| Commit    | What                                       | Evidence                                                      |
-| --------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `c1f3098` | WO0: tests pinning the start seam (9)      | pass on `main` (red-first exit 1, as wanted)                  |
-| `96f3a26` | WO1: `start` leaves the constructor        | suite ×3, examples, dev probe from `c:\`                      |
-| `ac19ef1` | WO2: the build state, staging on its parts | suite ×3; coupling 95 / 82 / 256, on § 7                      |
-| `5706ffc` | WO3 (parked): the failure ledger           | suite ×3; 89 / 80 / 232, on § 7; fleet identical; Codex clean |
+| Commit    | What                                       | Evidence                                                                                              |
+| --------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `c1f3098` | WO0: tests pinning the start seam (9)      | pass on `main` (red-first exit 1, as wanted)                                                          |
+| `96f3a26` | WO1: `start` leaves the constructor        | suite ×3, examples, dev probe from `c:\` (re-run at HEAD `85e94be`: partial 11 pages, helpers reload) |
+| `ac19ef1` | WO2: the build state, staging on its parts | suite ×3; coupling 95 / 82 / 256, on § 7                                                              |
+| `5706ffc` | WO3 (parked): the failure ledger           | suite ×3; 89 / 80 / 232, on § 7; fleet identical; Codex clean                                         |
 
 - **Fleet:** six sites, main against `ac19ef1` and against `5706ffc`: 0 pages changed, 0 files differ (2,483 pages and 7,049 files each time).
-- **Codex read these and found no P1/P2:**
-  - the drive fix and its follow-up (`b70b2db`, `f99966c`);
+- **Codex read these.** On its first read of `b70b2db` it found a P2: a linked root lost recursive discovery, which `f99966c` fixed. On every later read it found no P1/P2:
+  - the drive fix's follow-up (`f99966c`, round 2);
   - the watch-path sweep (`c09f24b`);
   - the first slice (`413c6fb..ac19ef1`);
   - the parked work order 3 (`5706ffc`).
