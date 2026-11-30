@@ -225,6 +225,31 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 
   Decision: continue, to work order 3, which has 2 lines of `coreLines` room.
 
+- **2026-11-30 (night run), the stop: work order 3 parked on `coreLines`.** 0 commits behind `origin/main`; `scope-check` exit 0.
+  - **Work order 3** (the failure ledger) is implemented and verified but **parked in `stash@{0}` = `5706ffc`, not committed**, at `coreLines` 35,896 against D8's 35,803 ceiling. The plan inferred −5 and it came in at +95.
+    - The full suite passed three times on the implementer's runs.
+    - The coupling numbers landed exactly on § 7: 89 / 80 / 232.
+    - The fleet check is identical on all six sites against `5706ffc`. Each summary names that commit; 0 pages changed and 0 files differ.
+    - Codex on `git diff HEAD 5706ffc` found no P1/P2, with two test-precision P3s recorded in work order 3's notes.
+  - **Measured, in memory:** only 17 of the +95 return once the satellites take `state` directly.
+  - **Fable re-derived § 7 and costed the choices** without choosing (the plan's "Re-derived 2026-11-30", `2c34c2b`). Claude read it end to end, checked its sums, and measured (c)'s premise: 28 pure pass-through methods spanning 112 lines.
+  - **Codex on `c09f24b`:** no P1/P2. Its P3 sibling, `isActiveHelpersEntry`, is fixed red-first in `162a987`: full suite 5,304, exit 0; `coreLines` 35,802.
+  - **`npm run gates` at HEAD:** test, lint, typecheck, format and pack pass; **`budgets` fails** on `coreLines` 35,802 against 35,704.
+  - **The criteria:**
+    - Coupling falling, at 95 / 82 / 256.
+    - The fleet identical at `ac19ef1` and at the parked `5706ffc`.
+    - The watch-path class criterion is now met for the one-shot build, the unit tests and the dev probe.
+    - Gates: not yet, on `budgets` alone.
+    - The rest are as in the last pulse.
+  - **Eyeball: looked, by the advisor.** Its final read before the stop sent back five fixes: run the gates, have Codex read `c09f24b`, read the re-derived section, set the drive fix's wait beside the options, and say what is pushed. All five are done.
+  - **Offer: unanswered** (the operator is away). It is still the work order 1 `watch.test.js` decision, and it opens the next pulse.
+  - **Open items:**
+    - **asked, in the morning report:** the `coreLines` decision ((b) recommended by Fable, or (c)+(d)), which gates work order 3 and everything after; the `GUIDE.md` "at construction" lines; the `_setupFolders` comment conflict;
+    - **done here, after the decision:** work orders 3 to 9, `fleet-six.sh` per order, the full-report comparison after work order 8, the dev probe after work order 7, `boundary.test.js` seen to fail, and `kiss-ssg dev` with its port taken (not measured tonight);
+    - **out:** Node 24 CI (until the PR), DML-567 for learna-kiss and medulla (the sites'), rotating the Orchard token (the operator's).
+
+  Decision: **stopped, waiting on the operator.** The goal cannot be met tonight inside the operator's own bars.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
