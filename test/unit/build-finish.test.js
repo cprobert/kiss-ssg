@@ -42,26 +42,36 @@ describe('reportInputs', () => {
     staging,
     failures: { list: [] },
     assets: { manifest: {}, outputs: { snapshot: () => [] } },
-    // Nothing withdrawn, so the stack as recorded is the stack itself.
+    // One default id withdrawn, so the stack as recorded differs from the
+    // stack itself: the record must go through `stackForRecord`.
     build: {
-      stack: ['the stack as recorded'],
-      idIndex: { byId: new Map(), withdrawn: new Map() },
+      stack: [
+        { view: 'a.hbs', id: 'a', explicit: false },
+        { view: 'b.hbs', id: 'b', explicit: true },
+      ],
+      idIndex: {
+        byId: new Map(),
+        withdrawn: new Map([['a', ['a.hbs', 'other/a.hbs']]]),
+      },
       paths: {},
       results: {},
     },
   })
 
   it('names the folder the author asked for, and the staging folder a promotion left', () => {
-    const inputs = reportInputs(
-      instance({
-        buildTarget: 'out',
-        stagingDir: null,
-        promotedFrom: 'out.kiss-staging-1-a',
-      }),
-    )
+    const state = instance({
+      buildTarget: 'out',
+      stagingDir: null,
+      promotedFrom: 'out.kiss-staging-1-a',
+    })
+    const inputs = reportInputs(state)
     expect(inputs.buildDir).toBe('out')
     expect(inputs.stagingDir).toBe('out.kiss-staging-1-a')
-    expect(inputs.stack).toEqual(['the stack as recorded'])
+    expect(inputs.stack).toEqual([
+      { view: 'a.hbs', id: null, explicit: false },
+      { view: 'b.hbs', id: 'b', explicit: true },
+    ])
+    expect(state.build.stack[0].id).toBe('a')
   })
 
   it('falls back to config.folders.build and says which mode ran', () => {

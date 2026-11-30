@@ -245,6 +245,16 @@ describe('registerPage: a page that fails before it is prepared', () => {
     async (_label, extra, cause) => {
       site = await makeSite({ 'models/empty/readme.txt': 'no json' })
       const state = fakeState(site.root)
+      // `preparePage` reads `state.render` first and `prepareMultiplePages`
+      // reads `config.ids` first; `registerPage` reads neither. A read of
+      // either means a preparation function was reached, even with no items.
+      const reached = []
+      Object.defineProperty(state, 'render', {
+        get: () => reached.push('render'),
+      })
+      Object.defineProperty(state.site.config, 'ids', {
+        get: () => reached.push('ids'),
+      })
       registerPage(state, { view: 'page.hbs', ...extra }, '.')
       expect(state.build.promises).toHaveLength(1)
       const settled = await state.build.promises[0]
@@ -259,6 +269,7 @@ describe('registerPage: a page that fails before it is prepared', () => {
       // controller's own, and no page reached the stack.
       expect(settled.error.message).toMatch(cause)
       expect(state.build.stack).toEqual([])
+      expect(reached).toEqual([])
     },
   )
 })
