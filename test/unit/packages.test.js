@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
+import fs from 'fs-extra'
+import path from 'node:path'
 import {
   extractReferences,
   extractCssReferences,
@@ -6,7 +8,9 @@ import {
   commonRoot,
   packageMembers,
   documentBase,
+  writePackages,
 } from '../../lib/packages.js'
+import { makeSite } from '../helpers/site.js'
 
 describe('extractReferences', () => {
   it('keeps what a page needs apart from where it links', () => {
@@ -359,5 +363,59 @@ describe('packageMembers', () => {
       entry('a', [2, 0]),
     ])
     expect(groups.get('a').map((e) => e.order)).toEqual([[2, 0]])
+  })
+})
+
+// A member page's references are parked at its write (`KissPage.references`),
+// and the packager walks those, not the file. Here the two disagree on
+// purpose, so the zip shows which one was read.
+describe('writePackages', () => {
+  let site
+  afterEach(async () => {
+    if (site) await site.cleanup()
+  })
+
+  const run = (references) => {
+    const stack = [
+      {
+        id: 'a',
+        buildTo: 'public/a.html',
+        order: [0, 0],
+        page: {
+          options: { package: 'p', title: 'A' },
+          hash: 'h',
+          outputPath: path.join(site.build, 'a.html'),
+        },
+      },
+    ]
+    return writePackages(stack, {
+      packages: {
+        format: 'imscp',
+        dir: 'packages',
+        title: null,
+        only: null,
+        schemas: false,
+      },
+      writeRoot: site.build,
+      written: (file) => fs.existsSync(file),
+      logger: { notice: () => {} },
+      references,
+    })
+  }
+
+  it('walks a member page from its parked references, and reads the file without them', async () => {
+    site = await makeSite({
+      'public/a.html': '<p>no references</p>',
+      'public/img.png': 'png',
+    })
+    const parked = await run(
+      new Map([['a.html', { needs: ['img.png'], anchors: [], base: null }]]),
+    )
+    expect(parked.failures).toEqual([])
+    // a.html, img.png and imsmanifest.xml
+    expect(parked.packages[0].files).toBe(3)
+    const read = await run(undefined)
+    expect(read.failures).toEqual([])
+    expect(read.packages[0].files).toBe(2)
   })
 })

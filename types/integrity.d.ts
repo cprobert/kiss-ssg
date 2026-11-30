@@ -20,13 +20,27 @@ export function parseIntegrity(value: string): {
  */
 export function matchesIntegrity(bytes: Buffer, value: string): boolean | null;
 /**
+ * Each `<script src>` and `<link href>` on a page that carries an `integrity`
+ * attribute, in document order, with both values decoded: what
+ * `checkIntegrity` judges. `KissPage` takes it at the write, so the check
+ * never reads a page back.
+ *
+ * @param {string} html
+ * @returns {{ ref: string, integrity: string }[]}
+ */
+export function extractIntegrity(html: string): {
+    ref: string;
+    integrity: string;
+}[];
+/**
  * The local `<script src>` and `<link href>` references, on the given pages,
  * whose file in the build no longer matches its `integrity` attribute. A
  * reference to another site, or to a file the build does not hold (the link
  * scan's business), is not judged.
  *
  * @param {Object} input
- * @param {{ buildTo: string, html: string }[]} input.pages
+ * @param {{ buildTo: string, refs: { ref: string, integrity: string }[] }[]} input.pages
+ *   each page's `extractIntegrity` pairs
  * @param {string} input.buildDir the folder the pages were written into
  * @param {string|null} [input.siteUrl]
  * @param {boolean} [input.extensionLess]
@@ -37,7 +51,10 @@ export function matchesIntegrity(bytes: Buffer, value: string): boolean | null;
 export function checkIntegrity({ pages, buildDir, siteUrl, extensionLess, trailingSlash, read, }: {
     pages: {
         buildTo: string;
-        html: string;
+        refs: {
+            ref: string;
+            integrity: string;
+        }[];
     }[];
     buildDir: string;
     siteUrl?: string | null;
