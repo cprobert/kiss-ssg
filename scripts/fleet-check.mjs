@@ -578,6 +578,11 @@ function buildWith(engine, label, siteDir, entry, out, via = 'node') {
     fs.cpSync(from, kept, { recursive: true })
     for (const [file, bytes] of walk(from)) files.set(`${rel}/${file}`, bytes)
   }
+  // Leave the copy as this side found it: the other side's `check` runs in
+  // the same folder, and a build folder left here is something its report
+  // sees (a note citing `docs/sitemap.xml` resolved on the second side only).
+  for (const folder of folders)
+    fs.rmSync(path.resolve(siteDir, folder), { recursive: true, force: true })
   return {
     reports,
     files,
