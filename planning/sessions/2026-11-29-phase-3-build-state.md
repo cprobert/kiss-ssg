@@ -10,7 +10,7 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 
 ## Morning report, 2026-11-30 (the night run)
 
-> **Answered 2026-11-30:** the operator signed `coreLines` at 37,000 (Amendments; `b32e8cf`). Work order 3 landed as `3c12193` with both P3s, and work orders 4 to 9 continue. The report below is kept as written that morning.
+> **Where it stands, 2026-11-30 (evening):** all nine work orders are committed and pushed, the gates pass, and the fleet is identical on six of six with whole reports deep-equal. The last pulse entry has the evidence. `/branch-close` waits for the operator. The morning report below is kept as written. It was answered when the operator signed `coreLines` at 37,000 (`b32e8cf`).
 
 **The run stopped at work order 3, on your `coreLines` bar, and is waiting on one decision from you.** Phase 3 cannot finish inside both of your bars: D8's 35,803 ceiling at every commit and 35,703 or fewer at the close.
 
@@ -336,6 +336,43 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
   - _Out:_ DML-567 and the Orchard token.
 
   Decision: **continue** with work order 7.
+
+- **2026-11-30, after work orders 7 to 9 and the close-out checks (HEAD `0a0f75b`).** 0 commits behind `origin/main`; `scope-check` exit 0; the tree is clean; `npm run gates` exits 0 at `0a0f75b`, all six. The criteria:
+  - **Design approved first:** met (2026-11-29).
+  - **Coupling at or below the approved bar:** met. `node scripts/budgets.mjs` at `0a0f75b` gives `privateReach` 0, `anyAnnotations` 68 and `testPrivateReach` 0, against a bar of 0 / 70 / 0 and opening values of 116 / 97 / 295. None was re-recorded upward.
+  - **No other budget grows unsigned:** met. `coreLines` is 35,894 against the operator's 37,000, recorded in `b32e8cf`. Running table, actual against the re-derived estimate: WO7 −37 (−76), WO8 +100 (+50), WO9 0. `claudeMdBytes` is 37,034 of 37,037. Bench: `node scripts/bench.mjs --pages=4000 --scenario=scan` gives `msPerPage` 1.8 against 2.5.
+  - **New measures:** met (`45dc4c2`). `aikbBytes` 1,047,877 and `sessionLogs` 77; neither gates.
+  - **Fleet identical:** met. main against `f51b51b`, `6663ae3`, `b2a68ee` and `3f6166c`: six of six identical each time, with no `.env` left. **Work order 9 step 5:** whole `kiss-ssg check` reports, base against branch, are deep-equal on all six sites. Only `duration` and `pipeline[].duration` were normalised (`scratchpad/report-compare.mjs`). The first attempt found three `aikb.notes.dangling` differences on a1k9training and learna-kiss. They moved to the other side when the refs were swapped, so the cause was fleet-check's run order, not the engine. Fixed in `a547110`: each side removes its build folder after keeping a copy. The operator kept that fix.
+  - **CMS sites' gate:** met (2026-11-29).
+  - **Multi-build guard, tests off private fields:** met. `atomic-build.test.js` passes at every work order, and `testPrivateReach` is 0.
+  - **Gates:** met at `0a0f75b`.
+  - **Changelog check:** not yet. It runs inside `/branch-close` Step 4a.
+
+  **Other checks at the close:**
+  - **The dev probe** (`scratchpad/dev-probe7.mjs`, lowercase-drive cwd, scratch a1k9training junctioned to the working tree): at WO7 and again at HEAD, a partial edit rebuilt 11 pages, the helpers reload re-registered, and the log has no error. **The port-taken probe:** 2.18.1 and WO7 behave the same.
+  - **`boundary.test.js`** was seen to fail on a planted `_` method on `Kiss`, a planted `site.api._stack` reach in `page-registry.js`, and Codex's borrowed-JSDoc mutant. Each was reverted.
+  - **All nine v2 sites were grepped** for a `_` reach on the instance, a reassigned `config`, `logger`, `verbose` or `handlebars`, `extends Kiss`, and a `page` override: none.
+  - **A 2.18 command running a 2.19 site** does not throw; only one clause of the unsettled message is lost.
+
+  **Codex, read-only, one review per piece** (in the scratchpad as `codex-wo4-review.txt` to `codex-tail2-review.txt`):
+  - WO4 to WO7 had no P1/P2. The P3s were fixed, each test seen to fail on a planted break. WO7's round 2 closed all three of its findings.
+  - **WO8:** two P2s with one cause. The operator ruled that every settle check reads a page as kiss wrote it (Amendments). Its P3s were fixed.
+  - **The tail:** five doc P2s were fixed in `64c6db5`. Round 2 found three more P2s: two deferred `this.config` reads, and two stale notes. These were fixed in `0a0f75b`. The loop stopped there, at its cap of two fix rounds. A third round on `0a0f75b` is the operator's call.
+
+  **Eyeball: looked, by the advisor** (the operator's choice), on the 2.19.0 upgrade lines. It found three disagreeing drafts, two lines false (start timing; "packaged as written", whereas zip bytes come from disk), and lines that did not say who is affected. These were rewritten as one checked list in the Amendments. Upgrade line 2 is now true across the build (`3f6166c`, `0a0f75b`), apart from `run-state.js`'s "built without complete()" line.
+
+  **Offer:** the fleet-check cleanup; the operator kept it.
+
+  **Open items:**
+  - _At the close:_ `/security-review` (the operator said yes); the version bump to 2.19.0; the CHANGELOG entry from the Amendments' list, with the drive-letter fix in the body; the Step 4a changelog check; `budgets.mjs --record` writing the actual `coreLines` (the operator's choice).
+  - _Recorded, not fixed (out):_
+    - `test/integration/watch.test.js` "settles rapid asset and page edits together" is flaky on `main` too: 1 failure in 15 on `main`, 1 in 29 on the branch, interleaved on a quiet machine.
+    - `test/unit/base.test.js` hit one 15-second timeout under load; it passed alone.
+    - fleet-check's cleanup sits in the I/O half that `test/unit/fleet-check.test.js` already leaves untested. It was measured end to end instead (three differences before, deep-equal after).
+    - § 1's table names `site.markdown` and `site.directory`, which were never created: `markdown` stays an instance property, and `assets.defaultCopy.directory` carries the directory.
+    - DML-567 and the Orchard token are outside this repository.
+
+  Decision: **ready to close**, for the operator to start `/branch-close`.
 
 ---
 
