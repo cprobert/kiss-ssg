@@ -24,7 +24,7 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 - The section also argues both ways whether `coreLines` measures what Phase 3 is for. The coupling numbers are what its exit names. Claude read it end to end and checked its sums. The running totals add up, and the 13-line gap between the table's 35,888 and "about 35,880" is one Fable flagged itself.
 - **Even stopping where we are needs your signature.** `npm run gates` at HEAD: test, lint, typecheck, format and pack pass; **`budgets` fails** on `coreLines` (35,802 after the fix below, against 35,704). Every route in that section ends with a signed re-record, except (c) and then (d).
 - **The drive-letter fix now waits on this decision.** The a1k9training session was told it ships in 2.19.0, which needs this branch to close. If you want it out sooner, that is a choice for you, beside the options above. Until then, starting from an uppercase-drive path works around it.
-- **Nothing is pushed.** The branch exists only on this disk unless the push below succeeded. `stash@{0}` (`5706ffc`) is the record of work order 3. The scratchpad patch can be cleared by a reboot.
+- **The branch is pushed** to `origin/refactor/phase-3-build-state`, after a clean `/secrets-scan`. No PR is open, and a push to this branch runs no CI. **Work order 3 is local only:** `stash@{0}` (`5706ffc`) on this disk is its record, and the scratchpad patch can be cleared by a reboot. The scan's step 2 found security-relevant paths (`utils`, `watcher`, `staging`, `asset-copy`, `page-registry`). Whether to run `/security-review` is your call, and it is left for `/branch-close`.
 
 **What landed, all identical on all six fleet sites (Codex coverage below):**
 
