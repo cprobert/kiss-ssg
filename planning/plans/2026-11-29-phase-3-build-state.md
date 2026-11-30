@@ -611,6 +611,8 @@ Verify commands used below:
 - **V-budget:** `node scripts/budgets.mjs --check` exits 0. In work orders 1 and 2 only, before
   the re-record of D8: it may exit 1 with `coreLines` the one row marked `worse`, at 35,803 or
   fewer. Work order 3 has no such allowance; if it fails there, that stop is the one D8 expects.
+  _Amended 2026-11-30: the allowance is gone; V-budget exits 0 in every work order against the
+  37,000 ceiling. See "Amended 2026-11-30" at the end._
 - **V-types:** `npm run typecheck` exits 0, then `npm run types`, then
   `npx vitest run test/unit/types.test.js` passes.
 - **V-guard:** `npx vitest run test/integration/atomic-build.test.js` passes.
@@ -1072,7 +1074,8 @@ and the integrity check.
 - **Steps:**
   1. `verify: node scripts/budgets.mjs --check` exits 0 and prints `privateReach` 0,
      `testPrivateReach` 0, `anyAnnotations` 70 or fewer, `coreLines` 35,703 or fewer,
-     `claudeMdBytes` 37,037 or fewer.
+     `claudeMdBytes` 37,037 or fewer. _Amended 2026-11-30: `coreLines` 37,000 or fewer (see
+     "Amended 2026-11-30" at the end)._
   2. `verify: grep -rn "kiss\._[A-Za-z]" lib AIKB` prints nothing outside quoted history.
   3. Rewrite "Pipeline in one paragraph" around § 3's stage names, no longer than it is.
      `verify:` V-budget.
@@ -1092,6 +1095,13 @@ and the integrity check.
      `undefined`; `kiss.report().pages` is the supported list. Hand the session one line for the
      2.19.0 `### Upgrading` note saying the same. `verify: grep -c "works today by accident" GUIDE.md`
      prints 0, and `node docs` exits 0.
+  7. _Added 2026-11-30 (the operator, at the pulse):_ `GUIDE.md:1753` and `:2239` say the default
+     asset copy runs "at construction". Since work order 1 it runs at the first call on the
+     instance, or when the tick ends: rewrite the two sentences to say so. And the comment in
+     `lib/kiss.js`'s folder preparation (the one ending "a pipeline step's KISS_BUILD) sees this
+     path") drops its `KISS_BUILD` clause: `_pipelineEnv` sets `KISS_BUILD` to `writeRoot()`, the
+     staging folder while one is active, on purpose. `verify: grep -c "at construction" GUIDE.md`
+     is two less than before, and `node docs` exits 0.
 - **Stop and ask:** any number misses its target. The session takes it to the operator.
 - **Single test:** `npx vitest run test/aikb.test.js test/unit/boundary.test.js`
 
@@ -1431,21 +1441,24 @@ Work order 0 may start. No `lib/` work order starts until learna-kiss and medull
 
 ## Amended 2026-11-30: `coreLines` signed at 37,000 (the operator)
 
-The operator signed one ceiling for the rest of the branch and its close: "I'm happy to increase
-the budget to 37000". It was re-recorded in its own commit (`b32e8cf`). This replaces D8's two
+The operator signed a ceiling of 37,000: "I'm happy to increase the budget to 37000". At the
+pulse that followed, the operator settled its life: it holds for this branch only, and
+`/branch-close`'s re-record writes the actual `coreLines` with the coupling budgets, so 37,000
+does not carry to `main`. It was re-recorded in its own commit (`b32e8cf`). This replaces D8's two
 bars (35,803 at every commit, 35,703 or fewer at the close), the V-budget allowance for work
 orders 1 and 2, and work order 9 step 1's `coreLines 35,703 or fewer`, which now reads
 **`coreLines` 37,000 or fewer**. V-budget is `node scripts/budgets.mjs --check` exits 0, in every
 work order. Nothing else in D2 or D8 changes: `privateReach`, `anyAnnotations` and
 `testPrivateReach` may not grow, and their exit bar is still 0 / 70 / 0.
 
+### The session's notes for work orders 4 to 9 (not the operator's)
+
 The ceiling no longer catches an order that runs well over its estimate, so each work order's
 handback gives its measured `coreLines` net beside the re-derived table's, and the session's
 pulse keeps the running table. Work order 3 landed as `3c12193` at 35,897: the parked diff's
-35,896, plus one line from `162a987` (a drive-case fix in `lib/site-helpers.js`, committed
-after the stash).
-
-**Notes for work orders 4 to 9:**
+35,896 (M), plus one line that is inferred to be `162a987`'s (a drive-case fix in
+`lib/site-helpers.js`, committed after the stash; `git diff 5706ffc 3c12193 --stat -- lib`
+shows that file alone, +2 −1).
 
 - `lib/kiss.js` line numbers in § 9 predate work orders 1 to 3. Find a member by name.
 - `freshBuild()` is not wired into the replay until work order 7, so a field that work orders
@@ -1454,5 +1467,6 @@ after the stash).
 - `promote` reading `state.build.stack` (work order 4 step 2) reads the stack after the swap's
   awaits again, which reverses what work order 2's note recorded. Record that in work order 4's
   Corrected note.
-- A test that spies on the public `page()` and sees `scanPages` stop calling it is this plan's
-  stop for work order 4, not an assertion to adjust.
+- A test that spies on the public `page()` and sees `scanPages` stop calling it is a stop for
+  work order 4, not an assertion to adjust. This is an addition: the order's own stop names only
+  a changed log expectation.
