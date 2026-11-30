@@ -72,7 +72,7 @@ The meaning of each field is on its `@property` in the typedefs.
   holds it; a replay calls its `reset()`. `render.transformFailures` is created here for the same
   reason: every registered partial holds the one `Map`. `render.helpersReady` and
   `transformsReady` start resolved and are replaced by the constructor; `assets.pipeline` starts
-  `null` and is created by the first call on the instance.
+  `null` and is created by `start(state)`, at the first call that does build work.
 - `freshBuild()` → the `build` part at its initial values: new arrays, a new `Set`, new `paths`,
   `results` and `runs` objects with every field `null`, a resolved `assetQueue` and `startedAt`
   now. `createBuildState` and `resetBuild` use it.
