@@ -67,6 +67,17 @@ Go through the success criteria one at a time. For each, state **met / partial /
 
 - **Engine changed** (`lib/**`) → `npm test` (the cheap subset — **not** `npm run gates`; the full battery is the close's job). Narrow it while iterating: `npx vitest run test/unit/<module>.test.js`.
 - **The first engine slice of the branch has landed** (`lib/` changed since the base, and no review of it has run) → the independent review belongs **here**, not only at the close's Step 7. Ask the operator to run `/code-review` on the slice now, or run a fresh-context agent over `git diff <base>...HEAD -- lib bin` under a stop rule agreed first, and put its findings in this pulse's entry. A review at the close reads code that has been built on for days: the fleet check and the review that ran mid-branch each found a branch-made defect (2026-11-04), the operator's `/code-review` of the first fix commit was the only check all session that found the regression (2026-11-06), and the close's review is still owed either way.
+- **The first engine slice has landed and no pull request is open** (`lib/` or `bin/` changed since the base, and `gh pr list --head <branch>` prints nothing) → ask the operator, with `AskUserQuestion`, whether to push the branch and open a **draft** pull request now. CI runs only on a pull request into the base and on a push to the base (`.github/workflows/ci.yml`), so until a pull request is open the branch's code never runs on Linux or on the Node floor. Phase 3 dropped a `posixPath` in its first engine slice; Linux CI first ran a day later, when `/branch-close` opened PR #104 after every closing check, and the fix then changed `lib/` under that evidence (2026-11-29). Opening a pull request is the operator's call (`CLAUDE.md` § Git workflow), so ask every time and record the answer in this pulse's entry. On a yes, push and open it as a draft; `/branch-close` Step 9 writes the real body and marks it ready:
+
+  ```bash
+  git push -u origin HEAD
+  gh pr create --draft --base <base name> --title "<the objective, short>" --body-file - <<'EOF'
+  Draft, opened at the first pulse so CI runs mid-branch. The intent is in planning/sessions/<this branch's file>; /branch-close writes this body.
+  EOF
+  ```
+
+  Then read CI on it at the next pulse (`gh pr checks`), and treat a red leg as a finding of this slice.
+
 - **New module added** → `/test-coverage-check` (advisory, no flag) to surface logic lacking a `test/unit/` sibling early, so the close's `--gate` mode never surprises. If a `lib/` module was added or removed, also run `npx vitest run test/aikb.test.js` — it fails on a missing or unlisted `AIKB/` doc.
 - **Public API or generated output changed** → smoke-run the example that exercises it and look at what it wrote:
 
