@@ -840,9 +840,10 @@ describe('a dev server that cannot bind', () => {
 
 // From 2.19 the build reads its config and logger as they were when
 // `new Kiss()` returned: assigning a new logger to the instance afterwards is
-// not seen by the build (the operator's decision, 2026-11-30). The one
-// exception is the process-wide "built without complete()" line, which the
-// run state logs through the instance (lib/run-state.js). Before the rule
+// not seen by the build (the operator's decision, 2026-11-30). The
+// process-wide "built without complete()" line is logged through the instance
+// (lib/run-state.js), and a site's helpers registrar is handed the instance and
+// registers on `kiss.handlebars` (lib/site-helpers.js). Before the rule
 // held across the build, kiss.js's own log lines read the instance live while
 // the modules it calls did not, so a replacement was half seen. This test
 // covers the logger on one failure route.
