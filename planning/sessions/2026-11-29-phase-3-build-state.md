@@ -245,7 +245,7 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
   - **Offer: unanswered** (the operator is away). It is still the work order 1 `watch.test.js` decision, and it opens the next pulse.
   - **Open items:**
     - **asked, in the morning report:** the `coreLines` decision ((b) recommended by Fable, or (c)+(d)), which gates work order 3 and everything after; the `GUIDE.md` "at construction" lines; the `_setupFolders` comment conflict;
-    - **done here, after the decision:** work orders 3 to 9, `fleet-six.sh` per order, the full-report comparison after work order 8, the dev probe after work order 7, `boundary.test.js` seen to fail, and `kiss-ssg dev` with its port taken (not measured tonight);
+    - **done here, after the decision:** work orders 3 to 9, `fleet-six.sh` per order, the full-report comparison after work order 8, the dev probe after work order 7, and `boundary.test.js` seen to fail. `kiss-ssg dev` with its port taken was measured after this pulse (`scratchpad/port-taken-probe.mjs`, a1k9training scratch copy, port 3001 held). On 2.18.1 and on the branch (`de7068e`) alike, it reports "Dev server could not bind 127.0.0.1:3001 (EADDRINUSE): the site is not being served" as a `<dev server>` failure in the report and keeps running. So the failed start is unchanged by work order 1;
     - **out:** Node 24 CI (until the PR), DML-567 for learna-kiss and medulla (the sites'), rotating the Orchard token (the operator's).
 
   Decision: **stopped, waiting on the operator.** The goal cannot be met tonight inside the operator's own bars.
