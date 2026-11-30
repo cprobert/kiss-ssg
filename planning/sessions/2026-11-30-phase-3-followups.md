@@ -4,7 +4,7 @@ base: main
 status: open
 opened: 2026-11-30
 worktree: C:/Code/kiss-ssg-phase-3-followups
-scope: lib/rebuild.js, lib/watcher.js, AIKB/rebuild.md, AIKB/watcher.md, test/integration/watch.test.js, test/unit/rebuild.test.js, scripts/fleet-check.mjs, test/unit/fleet-check.test.js, .claude/skills/branch-pulse/SKILL.md, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**
+scope: lib/rebuild.js, lib/watcher.js, AIKB/rebuild.md, AIKB/watcher.md, AIKB/testing.md, test/integration/watch.test.js, test/unit/rebuild.test.js, scripts/fleet-check.mjs, test/unit/fleet-check.test.js, .claude/skills/branch-pulse/SKILL.md, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**
 ---
 
 # Session — 2026-11-30: Phase 3 follow-ups (the watch flake, whole-report fleet check, draft PR at the first slice)
@@ -50,6 +50,8 @@ scope: lib/rebuild.js, lib/watcher.js, AIKB/rebuild.md, AIKB/watcher.md, test/in
      mid-branch, append a dated note here and stay on the branch — a new branch is
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
+
+- **2026-11-30 — scope widened to `AIKB/testing.md`.** The flake's cause is the test, not the engine: the rule it broke ("a failed read inside a `waitFor` is not yet") lives in `AIKB/testing.md`, so the finding is recorded there and its Known knowns entry leaves `AIKB/rebuild.md`. `lib/` is untouched, so Codex is not needed for this slice (per the Independent review line).
 
 ## Pulse log
 
