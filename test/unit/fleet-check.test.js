@@ -142,6 +142,17 @@ describe('siteEntry', () => {
     expect(entry('kiss-ssg dev router.js dev')).toBeNull()
   })
 
+  // The words are split on whitespace only, so a quoted or escaped argument
+  // would reach the build as different words: `"2026 sept"` became
+  // `['"2026', 'sept"']` (Copilot, PR #104). Such a script is refused, and
+  // `--entry` says what to run.
+  it('refuses a `kiss-ssg build` script with quoted or escaped arguments', () => {
+    const entry = (build) => siteEntry({ scripts: { build } })
+    expect(entry('kiss-ssg build router.js "2026 sept"')).toBeNull()
+    expect(entry("kiss-ssg build 'my router.js'")).toBeNull()
+    expect(entry('kiss-ssg build router.js 2026\\ sept')).toBeNull()
+  })
+
   it('returns null when the build script is not a bare node call', () => {
     expect(
       siteEntry({ scripts: { build: 'npm run a && node b.js' } }),

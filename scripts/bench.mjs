@@ -575,7 +575,8 @@ async function until(predicate, timeout = 30000, interval = 2) {
 export function resolveSiteEntry(pkg, explicit) {
   if (explicit) return explicit
   const script = pkg?.scripts?.build
-  const match = script && /^node\s+([^\s&|<>]+)\s*$/.exec(script.trim())
+  // No quotes: they would reach the build as part of the script's name.
+  const match = script && /^node\s+([^\s&|<>"']+)\s*$/.exec(script.trim())
   return match ? match[1] : null
 }
 

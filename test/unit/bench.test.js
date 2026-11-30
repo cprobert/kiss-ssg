@@ -514,6 +514,9 @@ describe('resolveSiteEntry', () => {
     'NODE_ENV=production node build.js',
     'node build.js | tee log',
     'npm run something',
+    // Quotes would reach the build as part of the script's name.
+    'node "build.js"',
+    "node 'build.js'",
   ])('refuses to guess at %s', (build) => {
     expect(resolveSiteEntry({ scripts: { build } })).toBeNull()
   })

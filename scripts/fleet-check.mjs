@@ -162,9 +162,12 @@ export function buildArgs(via, bin, entry) {
  * @returns {string[]|null} `[script, ...args]`, or null when it cannot tell
  */
 export function siteEntry(pkg, explicit = null) {
-  const command = /^(?:npx\s+)?kiss-ssg\s+build((?:\s+[^\s&|<>;]+)*)\s*$/.exec(
-    String(pkg?.scripts?.build ?? '').trim(),
-  )
+  // No quotes or backslashes: the words are split on whitespace only, so a
+  // quoted or escaped argument would reach the build as different words.
+  const command =
+    /^(?:npx\s+)?kiss-ssg\s+build((?:\s+[^\s&|<>;"'\\]+)*)\s*$/.exec(
+      String(pkg?.scripts?.build ?? '').trim(),
+    )
   const entry =
     resolveSiteEntry(pkg, explicit) ??
     (command ? command[1].trim() || 'router.js' : null)
