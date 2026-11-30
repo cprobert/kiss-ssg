@@ -489,3 +489,16 @@ The thin part: **every one of the six pulse eyeballs is "looked, by the advisor"
 - `report-compare.mjs` living in a scratchpad;
 - the § 1 table's two never-created fields, kept as the plan wrote them;
 - DML-567 and the Orchard token rotation, both outside this repository.
+
+## After the close, 2026-11-30 (PR #104)
+
+The reflection above is kept as written. This records what happened after it.
+
+- **CI failed on Linux.** A push to a branch runs no CI, so the PR's run was the first time Linux ran this branch. Both Ubuntu legs failed `test/unit/partials.test.js` "accepts a Windows path"; both Windows legs passed. The cause was `c09f24b`'s rewrite of `partialNameFor`, which dropped `main`'s `posixPath`. On POSIX, `path` reads `\` as a filename character. Fixed in `b8a1214`. **The class sweep** of `git diff main...HEAD -- lib/watcher.js lib/site-helpers.js lib/utils.js` for removed `posixPath(` calls found one other: `isActiveHelpersEntry`. Its `posixPath` made a native path comparable with `helpersEntry`'s posix-spelled one, which `path.relative` already does, and its input is a real file the watcher reported, so it has no Linux hazard. CI then passed on all four legs at `9838037`.
+- **Amendment, the operator's signature:** `coreLines` 35,894 → 35,896 (+2 for that fix), re-recorded in `9838037`.
+- **Copilot** found that fleet-check's `kiss-ssg build` matcher accepted quoted and escaped arguments that `splitEntry` then split wrongly. Such scripts are now refused (`b8a1214`), and the same class in bench's `node <script>` matcher was fixed too. Copilot re-reviewed `9838037` and approved, with no open issues.
+- **The closing evidence, re-run at `9838037` because `lib/` changed:**
+  - Codex's narrow pass over `93e7ab3..9838037 -- lib scripts test` came back CLEAN. Its one edge note was a `.//src/partials` folder passed directly, which `resolveConfig` collapses first.
+  - The dev probe gave the same result: 11 scoped rebuilds and a helpers reload, with no errors.
+  - The fleet check, main against `9838037`, was identical on six of six. Whole `kiss-ssg check` reports were deep-equal on all six, and no `.env` was left. So the changelog's six-sites sentence holds for the `lib/` that ships.
+- **Feedback, Process:** Linux ran for the first time at the PR, a day after the change that broke it. Whether to open a **draft PR after the first engine slice**, so CI runs on both operating systems mid-branch, is the operator's call. Put it at the next `/branch-open`.
