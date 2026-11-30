@@ -36,6 +36,29 @@ describe('the rebuild queue', () => {
     }
   }
 
+  // The other cases hold a run in flight; this one starts from an idle queue,
+  // so a request that only filled the slot and never started a run fails it.
+  it('a replay requested on an idle queue starts a run and hands it back', async () => {
+    const state = {
+      lifecycle: { closing: false },
+      watch: watchPart(),
+      site: { logger: { error: vi.fn(), warn: vi.fn() } },
+      build: { promises: [], generating: [] },
+    }
+    const run = requestReplay(state)
+    expect(run).toBeInstanceOf(Promise)
+    expect(state.watch.inFlight).toBe(run)
+    expect(state.watch.pendingReplay).toBe(false)
+    // This fake has no parts past `build`, so the replay itself fails, and the
+    // run reports it rather than rejecting.
+    await run
+    expect(state.site.logger.error).toHaveBeenCalledWith(
+      'Error rebuilding site',
+      expect.any(String),
+    )
+    expect(state.watch.inFlight).toBe(null)
+  })
+
   it('a replay supersedes every scoped target', () => {
     const { state, inFlight } = queue()
     state.watch.pendingTargets.add('a')

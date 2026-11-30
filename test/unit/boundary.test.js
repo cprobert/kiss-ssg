@@ -58,10 +58,17 @@ const functionsOf = (text) => {
     const params = names
       .map((name) => name.trim().split('=')[0].trim())
       .filter((name) => /^\w+$/.test(name))
+    // Only the block comment that ends directly above, and only if that block
+    // is itself a `/**`: searching back for any `/**` would borrow an earlier
+    // function's JSDoc across a plain `/* … */` in between.
+    // The block starts at the first `/*` after the previous block's `*/`, not
+    // at the last `/*`, which a glob in the text (`lib/*.js`) would supply.
     const above = text.slice(0, match.index).trimEnd()
-    const jsdoc = above.endsWith('*/')
-      ? above.slice(above.lastIndexOf('/**'))
-      : null
+    const previousEnd = above.lastIndexOf('*/', above.length - 3)
+    const block = above.endsWith('*/')
+      ? above.slice(above.indexOf('/*', previousEnd + 2))
+      : ''
+    const jsdoc = block.startsWith('/**') ? block : null
     found.push({ exported: !!match[1], name: match[2], params, jsdoc })
   }
   return found
