@@ -3,6 +3,23 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.19.1 — 2026-11-30
+
+Pages are listed in the order you registered them: in `llms.txt` and the build report's
+`pages`, as the guide says, and now in `sitemap.xml` too. Before this, a page whose model
+came from a URL, or whose controller was named by file, could be listed after pages
+registered later, because pages were listed in the order each one finished loading. That
+order reached `sitemap.xml`, `llms.txt` (its section headings too), the build report's
+`pages` and the recorded `AIKB/last-build.json`. The `data` array `complete()` hands back was
+already in registration order.
+
+### Upgrading
+
+Nothing in a site has to change. On the first build after upgrading, a site with a URL model
+or a controller named by file may see its `sitemap.xml`, `llms.txt` and, after
+`npx kiss-ssg aikb`, `AIKB/last-build.json` list the same pages in a new order. The pages
+themselves are unchanged. Commit the reordered `AIKB/last-build.json` once.
+
 ## 2.19.0 — 2026-11-30
 
 Inside the engine, everything a build knows now lives in one typed build state. The
