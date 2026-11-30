@@ -175,6 +175,8 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 
   Fleet data comes from the `fleet-gate` scratch copies, with no new `get-data`. Implementers run one at a time.
 
+- **2026-11-30, the operator signs the `coreLines` ceiling at 37,000.** The operator's words: "I'm happy to increase the budget to 37000". That is above both projections in the morning report (Fable's close near 35,880, top of range 35,980; Codex's close near 35,899, peak near 35,943, envelope to 36,081), so it holds the peak and the close with room. `planning/budgets.json` `coreLines` goes from 35,704 to 37,000 in its own commit. It replaces the night run's two bars (35,803 at every commit, 35,703 at the close). Work order 3 is unparked from `5706ffc` with Codex's two test-precision P3s, and work orders 4 to 9 continue as planned, each with its fleet check. The other budgets are unchanged: `privateReach`, `anyAnnotations` and `testPrivateReach` still may not grow, and each is re-recorded downward only at the close.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
