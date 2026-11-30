@@ -146,6 +146,22 @@ describe('isHelpersEntry', () => {
 // so `index.mjs` stayed cached, the site rebuilt with stale helpers, and the
 // restart notice that used to fire no longer did.
 describe('isActiveHelpersEntry', () => {
+  // The drive-letter class (Codex on c09f24b, 2026-11-30): the selected entry
+  // and an event spelled with the other drive case are one file on win32.
+  it.skipIf(process.platform !== 'win32')(
+    'is true for the selected entry across a difference in drive-letter case',
+    async () => {
+      site = await makeSite({
+        'h/index.js': 'export function registerHelpers() {}',
+      })
+      const lower = site.root[0].toLowerCase() + site.root.slice(1)
+      const upper = site.root[0].toUpperCase() + site.root.slice(1)
+      expect(isActiveHelpersEntry(`${lower}/h`, `${upper}/h/index.js`)).toBe(
+        true,
+      )
+    },
+  )
+
   it('is true for the selected entry and false for a candidate that is not selected', async () => {
     site = await makeSite({
       'h/index.js': 'export function registerHelpers() {}',
