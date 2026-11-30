@@ -837,3 +837,33 @@ describe('a dev server that cannot bind', () => {
     }
   })
 })
+
+// From 2.19 the build reads its config and logger as they were when
+// `new Kiss()` returned, everywhere: assigning a new logger to the instance
+// afterwards is not seen (the operator's decision, 2026-11-30). Before that
+// rule held uniformly, kiss.js's own log lines read the instance live while
+// the modules it calls did not, so a replacement was half seen.
+describe('a logger assigned after new Kiss()', () => {
+  const spyLogger = () =>
+    new Proxy({}, { get: (target, key) => (target[key] ??= vi.fn()) })
+
+  it('is not seen; the configured one gets every line', async () => {
+    site = await makeSite({ 'src/pages/index.hbs': 'hi' })
+    const configured = spyLogger()
+    const replacement = spyLogger()
+    const kiss = new Kiss({ folders: site.folders, logger: configured })
+    kiss.logger = replacement
+    try {
+      // `.sitemap()` with no `siteUrl` fails the build as `<sitemap>`,
+      // logged through kiss.js's own output-failure path.
+      kiss.scan().generate().sitemap()
+      await expect(kiss.complete()).rejects.toThrow()
+      const called = (logger) =>
+        Object.values(logger).filter((fn) => fn.mock.calls.length > 0)
+      expect(called(replacement)).toEqual([])
+      expect(configured.error.mock.calls.flat().join('\n')).toMatch(/siteUrl/)
+    } finally {
+      await kiss.close()
+    }
+  })
+})
