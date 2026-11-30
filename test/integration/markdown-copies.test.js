@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
-import { stateOf } from '../helpers/state.js'
+import { stateOf, watcherReady } from '../helpers/state.js'
 
 // `config.markdownCopies`: when the build calls `.llms()` (by default), every
 // HTML page it writes gets a `.md` copy beside it, converted from the written
@@ -203,7 +203,7 @@ describe('markdownCopies', () => {
     expect(await site.exists('public/s1.md')).toBe(true)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/about.mjs',
       "export default () => ({ slug: 's2' })",
@@ -228,7 +228,7 @@ describe('markdownCopies', () => {
     expect(await site.exists('public/a.md')).toBe(true)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/about.mjs',
       "export default () => ({ slug: 'a', config: { markdownCopies: false } })",
@@ -252,7 +252,7 @@ describe('markdownCopies', () => {
     expect(await site.exists('public/x.md')).toBe(true)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/about.mjs',
       "export default () => ({ slug: 'x', ext: 'htm' })",

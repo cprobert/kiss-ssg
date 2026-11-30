@@ -9,7 +9,8 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
-import { stateOf } from '../helpers/state.js'
+import { stateOf, watcherReady } from '../helpers/state.js'
+import { requestReplay } from '../../lib/rebuild.js'
 
 // The fixture: three explicitly registered pages, a `.pages()` fan-out over a
 // folder model, two partials (one .hbs, one .md), a layout and a controller —
@@ -137,8 +138,8 @@ describe('replay equivalence', () => {
       // entry script; drop it so each side gets exactly the watching it is
       // meant to have.
       register(kiss)
-      await kiss._watcher.close()
-      kiss._watcher = null
+      await stateOf(kiss).watch.watcher.close()
+      stateOf(kiss).watch.watcher = null
       await kiss.complete()
       return { site, kiss }
     }
@@ -146,24 +147,18 @@ describe('replay equivalence', () => {
     watched = await build()
     forced = await build()
     watched.kiss.watch({ entry: null })
-    await watched.kiss._watcher.ready
+    await watcherReady(watched.kiss)
 
-    // Counted so the comparison cannot pass vacuously by both sides replaying:
-    // the partial, layout and page edits must take a scoped rebuild.
-    let replays = 0
-    const replay = watched.kiss._replay.bind(watched.kiss)
-    watched.kiss._replay = () => {
-      replays++
-      return replay()
-    }
-
+    // Checked so the comparison cannot pass vacuously by both sides replaying:
+    // the partial, layout and page edits must take a scoped rebuild. A replay
+    // replaces `build.stack` (`resetBuild`); a scoped rebuild never does.
     expect(await snapshot(watched.site)).toEqual(await snapshot(forced.site))
 
     for (const step of STEPS) {
-      const replaysBefore = replays
+      const stackBefore = stateOf(watched.kiss).build.stack
       await watched.site.touch(step.file, step.body)
       await forced.site.touch(step.file, step.body)
-      await forced.kiss._requestReplay()
+      await requestReplay(stateOf(forced.kiss))
       await waitFor(() => !stateOf(forced.kiss).watch.inFlight)
 
       // The watched side catches up on its own schedule; poll until it does,
@@ -184,13 +179,10 @@ describe('replay equivalence', () => {
       expect(built, `${step.what} edit did not reach the build`).toContain(
         step.marker,
       )
+      const replayed = stateOf(watched.kiss).build.stack !== stackBefore
       if (step.scoped)
-        expect(replays - replaysBefore, `${step.what} edit replayed`).toBe(0)
-      else
-        expect(
-          replays - replaysBefore,
-          `${step.what} edit did not replay`,
-        ).toBeGreaterThanOrEqual(1)
+        expect(replayed, `${step.what} edit replayed`).toBe(false)
+      else expect(replayed, `${step.what} edit did not replay`).toBe(true)
     }
   }, 60000)
 })

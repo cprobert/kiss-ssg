@@ -15,7 +15,8 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
-import { stateOf } from '../helpers/state.js'
+import { rebuildSettled, stateOf } from '../helpers/state.js'
+import { replaySession, runRebuildQueue } from '../../lib/rebuild.js'
 import { readZipEntries } from '../helpers/zip.js'
 
 sharp.cache(false)
@@ -183,7 +184,7 @@ describe('{{image}} in a build', () => {
     const before = variantsOnDisk()
     expect(before).toHaveLength(12)
     await site.touch('src/pages/index.hbs', PAGE('<p>no image</p>'))
-    await kiss._replay()
+    await replaySession(stateOf(kiss))
     expect(variantsOnDisk()).toEqual([])
     for (const file of before)
       expect(
@@ -396,9 +397,12 @@ describe('{{image}} in dev', () => {
     await build({ dev: true })
     const other = await site.read('public/other.html')
     await photo('src/assets/img/hero.jpg', 600, 900)
-    kiss._pendingAssets.set(`${site.src}/assets/img/hero.jpg`, 'change')
-    await kiss._runRebuildQueue()
-    while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
+    stateOf(kiss).watch.pendingAssets.set(
+      `${site.src}/assets/img/hero.jpg`,
+      'change',
+    )
+    await runRebuildQueue(stateOf(kiss))
+    await rebuildSettled(kiss)
     expect(await site.read('public/index.html')).toContain(
       'width="600" height="900"',
     )

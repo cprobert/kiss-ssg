@@ -466,18 +466,6 @@ declare class Kiss {
      * @throws if the config is invalid — see `resolveConfig`
      */
     constructor(config?: KissConfigInput);
-    /** @private */
-    private _unswept;
-    /** @private */
-    private _pendingReplay;
-    /** @private */
-    private _pendingTargets;
-    /** @private */
-    private _pendingAssets;
-    /** @private */
-    private _watcher;
-    /** @private */
-    private _devServer;
     /** @type {KissConfig} */
     config: KissConfig;
     logger: any;
@@ -495,10 +483,6 @@ declare class Kiss {
      * @type {any}
      */
     markdown: any;
-    /** @private */
-    private _start;
-    /** @private */
-    private _setupFolders;
     /**
      * Re-registers every partial and layout from disk, unregistering any name
      * whose file has since gone. Runs at construction and on every watch rebuild.
@@ -517,8 +501,6 @@ declare class Kiss {
      * @returns {this}
      */
     copyAssets(sourceDir: string, targetDir: string): this;
-    /** @private */
-    private _copyAssets;
     /**
      * Queues one page. Nothing is rendered until `.generate()`.
      *
@@ -549,12 +531,6 @@ declare class Kiss {
      * @returns {this}
      */
     viewStats(): this;
-    /** @private */
-    private _generatePending;
-    /** @private */
-    private _settle;
-    /** @private */
-    private _runCallback;
     /**
      * Renders and writes every queued page exactly once, then fires `callback`.
      * Page failures do not surface here — they surface from `.complete()`.
@@ -616,15 +592,6 @@ declare class Kiss {
      * @returns {this}
      */
     sitemap(options?: SitemapOptions | null, callback?: (urls: SitemapUrl[]) => void | Promise<void>): this;
-    /**
-     * Writes the Markdown copy of every written page that should have one and
-     * has none: pages that rendered before the build called `.llms()`. A copy
-     * that cannot be made fails its page, as it would have at render.
-     *
-     * @private
-     * @returns {Promise<void>}
-     */
-    private _writeMissingCopies;
     /**
      * Writes `llms.txt` into the build folder — the llmstxt.org index an answer
      * engine reads first — from the same registry, titles and URLs the sitemap is
@@ -699,22 +666,6 @@ declare class Kiss {
      * @returns {any} the resolved model, or `{ error }` if there is no such id
      */
     getModelByID(id: string, data: BuildData): any;
-    /** @private */
-    private _replay;
-    /** @private */
-    private _requestReplay;
-    /** @private */
-    private _requestRebuild;
-    /** @private */
-    private _runRebuildQueue;
-    /** @private */
-    private _rebuild;
-    /** @private */
-    private _handleChange;
-    /** @private */
-    private _builtAssetPath;
-    /** @private */
-    private _reload;
     /**
      * Starts the file watcher (once). Only meaningful with `dev: true`, which
      * also starts the dev server. Started for you in dev mode.

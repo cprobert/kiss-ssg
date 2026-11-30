@@ -8,6 +8,7 @@ import { silentLogger } from '../../lib/logger.js'
 import { writeRoot } from '../../lib/staging.js'
 import { makeSite } from '../helpers/site.js'
 import { stateOf } from '../helpers/state.js'
+import { replaySession } from '../../lib/rebuild.js'
 import fsp from 'node:fs/promises'
 
 let site
@@ -232,7 +233,7 @@ describe('_redirects, written from page aliases', () => {
     // What an edited model or controller triggers: the whole site is replayed
     // from its registrations, and everything the build publishes is written
     // again — a replay that forgot this would publish a site with no redirects.
-    await last()._replay()
+    await replaySession(stateOf(last()))
 
     expect(await site.exists('public/_redirects')).toBe(true)
     expect(last().report().redirects.file).toBe(`${site.build}/_redirects`)

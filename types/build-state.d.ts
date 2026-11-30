@@ -14,7 +14,7 @@
  */
 /**
  * @typedef {Object} LifecyclePart
- * @property {boolean} started whether the build has started (`_start()`)
+ * @property {boolean} started whether the build has started (`start(state)` in `lib/kiss.js`)
  * @property {boolean} closing set by `close()`; a closed instance stays closed
  * @property {number} drainDepth how many `complete()` calls are draining. A depth counter rather than a flag: the two calls of the nested pattern can settle in either order, and a saved-and-restored flag left the later one setting it back
  * @property {boolean} generateRequested whether the caller has ever asked for a render pass. `complete()` finishes an unfinished one; it never starts one that was never asked for
@@ -57,7 +57,7 @@
  * @property {boolean} scanRequested whether `scan()` was called, so a watch replay scans again and picks up new page files
  * @property {boolean} replaying set while a replay re-registers, read synchronously by `registerPage`
  * @property {number} seq the next page registration's place in the order pages were registered in, which the stack does not keep (`lib/page-registry.js`)
- * @property {{ sitemap: { options: import('./kiss.js').SitemapOptions|null, callback: Function }|null, llms: { options: import('./kiss.js').LlmsOptions, callback: Function }|null, feed: { options: import('./kiss.js').FeedOptions, callback: Function }|null, robots: { options: import('./robots.js').RobotsOptions, callback: Function }|null }} requests the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests, so a watch replay re-issues each. Not reset by a replay: each is the request, not the result, and the replay's own call re-records it
+ * @property {{ sitemap: { options: import('./kiss.js').SitemapOptions|null, callback: (urls: import('./kiss.js').SitemapUrl[]) => void|Promise<void> }|null, llms: { options: import('./kiss.js').LlmsOptions, callback: (text: string) => void|Promise<void> }|null, feed: { options: import('./kiss.js').FeedOptions, callback: (text: string) => void|Promise<void> }|null, robots: { options: import('./robots.js').RobotsOptions, callback: (text: string) => void|Promise<void> }|null }} requests the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests, so a watch replay re-issues each. Not reset by a replay: each is the request, not the result, and the replay's own call re-records it
  */
 /**
  * @typedef {Object} RenderPart
@@ -108,7 +108,13 @@
  */
 /**
  * @typedef {Object} WatchPart
+ * @property {ReturnType<typeof import('./watcher.js').createWatcher>|null} watcher the file watcher, started once by `watch()`
+ * @property {{ ready: Promise<void>, refresh: (path?: string) => void, close: () => Promise<void> }|null} devServer the dev server, or the command's over the channel under `kiss-ssg dev`
  * @property {Promise<void>|null} inFlight the rebuild queue's one in-flight slot
+ * @property {boolean} pendingReplay the pending slot's "replay" bit, which supersedes every scoped target
+ * @property {Set<StackEntry>} pendingTargets the pending slot's scoped targets
+ * @property {Map<string, string>} pendingAssets the edited assets waiting for the queue, each with its watcher event
+ * @property {string[]} unswept build-folder paths a replay could not sweep because it threw before it had re-queued the site. The next replay adds them back to its own `previous`
  */
 /**
  * @typedef {Object} BuildState
@@ -141,6 +147,14 @@ export function createBuildState({ config, api, run }: {
     api: import("./kiss.js").default;
     run: import("./run-state.js").RunRequest;
 }): BuildState;
+/**
+ * Starts a new build in place: every `build` field back at `freshBuild()`'s
+ * value, and the three long-lived indexes cleared by their own methods,
+ * because closures hold them by reference. `state.build` keeps its identity.
+ *
+ * @param {Pick<BuildState, 'build'|'render'|'assets'>} state
+ */
+export function resetBuild(state: Pick<BuildState, "build" | "render" | "assets">): void;
 /**
  * @param {Pick<BuildState, 'build'>} state
  * @param {boolean} [skipCallbacks]
@@ -246,7 +260,7 @@ export type SitePart = {
 };
 export type LifecyclePart = {
     /**
-     * whether the build has started (`_start()`)
+     * whether the build has started (`start(state)` in `lib/kiss.js`)
      */
     started: boolean;
     /**
@@ -360,19 +374,19 @@ export type RegistryPart = {
     requests: {
         sitemap: {
             options: import("./kiss.js").SitemapOptions | null;
-            callback: Function;
+            callback: (urls: import("./kiss.js").SitemapUrl[]) => void | Promise<void>;
         } | null;
         llms: {
             options: import("./kiss.js").LlmsOptions;
-            callback: Function;
+            callback: (text: string) => void | Promise<void>;
         } | null;
         feed: {
             options: import("./kiss.js").FeedOptions;
-            callback: Function;
+            callback: (text: string) => void | Promise<void>;
         } | null;
         robots: {
             options: import("./robots.js").RobotsOptions;
-            callback: Function;
+            callback: (text: string) => void | Promise<void>;
         } | null;
     };
 };
@@ -568,9 +582,37 @@ export type AssetsPart = {
 };
 export type WatchPart = {
     /**
+     * the file watcher, started once by `watch()`
+     */
+    watcher: ReturnType<typeof import("./watcher.js").createWatcher> | null;
+    /**
+     * the dev server, or the command's over the channel under `kiss-ssg dev`
+     */
+    devServer: {
+        ready: Promise<void>;
+        refresh: (path?: string) => void;
+        close: () => Promise<void>;
+    } | null;
+    /**
      * the rebuild queue's one in-flight slot
      */
     inFlight: Promise<void> | null;
+    /**
+     * the pending slot's "replay" bit, which supersedes every scoped target
+     */
+    pendingReplay: boolean;
+    /**
+     * the pending slot's scoped targets
+     */
+    pendingTargets: Set<StackEntry>;
+    /**
+     * the edited assets waiting for the queue, each with its watcher event
+     */
+    pendingAssets: Map<string, string>;
+    /**
+     * build-folder paths a replay could not sweep because it threw before it had re-queued the site. The next replay adds them back to its own `previous`
+     */
+    unswept: string[];
 };
 export type BuildState = {
     /**

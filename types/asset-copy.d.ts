@@ -1,5 +1,5 @@
 /**
- * Queues one copy of `sourceDir` into `targetDir` (`Kiss._copyAssets`), and
+ * Queues one copy of `sourceDir` into `targetDir` (`copyAssets()`, the start, a watch re-copy), and
  * records what it owns once it has run. Returns the queued run.
  *
  * @param {Pick<BuildState, 'site'|'staging'|'failures'|'assets'|'build'>} state

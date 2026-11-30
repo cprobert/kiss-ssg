@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+import { requestReplay } from '../../lib/rebuild.js'
 
 let site
 let kiss
@@ -208,7 +210,7 @@ describe('.feed()', () => {
       'src/controllers/post.mjs',
       "export default () => ({ slug: 's2', date: '2026-01-01' })",
     )
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
 
     const xml = await site.read('public/feed.xml')
     expect(xml).toContain('<link>https://e.com/s2</link>')

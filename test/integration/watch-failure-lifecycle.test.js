@@ -15,7 +15,8 @@ import path from 'node:path'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
-import { stateOf } from '../helpers/state.js'
+import { stateOf, watcherReady } from '../helpers/state.js'
+import { replaySession, requestReplay } from '../../lib/rebuild.js'
 
 // Whether this machine can create a directory symlink at all. Windows needs a
 // privilege most developer accounts do not have, and the two canonicalisation
@@ -71,7 +72,7 @@ describe('a failure the replay cannot re-derive', () => {
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(1)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     // A controller edit is a whole-site replay. The stylesheet on disk is
     // untouched and still will not compile.
     await site.touch(
@@ -102,7 +103,7 @@ describe('a failure the replay cannot re-derive', () => {
     expect(views(kiss)).toContain('<site helpers>')
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/index.js',
       "module.exports = () => ({ title: 'two' })",
@@ -128,7 +129,7 @@ describe('a failure the replay cannot re-derive', () => {
     await expect(kiss.complete()).rejects.toThrow()
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/assets/css/site.scss', 'body { color: red; }')
     await waitFor(
       () =>
@@ -186,7 +187,7 @@ describe('a failure the replay cannot re-derive', () => {
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(1)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     // Still broken: a replay must not erase it (the guarantee above).
     await site.touch(
       'src/controllers/index.js',
@@ -227,9 +228,9 @@ describe('a failure the replay cannot re-derive', () => {
     // The reason it failed is gone: the helper exists now.
     kiss.handlebars.registerHelper('custom', (v) => String(v))
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/pages/index.hbs', 'hi again')
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
     await settled(kiss)
 
     expect(views(kiss).filter((v) => v.startsWith('<sass: example>'))).toEqual(
@@ -377,7 +378,7 @@ describe('a failure the replay cannot re-derive', () => {
       expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(1)
 
       await site.touch('vendor/css/lib.scss', 'body { color: red; }')
-      await kiss._replay().catch(() => {})
+      await replaySession(stateOf(kiss)).catch(() => {})
       expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
     },
   )
@@ -473,7 +474,7 @@ describe('a failure the replay cannot re-derive', () => {
       expect(kiss.report().ok).toBe(true)
 
       kiss.watch({ entry: null })
-      await kiss._watcher.ready
+      await watcherReady(kiss)
       // A partial that is not registered fails the render of this page only.
       await site.touch('src/pages/about.hbs', '{{> "no-such-partial"}}')
       await waitFor(() => kiss.report().failures.length > 0)
@@ -510,7 +511,7 @@ describe('a failure the replay cannot re-derive', () => {
       await kiss.complete()
 
       kiss.watch({ entry: null })
-      await kiss._watcher.ready
+      await watcherReady(kiss)
       await site.touch('src/pages/about.hbs', '{{> "gone"}}')
       await waitFor(() => views(kiss).includes('about.hbs'))
       await settled(kiss)
@@ -581,7 +582,7 @@ describe('a failure the replay cannot re-derive', () => {
     expect(stateOf(kiss).assets.copies.size).toBe(1)
 
     await site.touch('vendor/css/lib.scss', 'body { color: red; }')
-    await kiss._replay().catch(() => {})
+    await replaySession(stateOf(kiss)).catch(() => {})
     await Promise.allSettled(stateOf(kiss).build.promises)
     await stateOf(kiss).build.assetQueue
     expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
@@ -614,7 +615,7 @@ describe('a failure the replay cannot re-derive', () => {
         'body { color: red; }',
       )
       process.chdir(`${site.root}/b`)
-      await kiss._replay().catch(() => {})
+      await replaySession(stateOf(kiss)).catch(() => {})
       expect(views(kiss).filter((v) => v.startsWith('<sass:'))).toHaveLength(0)
     } finally {
       process.chdir(cwd)
@@ -643,7 +644,7 @@ describe('a failure the replay cannot re-derive', () => {
       expect(kiss.report().ok).toBe(true)
 
       kiss.watch({ entry: null })
-      await kiss._watcher.ready
+      await watcherReady(kiss)
       await site.touch('src/assets/css/site.scss', 'body { color: ')
       await waitFor(() =>
         stateOf(kiss).failures.list.some((f) => f.view.startsWith('<sass:')),
@@ -678,7 +679,7 @@ describe('a failure the replay cannot re-derive', () => {
       expect(kiss.report().ok).toBe(true)
 
       kiss.watch({ entry: null })
-      await kiss._watcher.ready
+      await watcherReady(kiss)
       await site.touch(
         'helpers/index.js',
         'export function registerHelpers() { throw new Error("boom") }',
@@ -714,7 +715,7 @@ describe('a failure the replay cannot re-derive', () => {
         expect(afterBuild).toHaveLength(1)
 
         kiss.watch({ entry: null })
-        await kiss._watcher.ready
+        await watcherReady(kiss)
         await site.touch('src/assets/css/site.scss', 'body { color: ')
         await waitFor(() =>
           stateOf(kiss).failures.list.some((f) => f.view.startsWith('<sass:')),
@@ -742,7 +743,7 @@ describe('a failure the replay cannot re-derive', () => {
     expect(views(kiss)).toContain('index.hbs')
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/index.js',
       "module.exports = () => ({ title: 'fixed' })",

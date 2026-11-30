@@ -4,11 +4,10 @@
 
 The build state: what one `Kiss` knows about its build, held outside the instance in typed parts
 grouped by who writes each. The design is `planning/plans/2026-11-29-phase-3-build-state.md` § 1,
-whose member table says where every field of the old class goes. The state is moving in part by
-part over Phase 3's work orders; until work order 7, fields not yet moved are still private fields
-on `Kiss`.
+whose member table says where every field of the old class goes. Since work order 7 every field
+has moved: `Kiss` keeps no private member.
 
-Today the state holds nine parts:
+The state holds nine parts:
 
 - **`site`**, fixed at configure and read by everything: `config`, `logger`, `handlebars` and
   `verbose` (the same values as `kiss.config`, `kiss.logger`, `kiss.handlebars` and
@@ -47,8 +46,10 @@ Today the state holds nine parts:
   `redirects`, `packages`, `purge`, `images`, `cacheHeaders`, `aikb`) and `runs` (the seven
   latched settle writers: `redirects`, `packages`, `bannerRegistry`, `consentClient`,
   `cacheHeaders`, `purge`, `images`).
-- **`watch`**, written by `lib/rebuild.js`: `inFlight` (the rebuild queue's in-flight slot) so
-  far.
+- **`watch`**, written by `lib/rebuild.js` (and by `lib/kiss.js`'s start and `close()`, for the
+  server): `watcher`, `devServer`, `inFlight` (the rebuild queue's in-flight slot), the pending
+  slot (`pendingReplay`, `pendingTargets`, `pendingAssets`) and `unswept` (the paths a replay
+  that threw before re-queuing could not sweep).
 
 The meaning of each field is on its `@property` in the typedefs.
 
@@ -66,9 +67,15 @@ The meaning of each field is on its `@property` in the typedefs.
   `null` and is created by the first call on the instance.
 - `freshBuild()` → the `build` part at its initial values: new arrays, a new `Set`, new `paths`,
   `results` and `runs` objects with every field `null`, a resolved `assetQueue` and `startedAt`
-  now. `createBuildState` uses it. Nothing else calls it yet: until work order 7 a replay still
-  resets each `build` field by hand (`lib/rebuild.js`), and that list does not reset `finishedAt`
-  or `results.aikb`.
+  now. `createBuildState` and `resetBuild` use it.
+- `resetBuild(state)` — takes `Pick<BuildState, 'build'|'render'|'assets'>`. A replay's new
+  build: `Object.assign(state.build, freshBuild())`, then `assets.outputs.beginPages()`,
+  `render.graph.clear()` and `render.imageIndex.reset()`. A field added to `BuildPart` is reset by
+  construction. It replaced the hand-written reset list in `lib/rebuild.js` (34 `build` assignments and the
+  three method calls), which never reset
+  `finishedAt` or `results.aikb`; both are now reset, which is safe because both are read only
+  through `reportInputs` and `finishBuild` sets both before it sets `report`. The failure filter
+  and `failures.reported = false` stay in `replaySession`: `failures` is not the build's part.
 - `drain(state, skipCallbacks = false)` — takes `Pick<BuildState, 'build'>`. Waits until every
   queued promise has settled (`build.assetQueue`, `promises`, `generating` and, unless
   `skipCallbacks`, `callbacks`), re-checking because settled work can queue more, and because an
@@ -101,11 +108,12 @@ The meaning of each field is on its `@property` in the typedefs.
 
 ## Depended on by
 
-`lib/kiss.js` (creates, binds and reads the state; `drain`), `lib/staging.js`,
-`lib/page-registry.js`, `lib/build-finish.js`, `lib/asset-copy.js` and `lib/site-helpers.js` (the
-typedefs, for their `Pick` parameters, and `carry`), and `lib/rebuild.js`, which still takes
-`kiss` and reads moved fields through `stateOf(kiss)`. Tests reach it through `test/helpers/state.js`, and import
-`drain` from it directly.
+`lib/kiss.js` (creates, binds and reads the state; `drain`), and `lib/staging.js`,
+`lib/page-registry.js`, `lib/build-finish.js`, `lib/asset-copy.js`, `lib/site-helpers.js` and
+`lib/rebuild.js` (the typedefs, for their `Pick` parameters; `carry`, the page-failure functions
+and `resetBuild`). Only `lib/kiss.js` and this module call `stateOf` or `bindState`. Tests reach
+the state through `test/helpers/state.js` (`stateOf`, and `watcherReady(kiss)` and
+`rebuildSettled(kiss)` for the watch tests), and import `drain` and `resetBuild` from it directly.
 
 ## Non-obvious behavior
 
@@ -119,8 +127,9 @@ typedefs, for their `Pick` parameters, and `carry`), and `lib/rebuild.js`, which
   the start of a replay until it settles.
 - **One state for the life of the instance.** Nothing replaces a part: a replay and the watcher
   write into the same objects, so a closure holding `state` never holds a dead one. A replay
-  replaces the arrays inside `build` (`build.stack = []`), so a reader reads `state.build.stack`
-  at the point of use, never a held array. `render.graph` is cleared in place (`clear()`), never
+  replaces the arrays and the nested `paths`, `results` and `runs` objects inside `build`
+  (`resetBuild`), so a reader reads `state.build.stack` or `state.build.results.links` at the
+  point of use, never a held array or object. `render.graph` is cleared in place (`clear()`), never
   replaced, because the partials hold it; `render.imageIndex` is reset in place (`reset()`) for
   the same reason, because the `{{image}}` helper holds it. `assets.imageOutputs` is replaced by
   each encode and kept by a replay: it is what lets the next encode remove the variants no page
@@ -128,11 +137,10 @@ typedefs, for their `Pick` parameters, and `carry`), and `lib/rebuild.js`, which
 - **`registry` is not reset by a replay.** The registrations are what a replay re-issues, and
   `seq` keeps counting across builds; the four `requests` are re-recorded by the replay's own
   calls.
-- **The mid-branch idiom.** Until work order 7 a satellite that still takes `kiss` reads a moved
-  member through `stateOf(kiss)` at the point of use, never hoisted, and its unit tests bind a fake
-  instance to a fake state holding only the parts it reads (`bindState(fake, { … })`). `stateOf`
-  hands back the whole state, so once a function takes `state` itself it declares its `Pick` and
-  `stateOf` leaves it (`test/unit/boundary.test.js`, work order 7).
+- **No satellite calls `stateOf`.** It hands back the whole state, which would give a function
+  parts its `Pick` did not declare. Every satellite function takes `state`, and its unit tests
+  pass a fake state holding only the parts it reads. `test/unit/boundary.test.js` holds this, and
+  that `Kiss` has no own `_` property.
 - **What the run state needs is not here.** `unsettledMessage` (`lib/run-state.js`) reads the
   folder and the failure count from a function the constructor defines at
   `Symbol.for('kiss-ssg.unsettled')`, not from this module: the run state is shared between copies

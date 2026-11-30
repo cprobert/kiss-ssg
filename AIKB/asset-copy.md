@@ -9,7 +9,7 @@ registrations a replay re-runs, and the copies a released page claim can restore
 nothing of the state; this module is what ties a copy to a build.
 
 Each function takes the build state as a `Pick` of the parts it reads (`AIKB/build-state.md`), and
-`Kiss._copyAssets()` is a one-line delegator passing `stateOf(this)`. The bookkeeping is in
+`lib/kiss.js` and `lib/rebuild.js` call `copyAssetFolder(state, …)` directly. The bookkeeping is in
 `state.assets`: `sassFailures`, `copies` and `restorable`, beside the asset manifest, the output
 registry, the default copy (`defaultCopy`), every source folder asked for (`copySources`, resolved
 at the call, which `kiss-ssg images` reads) and the pipeline (`pipeline`). The config and logger
@@ -21,12 +21,13 @@ report is refreshed by calling `refreshReport(state)` from `lib/build-finish.js`
 ## Public interface
 
 - `copyAssetFolder(state, sourceDir, targetDir, watch = false, directory = process.cwd())` → the
-  queued run (a promise of `lib/assets.js`'s result). The body of `Kiss._copyAssets()`; the public
-  `.copyAssets()`, the default copy and the watch re-copies all arrive here. `watch` keeps the run
+  queued run (a promise of `lib/assets.js`'s result). The public `.copyAssets()`, the default
+  copy (`start()` in `lib/kiss.js`) and the watch re-copies (`lib/rebuild.js`, with `watch` set:
+  the queue's asset batch and the sweep's restoration) all call it. `watch` keeps the run
   off `build.promises`; `directory` is what relative paths resolve against (below).
 - `queuePipeline(state)` → chains one run of the `config.assets.pipeline` steps onto
   `build.assetQueue` and pushes it onto `build.generating`; nothing when no pipeline was created or
-  no step is configured. Called by `Kiss._start()` before the default copy, and by the replay
+  no step is configured. Called by `start()` in `lib/kiss.js` before the default copy, and by the replay
   (`lib/rebuild.js`) when a step is configured. Each run reads its environment through the
   module's own `pipelineEnv(state)` at the moment it runs (below).
 - `assetCopyKey(sourceDir, targetDir)` → a copy's identity: the canonicalised `(source, target)`
@@ -44,8 +45,9 @@ report is refreshed by calling `refreshReport(state)` from `lib/build-finish.js`
 
 ## Depended on by
 
-`lib/kiss.js` — `_copyAssets()` delegates to `copyAssetFolder`; `_start()` calls `queuePipeline`.
-`lib/rebuild.js` — the replay calls `queuePipeline` and uses `assetCopyKey`.
+`lib/kiss.js` — the public `copyAssets()` and `start()` call `copyAssetFolder`; `start()` calls
+`queuePipeline`. `lib/rebuild.js` — the replay calls `queuePipeline` and uses `assetCopyKey`, and
+the queue's asset batch and the sweep's restoration call `copyAssetFolder` with `watch` set.
 
 ## Non-obvious behavior
 
@@ -60,7 +62,7 @@ report is refreshed by calling `refreshReport(state)` from `lib/build-finish.js`
   directory got the output. The `<sass: …>` label is computed at the same moment, project-relative
   when the source is inside the project and absolute when it is not; it is display only, never
   identity. The fifth argument, `directory` (default `process.cwd()`), is what "the caller's working
-  directory" means: the default copy, which `Kiss._start()` queues at the first public call, passes
+  directory" means: the default copy, which `start()` queues at the first public call, passes
   `assets.defaultCopy.directory`, the directory at construction, so a script that changes directory
   between `new Kiss()` and its first call still copies its own assets into its own build folder.
   The source, the target, the label and both `stagedPath` translations use it; an explicit

@@ -11,7 +11,7 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
-import { stateOf } from '../helpers/state.js'
+import { rebuildSettled, watcherReady } from '../helpers/state.js'
 
 // One page, one stylesheet, and a template that says which file it wants
 // rather than which caching policy is on.
@@ -74,7 +74,7 @@ describe('{{asset}} cache busting', () => {
       .scan()
       .generate()
     await kiss.complete()
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     const before = (await site.read('public/index.html')).match(
       /href="([^"]+)"/,
     )[1]
@@ -83,7 +83,7 @@ describe('{{asset}} cache busting', () => {
     await waitFor(
       async () => !(await site.read('public/index.html')).includes(before),
     )
-    while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
+    await rebuildSettled(kiss)
 
     const after = (await site.read('public/index.html')).match(
       /href="([^"]+)"/,
@@ -105,7 +105,7 @@ describe('{{asset}} cache busting', () => {
       .scan()
       .generate()
     await kiss.complete()
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     const before = await site.read('public/index.html')
 
     await site.touch('src/assets/robots.txt', 'User-agent: nobody')
@@ -117,7 +117,7 @@ describe('{{asset}} cache busting', () => {
         (await site.read('public/robots.txt').catch(() => null)) ===
         'User-agent: nobody',
     )
-    while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
+    await rebuildSettled(kiss)
     expect(await site.read('public/index.html')).toBe(before)
   })
 })

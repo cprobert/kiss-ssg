@@ -5,6 +5,7 @@ import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
 import { stateOf } from '../helpers/state.js'
+import { replaySession } from '../../lib/rebuild.js'
 import { readZipEntries } from '../helpers/zip.js'
 
 // A step that writes into the build folder directly (KISS_BUILD), and declares
@@ -143,7 +144,7 @@ describe('config.assets.pipeline outputs', () => {
     ])
     const css = `${site.build}/css/site.css`
     expect(stateOf(kiss).assets.outputs.owner(css)).toBe('<pipeline: css>')
-    await kiss._replay().catch(() => {})
+    await replaySession(stateOf(kiss)).catch(() => {})
     await fs.remove(once)
     expect(fs.existsSync(css)).toBe(false)
     expect(stateOf(kiss).assets.outputs.owner(css)).toBeNull()

@@ -203,7 +203,7 @@ describe('config.transforms', () => {
       },
     }).scan()
     await Promise.all(stateOf(kiss).build.promises)
-    const rebuilt = rebuildEntries(kiss, stateOf(kiss).build.stack)
+    const rebuilt = rebuildEntries(stateOf(kiss), stateOf(kiss).build.stack)
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await site.exists('public/index.html')).toBe(false)
     open()

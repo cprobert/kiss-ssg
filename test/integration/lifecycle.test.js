@@ -803,8 +803,8 @@ describe('a dev server that cannot bind', () => {
 
       // Nothing is served, so the process must be free to exit once the
       // consumer has handled the rejection.
-      expect(kiss._watcher).toBeNull()
-      expect(kiss._devServer).toBeNull()
+      expect(stateOf(kiss).watch.watcher).toBeNull()
+      expect(stateOf(kiss).watch.devServer).toBeNull()
     } finally {
       await kiss.close()
       await new Promise((resolve) => blocker.close(resolve))
@@ -830,8 +830,8 @@ describe('a dev server that cannot bind', () => {
     try {
       await expect(kiss.complete()).resolves.toBeDefined()
       expect(lines.some((l) => l.includes('Serving'))).toBe(true)
-      expect(kiss._devServer.server.listening).toBe(true)
-      expect(kiss._watcher).toBeTruthy()
+      expect(stateOf(kiss).watch.devServer.server.listening).toBe(true)
+      expect(stateOf(kiss).watch.watcher).toBeTruthy()
     } finally {
       await kiss.close()
     }

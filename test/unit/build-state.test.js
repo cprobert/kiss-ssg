@@ -7,6 +7,7 @@ import {
   drain,
   freshBuild,
   recordPageFailure,
+  resetBuild,
   stateOf,
 } from '../../lib/build-state.js'
 import { DependencyGraph } from '../../lib/dependency-graph.js'
@@ -132,7 +133,15 @@ describe('createBuildState', () => {
           images: null,
         },
       },
-      watch: { inFlight: null },
+      watch: {
+        watcher: null,
+        devServer: null,
+        inFlight: null,
+        pendingReplay: false,
+        pendingTargets: new Set(),
+        pendingAssets: new Map(),
+        unswept: [],
+      },
     })
   })
 
@@ -161,6 +170,75 @@ describe('createBuildState', () => {
     expect(Object.isFrozen(state.site.run)).toBe(true)
     expect(state.site.run).not.toBe(run)
     expect(Object.isFrozen(run)).toBe(false)
+  })
+})
+
+describe('resetBuild', () => {
+  it('puts every build field back at its fresh value, in place, and leaves the other parts alone', async () => {
+    const state = createBuildState({ config: {}, api: {}, run: {} })
+    const calls = []
+    state.assets.outputs = { beginPages: () => calls.push('beginPages') }
+    state.render.graph.clear = () => calls.push('graph.clear')
+    state.render.imageIndex.reset = () => calls.push('imageIndex.reset')
+    // Every build field changed, nested ones included.
+    const changed = (value) =>
+      value === null
+        ? 'changed'
+        : Array.isArray(value)
+          ? ['changed']
+          : value instanceof Set
+            ? new Set(['changed'])
+            : value instanceof Promise
+              ? new Promise(() => {})
+              : typeof value === 'number'
+                ? -1
+                : typeof value === 'boolean'
+                  ? !value
+                  : 'changed'
+    for (const [key, value] of Object.entries(state.build))
+      state.build[key] =
+        value && value.constructor === Object
+          ? Object.fromEntries(
+              Object.keys(value).map((name) => [name, 'changed']),
+            )
+          : changed(value)
+    const build = state.build
+    const other = {
+      failures: state.failures,
+      list: [{ view: 'x' }],
+      lifecycle: { ...state.lifecycle, drainDepth: 2 },
+      staging: { ...state.staging, settled: true },
+    }
+    state.failures.list = other.list
+    state.lifecycle = other.lifecycle
+    state.staging = other.staging
+    state.registry.seq = 7
+    const before = Date.now()
+
+    resetBuild(state)
+
+    expect(state.build).toBe(build)
+    // Every key but the clock reading and the queue, which `toEqual` cannot
+    // tell apart from the never-settling one it replaced.
+    expect({ ...state.build, startedAt: 0, assetQueue: null }).toEqual({
+      ...freshBuild(),
+      startedAt: 0,
+      assetQueue: null,
+    })
+    expect(state.build.startedAt).toBeGreaterThanOrEqual(before)
+    const queue = await Promise.race([
+      state.build.assetQueue.then(() => 'settled'),
+      new Promise((resolve) => setTimeout(() => resolve('pending'), 50)),
+    ])
+    expect(queue).toBe('settled')
+    expect(calls).toEqual(['beginPages', 'graph.clear', 'imageIndex.reset'])
+    expect(state.failures).toBe(other.failures)
+    expect(state.failures.list).toBe(other.list)
+    expect(state.lifecycle).toBe(other.lifecycle)
+    expect(state.lifecycle.drainDepth).toBe(2)
+    expect(state.registry.seq).toBe(7)
+    expect(state.staging).toBe(other.staging)
+    expect(state.staging.settled).toBe(true)
   })
 })
 
