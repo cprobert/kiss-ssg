@@ -19,11 +19,14 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 - Measured in memory, only 17 of the +95 come back once the satellites take `state` directly. The rest is typedefs, part literals and longer names that stay.
 - The costed choices are in the plan's new section, "Re-derived 2026-11-30: the `coreLines` budget, after work orders 1–3". Fable costed them and did not choose:
   - **(b) Sign one higher ceiling and close, 35,980.** Fable recommends this. Work order 3 would land with a re-record at 35,896, and the plan carries on unchanged. The projected close is about 35,880 (35,810 to 35,980, inferred), 0.5% over the baseline.
-  - **(c) then (d): remove the forwarders first (about −150 lines), then stop early,** with work orders 3 to 9 in a second branch. This is the only route that keeps both of your bars, closing at about 35,651, with D2 re-decided.
+  - **(c) then (d): remove the forwarders first (about −150 lines, inferred), then stop early,** with work orders 3 to 9 in a second branch. This is the only route that keeps both of your bars, closing at about 35,651 (inferred), with D2 re-decided. Measured at HEAD: 28 `Kiss` methods are single `fn(this, …)` pass-throughs, spanning 112 lines without the blank lines between them, so (c)'s premise holds. Its −150 counts those blank lines.
   - (a) and (e) are costed and ruled out in that section.
-- The section also argues both ways whether `coreLines` measures what Phase 3 is for. The coupling numbers are what its exit names.
+- The section also argues both ways whether `coreLines` measures what Phase 3 is for. The coupling numbers are what its exit names. Claude read it end to end and checked its sums. The running totals add up, and the 13-line gap between the table's 35,888 and "about 35,880" is one Fable flagged itself.
+- **Even stopping where we are needs your signature.** `npm run gates` at HEAD: test, lint, typecheck, format and pack pass; **`budgets` fails** on `coreLines` (35,802 after the fix below, against 35,704). Every route in that section ends with a signed re-record, except (c) and then (d).
+- **The drive-letter fix now waits on this decision.** The a1k9training session was told it ships in 2.19.0, which needs this branch to close. If you want it out sooner, that is a choice for you, beside the options above. Until then, starting from an uppercase-drive path works around it.
+- **Nothing is pushed.** The branch exists only on this disk unless the push below succeeded. `stash@{0}` (`5706ffc`) is the record of work order 3. The scratchpad patch can be cleared by a reboot.
 
-**What landed, all identical on all six fleet sites and reviewed by Codex:**
+**What landed, all identical on all six fleet sites (Codex coverage below):**
 
 | Commit    | What                                       | Evidence                                                      |
 | --------- | ------------------------------------------ | ------------------------------------------------------------- |
@@ -33,9 +36,16 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 | `5706ffc` | WO3 (parked): the failure ledger           | suite ×3; 89 / 80 / 232, on § 7; fleet identical; Codex clean |
 
 - **Fleet:** six sites, main against `ac19ef1` and against `5706ffc`: 0 pages changed, 0 files differ (2,483 pages and 7,049 files each time).
-- **Codex:** no P1/P2 on the first slice (`413c6fb..ac19ef1`) or on the parked work order 3. Its two test-precision P3s for work order 3 are in that order's notes.
+- **Codex read these and found no P1/P2:**
+  - the drive fix and its follow-up (`b70b2db`, `f99966c`);
+  - the watch-path sweep (`c09f24b`);
+  - the first slice (`413c6fb..ac19ef1`);
+  - the parked work order 3 (`5706ffc`).
+
+  Codex did not read work order 0, the budgets and fleet-check scripts, or the `/branch-close` step. On `c09f24b` it found the sweep had missed a sibling: `isActiveHelpersEntry` still compared with `===`. That is fixed red-first in `162a987`, with the full suite green and `coreLines` at 35,802. Codex also notes that `partialNameFor` now normalises a few odd spellings (`..` segments, mixed relative and absolute). It finds no consequence for the fleet's shapes, so the change is left as is.
+
 - **Bench:** `msPerPage` is 2.2 against 2.5.
-- **Budgets at HEAD:** privateReach 95, anyAnnotations 82, testPrivateReach 256; `coreLines` 35,801, 2 under the ceiling.
+- **Budgets at HEAD:** privateReach 95, anyAnnotations 82, testPrivateReach 256; `coreLines` 35,802, 1 under the ceiling.
 
 **Also yours to settle:**
 
