@@ -139,6 +139,38 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 
   Decision: continue, starting with work order 0.
 
+- **2026-11-30 (night run), after the first engine slice: work orders 1 and 2 (`96f3a26`, `ac19ef1`).** 0 commits behind `origin/main`; `scope-check` exit 0. The criteria:
+  - **Design:** met earlier. Work orders 0 to 2 are corrected in place where the implementation found the plan wrong: the copy's `id`, the third same-tick test, `stagedPath`'s default, and `createBuildState`'s logger.
+  - **Coupling numbers:** falling, exactly on § 7 (`budgets.mjs --check`): privateReach 116→95, anyAnnotations 97→82, testPrivateReach 295→256.
+  - **Other budgets:** `claudeMdBytes` 37,037→37,027. `coreLines` 35,801, red by design and 2 under the 35,803 ceiling (the running table is in the night-run Amendment). `msPerPage` 2.2 against 2.5 (`bench.mjs --pages=4000 --scenario=scan`, then `budgets.mjs --bench`).
+  - **Fleet:** identical on all six sites, main against `ac19ef1` (`fleet-six.sh wo2`, every exit 0). a1k9training 20 pages / 571 files, oxford-medical 402 / 3,232, diploma-msc 672 / 1,519, learna-kiss 151 / 456, medulla 1,137 / 1,164, metacarpus 101 / 107; 0 changed, 0 differ as bytes. No `.env` left, and the site trees are clean.
+  - **CMS gate:** met (six of six, `0680014`).
+  - **Multi-build guard:**
+    - green in every full run;
+    - `npm test` passed three times after work order 1 (5,294) and three times after work order 2 (5,303, two by the implementer and one here);
+    - `start.test.js` (work order 0) green throughout.
+  - **Dev:** the lowercase-drive dev probe after work order 1 (a1k9training scratch copy, this tree) served from `c:\…`; a partial edit rebuilt 11 pages; the helpers entry reloaded. Ports were freed and the copy restored.
+  - **Independent review:** Codex on `413c6fb..ac19ef1` found no P1/P2. It checked by reading and probing that close-before-start suppresses startup, the first call starts once, the microtask fallback runs, two instances stay separate, and the directory threads through every delayed path. Its one P3 (the failure count in a mixed-version process) is the loss the plan accepted. Its sandbox could not run Vitest, so the fleet check is the byte-identical evidence.
+  - **Changelog step, the drive fix and fleet-check entry:** met earlier (`ae86f68`, `c09f24b`, `cb42576`). The `kiss-ssg dev` criterion is measured (above, and before work order 0).
+  - **Node 24 CI:** not yet; it runs at the PR.
+  - **Eyeball: looked, by the advisor** (the operator is away). `createBuildState` holds the four parts work order 2 reports, with `site.run` a frozen copy. The advisor asked whether anything reads the three parts that start `null` before the constructor fills them; a grep of `lib/kiss.js` shows they are filled by plain statements within 40 lines of the creation, with nothing reading them between.
+  - **Offer: unanswered** (the operator is away). The decision least likely seen: Claude committed work order 1 with a one-line fix to `test/integration/watch.test.js` (`await null` before a same-tick `_assetQueue` read). That file was outside work order 1's scope, though inside the session's. Why: it is a private-field read in the constructor's tick, which D12 accepts, and a sweep found no other. Cost if wrong: a real ordering change hidden behind a test edit. The fleet check and Codex found none.
+  - **The advisor's corrections, made:** the plan carries work order 2's notes; the "under the baseline after work order 5" stop is dropped (the advisor's own); and commits chain to their checks with `&&`, since `ac19ef1`'s ran after a `;` and its checks had passed.
+  - **Open items:**
+    - work orders 3 to 9 (done here, next);
+    - `fleet-six.sh` after each committed order;
+    - the normalised full-report comparison after work order 8;
+    - the dev probe after work order 7;
+    - `boundary.test.js` seen to fail (work order 7);
+    - `kiss-ssg dev` with its port taken, base against branch (non-blocking);
+    - the stale mentions listed in work order 2's corrections (work order 9);
+    - the `GUIDE.md` "at construction" lines and the `_setupFolders` comment conflict (the morning report: the operator's);
+    - Node 24 CI (out until the PR);
+    - DML-567 for learna-kiss and medulla (out: the sites');
+    - rotating the Orchard token (out: the operator's).
+
+  Decision: continue, to work order 3, which has 2 lines of `coreLines` room.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
