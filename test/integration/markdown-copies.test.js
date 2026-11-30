@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 // `config.markdownCopies`: when the build calls `.llms()` (by default), every
 // HTML page it writes gets a `.md` copy beside it, converted from the written
@@ -262,7 +263,7 @@ describe('markdownCopies', () => {
         (await site.exists('public/x.htm')) &&
         !(await site.exists('public/x.html')),
     )
-    await waitFor(async () => !kiss._rebuildInFlight)
+    await waitFor(async () => !stateOf(kiss).watch.inFlight)
     expect(await site.exists('public/x.md')).toBe(true)
   })
 })

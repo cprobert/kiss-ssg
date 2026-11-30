@@ -398,7 +398,7 @@ describe('{{image}} in dev', () => {
     await photo('src/assets/img/hero.jpg', 600, 900)
     kiss._pendingAssets.set(`${site.src}/assets/img/hero.jpg`, 'change')
     await kiss._runRebuildQueue()
-    while (kiss._rebuildInFlight) await kiss._rebuildInFlight
+    while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
     expect(await site.read('public/index.html')).toContain(
       'width="600" height="900"',
     )

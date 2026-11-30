@@ -497,7 +497,7 @@ describe('the removed-without-a-redirect finding', () => {
       files: [],
       dropped: [],
     })
-    // The record is read, not `isRecorded()` — which `_buildAikb()` has just
+    // The record is read, not `isRecorded()` — which `buildAikb()` has just
     // made true one line earlier on a site's very first record.
     expect(report.aikb.written).toBe(false)
   })

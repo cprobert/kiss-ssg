@@ -62,6 +62,8 @@
 /**
  * @typedef {Object} RenderPart
  * @property {DependencyGraph} graph which pages rendered which partials, learned from rendering. Read by `handleChange` to scope a partial edit; cleared by a replay, never replaced, because the partials hold it
+ * @property {Map<string, string>} bannerTexts each consent banner's text, by hash
+ * @property {ReturnType<typeof createImageIndex>} imageIndex what this build's `{{image}}` calls asked for (`lib/images.js`), reset when a replay starts a new build. One object for the life of the instance, because the helpers hold it
  */
 /**
  * One build's work. A replay starts a new one.
@@ -76,11 +78,27 @@
  * @property {Set<string>} idNoticed the ids whose collision notice has been logged, one line per id per build, since the index is rebuilt many times as registration proceeds
  * @property {number} startedAt when this build started. The build report's `duration` is measured from construction, not from the first page: a model that takes ten seconds to fetch is part of the build
  * @property {boolean} debugWritten whether `viewStats()` has put `debug.json` — every page's options and models — into this build. State rather than disk, because that write is not awaited and an audit that looked for the file would race it
+ * @property {number|null} finishedAt when this build settled, captured once by `finishBuild`
+ * @property {import('./build-report.js').BuildReport|null} report the last settled build's report — assembled once per build, reset with `failures.list` on a watch replay, and handed out by `report()`
+ * @property {import('./pipeline.js').PipelineResult[]} pipelineResults what the `config.assets.pipeline` steps did on the last run
+ * @property {{ sitemap: string|null, llms: string|null, feed: string|null, redirects: string|null, redirectsJson: string|null }} paths where this build wrote sitemap.xml, llms.txt, the feed, the first host redirects file and `redirects.json`, if it wrote each. Each is filled by a module of its own and is `null` until that module has run, which is not the same as "it ran and found nothing". They are the files as written, so they carry a staging prefix under `'atomic'` and under check and are mapped into the report
+ * @property {string[]} redirectsFormats which redirect format ran: with `redirectsFiles`, the two facts a reader of the report needs to know what was actually emitted. `format` is `'custom'` for a writer function — naming the function would put a source-code detail in a machine-readable report
+ * @property {string[]} redirectsFiles every file the redirects writer wrote
+ * @property {boolean} redirectsUnset whether this build's redirects writer had aliases and no format chosen: the audit's `host-unset` reads it
+ * @property {{ links: import('./build-report.js').BuildLinks|null, audit: import('./build-report.js').BuildAudit|null, robots: import('./build-report.js').BuildRobots|null, redirects: import('./build-report.js').BuildRedirects|null, packages: import('./packages.js').PackageResult[]|null, purge: import('./css-purge.js').PurgeResult[]|null, images: import('./build-report.js').BuildImages|null, cacheHeaders: import('./build-report.js').BuildCacheHeaders|null, aikb: import('./build-report.js').BuildAikb|null }} results what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `packages` when no page is in a package, packaging is off, or the build failed; `images` when no `{{image}}` was rendered or the encode did not run; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
+ * @property {{ redirects: Promise<void>|null, packages: Promise<void>|null, bannerRegistry: Promise<void>|null, consentClient: Promise<void>|null, cacheHeaders: Promise<void>|null, purge: Promise<void>|null, images: Promise<void>|null }} runs the one run of each settle writer in this build, held as its promise so the two complete() calls of the nested pattern cannot write a file twice — the second of them would be writing into a staging folder the first has already discarded, recreating it
  */
 /**
  * @typedef {Object} AssetsPart
  * @property {import('./output-registry.js').OutputRegistry} outputs which writer owns each written file
  * @property {ReturnType<typeof import('./asset-manifest.js').createAssetManifest>} manifest what each asset copy emitted, read back by the `asset` helper. Per instance for the same reason the Handlebars environment is: two sites in one process must never link each other's files
+ * @property {Set<string>} imageOutputs every variant the last encode wrote, absolute: the next one removes those no page asks for any more
+ * @property {{sourceDir: string, targetDir: string, directory: string}} defaultCopy the default asset copy, `folders.assets` → `folders.build`, resolved in the directory of construction
+ * @property {Set<string>} copySources every source folder this instance has been asked to copy, resolved: the default asset copy and each `.copyAssets()`. `kiss-ssg images` reads it so a photo in a folder only copied still keeps the width this instance's `{{image}}` recipe needs
+ */
+/**
+ * @typedef {Object} WatchPart
+ * @property {Promise<void>|null} inFlight the rebuild queue's one in-flight slot
  */
 /**
  * @typedef {Object} BuildState
@@ -92,6 +110,7 @@
  * @property {RenderPart} render written by `lib/kiss.js`, `lib/partials.js`, the helpers
  * @property {AssetsPart} assets written by `lib/asset-copy.js`
  * @property {BuildPart} build one build's work; reset by a replay
+ * @property {WatchPart} watch written by `lib/rebuild.js`
  */
 /**
  * The `build` part at its initial values: a new build's.
@@ -101,8 +120,8 @@
 export function freshBuild(): BuildPart;
 /**
  * A new state at its initial values. `logger`, `handlebars`, `verbose`,
- * `outputs` and `manifest` are filled in by the constructor: the logger is
- * built over this state.
+ * `outputs`, `manifest` and `defaultCopy` are filled in by the constructor:
+ * the logger is built over this state.
  *
  * @param {{ config: import('./config.js').KissConfig, api: import('./kiss.js').default, run: import('./run-state.js').RunRequest }} from
  * @returns {BuildState}
@@ -352,6 +371,14 @@ export type RenderPart = {
      * which pages rendered which partials, learned from rendering. Read by `handleChange` to scope a partial edit; cleared by a replay, never replaced, because the partials hold it
      */
     graph: DependencyGraph;
+    /**
+     * each consent banner's text, by hash
+     */
+    bannerTexts: Map<string, string>;
+    /**
+     * what this build's `{{image}}` calls asked for (`lib/images.js`), reset when a replay starts a new build. One object for the life of the instance, because the helpers hold it
+     */
+    imageIndex: ReturnType<typeof createImageIndex>;
 };
 /**
  * One build's work. A replay starts a new one.
@@ -396,6 +423,66 @@ export type BuildPart = {
      * whether `viewStats()` has put `debug.json` — every page's options and models — into this build. State rather than disk, because that write is not awaited and an audit that looked for the file would race it
      */
     debugWritten: boolean;
+    /**
+     * when this build settled, captured once by `finishBuild`
+     */
+    finishedAt: number | null;
+    /**
+     * the last settled build's report — assembled once per build, reset with `failures.list` on a watch replay, and handed out by `report()`
+     */
+    report: import("./build-report.js").BuildReport | null;
+    /**
+     * what the `config.assets.pipeline` steps did on the last run
+     */
+    pipelineResults: import("./pipeline.js").PipelineResult[];
+    /**
+     * where this build wrote sitemap.xml, llms.txt, the feed, the first host redirects file and `redirects.json`, if it wrote each. Each is filled by a module of its own and is `null` until that module has run, which is not the same as "it ran and found nothing". They are the files as written, so they carry a staging prefix under `'atomic'` and under check and are mapped into the report
+     */
+    paths: {
+        sitemap: string | null;
+        llms: string | null;
+        feed: string | null;
+        redirects: string | null;
+        redirectsJson: string | null;
+    };
+    /**
+     * which redirect format ran: with `redirectsFiles`, the two facts a reader of the report needs to know what was actually emitted. `format` is `'custom'` for a writer function — naming the function would put a source-code detail in a machine-readable report
+     */
+    redirectsFormats: string[];
+    /**
+     * every file the redirects writer wrote
+     */
+    redirectsFiles: string[];
+    /**
+     * whether this build's redirects writer had aliases and no format chosen: the audit's `host-unset` reads it
+     */
+    redirectsUnset: boolean;
+    /**
+     * what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `packages` when no page is in a package, packaging is off, or the build failed; `images` when no `{{image}}` was rendered or the encode did not run; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
+     */
+    results: {
+        links: import("./build-report.js").BuildLinks | null;
+        audit: import("./build-report.js").BuildAudit | null;
+        robots: import("./build-report.js").BuildRobots | null;
+        redirects: import("./build-report.js").BuildRedirects | null;
+        packages: import("./packages.js").PackageResult[] | null;
+        purge: import("./css-purge.js").PurgeResult[] | null;
+        images: import("./build-report.js").BuildImages | null;
+        cacheHeaders: import("./build-report.js").BuildCacheHeaders | null;
+        aikb: import("./build-report.js").BuildAikb | null;
+    };
+    /**
+     * the one run of each settle writer in this build, held as its promise so the two complete() calls of the nested pattern cannot write a file twice — the second of them would be writing into a staging folder the first has already discarded, recreating it
+     */
+    runs: {
+        redirects: Promise<void> | null;
+        packages: Promise<void> | null;
+        bannerRegistry: Promise<void> | null;
+        consentClient: Promise<void> | null;
+        cacheHeaders: Promise<void> | null;
+        purge: Promise<void> | null;
+        images: Promise<void> | null;
+    };
 };
 export type AssetsPart = {
     /**
@@ -406,6 +493,28 @@ export type AssetsPart = {
      * what each asset copy emitted, read back by the `asset` helper. Per instance for the same reason the Handlebars environment is: two sites in one process must never link each other's files
      */
     manifest: ReturnType<typeof import("./asset-manifest.js").createAssetManifest>;
+    /**
+     * every variant the last encode wrote, absolute: the next one removes those no page asks for any more
+     */
+    imageOutputs: Set<string>;
+    /**
+     * the default asset copy, `folders.assets` → `folders.build`, resolved in the directory of construction
+     */
+    defaultCopy: {
+        sourceDir: string;
+        targetDir: string;
+        directory: string;
+    };
+    /**
+     * every source folder this instance has been asked to copy, resolved: the default asset copy and each `.copyAssets()`. `kiss-ssg images` reads it so a photo in a folder only copied still keeps the width this instance's `{{image}}` recipe needs
+     */
+    copySources: Set<string>;
+};
+export type WatchPart = {
+    /**
+     * the rebuild queue's one in-flight slot
+     */
+    inFlight: Promise<void> | null;
 };
 export type BuildState = {
     /**
@@ -440,5 +549,10 @@ export type BuildState = {
      * one build's work; reset by a replay
      */
     build: BuildPart;
+    /**
+     * written by `lib/rebuild.js`
+     */
+    watch: WatchPart;
 };
 import { DependencyGraph } from './dependency-graph.js';
+import { createImageIndex } from './images.js';

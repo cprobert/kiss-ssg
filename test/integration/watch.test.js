@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // `close()` uses) — awaiting it once the sweep has visibly started puts every
 // later assertion after the whole replay.
 const rebuildSettled = async () => {
-  while (kiss._rebuildInFlight) await kiss._rebuildInFlight
+  while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
 }
 
 // A silent logger that records every call made once `afterClose.on` is set, so
@@ -623,10 +623,17 @@ describe('review regressions', () => {
 
   it('protects a build report written into the output folder', async () => {
     try {
-      await start({ 'src/assets/report.jsonl': '' }, {}, (k) => {
-        vi.stubEnv('KISS_REPORT', `${site.build}/report.jsonl`)
-        return k
+      // Stubbed before `new Kiss()`: a build answers to the run request it
+      // was made under (`site.run`), read once at construction.
+      site = await makeSite({
+        'src/pages/index.hbs': 'PAGE',
+        'src/assets/report.jsonl': '',
       })
+      vi.stubEnv('KISS_REPORT', `${site.build}/report.jsonl`)
+      kiss = new Kiss({ folders: site.folders, logger: tracing })
+        .scan()
+        .generate()
+      await kiss.complete()
       const report = await site.read('public/report.jsonl')
       expect(JSON.parse(report).ok).toBe(true)
       await fs.unlink(`${site.src}/assets/report.jsonl`)
@@ -1722,7 +1729,7 @@ describe('watch()', () => {
     )
     await waitFor(
       () =>
-        !kiss._rebuildInFlight &&
+        !stateOf(kiss).watch.inFlight &&
         !kiss._pendingReplay &&
         kiss._pendingTargets.size === 0,
     )
@@ -2063,7 +2070,7 @@ describe('rebuild queue', () => {
   const drained = () =>
     waitFor(
       () =>
-        !kiss._rebuildInFlight &&
+        !stateOf(kiss).watch.inFlight &&
         !kiss._pendingReplay &&
         kiss._pendingTargets.size === 0,
     )
@@ -2123,7 +2130,7 @@ describe('rebuild queue', () => {
 
     kiss._requestReplay()
     kiss._requestRebuild([entry])
-    expect(kiss._rebuildInFlight).toBeNull()
+    expect(stateOf(kiss).watch.inFlight).toBeNull()
     await sleep(100)
     expect(rendered).not.toHaveBeenCalled()
   })
@@ -2133,7 +2140,7 @@ describe('partial and layout fast path', () => {
   const drained = () =>
     waitFor(
       () =>
-        !kiss._rebuildInFlight &&
+        !stateOf(kiss).watch.inFlight &&
         !kiss._pendingReplay &&
         kiss._pendingTargets.size === 0,
     )

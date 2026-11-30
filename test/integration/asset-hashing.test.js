@@ -11,6 +11,7 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 // One page, one stylesheet, and a template that says which file it wants
 // rather than which caching policy is on.
@@ -82,7 +83,7 @@ describe('{{asset}} cache busting', () => {
     await waitFor(
       async () => !(await site.read('public/index.html')).includes(before),
     )
-    while (kiss._rebuildInFlight) await kiss._rebuildInFlight
+    while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
 
     const after = (await site.read('public/index.html')).match(
       /href="([^"]+)"/,
@@ -116,7 +117,7 @@ describe('{{asset}} cache busting', () => {
         (await site.read('public/robots.txt').catch(() => null)) ===
         'User-agent: nobody',
     )
-    while (kiss._rebuildInFlight) await kiss._rebuildInFlight
+    while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
     expect(await site.read('public/index.html')).toBe(before)
   })
 })

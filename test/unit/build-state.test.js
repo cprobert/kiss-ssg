@@ -61,8 +61,23 @@ describe('createBuildState', () => {
         seq: 0,
         requests: { sitemap: null, llms: null, feed: null, robots: null },
       },
-      render: { graph: expect.any(DependencyGraph) },
-      assets: { outputs: null, manifest: null },
+      render: {
+        graph: expect.any(DependencyGraph),
+        bannerTexts: new Map(),
+        imageIndex: {
+          record: expect.any(Function),
+          variants: expect.any(Function),
+          pagesUsing: expect.any(Function),
+          reset: expect.any(Function),
+        },
+      },
+      assets: {
+        outputs: null,
+        manifest: null,
+        imageOutputs: new Set(),
+        defaultCopy: null,
+        copySources: new Set(),
+      },
       build: {
         stack: [],
         promises: [],
@@ -73,7 +88,41 @@ describe('createBuildState', () => {
         idNoticed: new Set(),
         startedAt: expect.any(Number),
         debugWritten: false,
+        finishedAt: null,
+        report: null,
+        pipelineResults: [],
+        paths: {
+          sitemap: null,
+          llms: null,
+          feed: null,
+          redirects: null,
+          redirectsJson: null,
+        },
+        redirectsFormats: [],
+        redirectsFiles: [],
+        redirectsUnset: false,
+        results: {
+          links: null,
+          audit: null,
+          robots: null,
+          redirects: null,
+          packages: null,
+          purge: null,
+          images: null,
+          cacheHeaders: null,
+          aikb: null,
+        },
+        runs: {
+          redirects: null,
+          packages: null,
+          bannerRegistry: null,
+          consentClient: null,
+          cacheHeaders: null,
+          purge: null,
+          images: null,
+        },
       },
+      watch: { inFlight: null },
     })
   })
 
@@ -82,6 +131,7 @@ describe('createBuildState', () => {
     const two = createBuildState({ config, api, run })
     expect(one.build).not.toBe(two.build)
     expect(one.render.graph).not.toBe(two.render.graph)
+    expect(one.render.imageIndex).not.toBe(two.render.imageIndex)
     const a = freshBuild()
     const b = freshBuild()
     expect(a).toEqual({
@@ -91,6 +141,9 @@ describe('createBuildState', () => {
     })
     expect(a.stack).not.toBe(b.stack)
     expect(a.idNoticed).not.toBe(b.idNoticed)
+    expect(a.paths).not.toBe(b.paths)
+    expect(a.results).not.toBe(b.results)
+    expect(a.runs).not.toBe(b.runs)
   })
 
   it('keeps a frozen copy of the run request, never the request itself', () => {

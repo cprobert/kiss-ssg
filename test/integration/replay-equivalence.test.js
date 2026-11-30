@@ -9,6 +9,7 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 // The fixture: three explicitly registered pages, a `.pages()` fan-out over a
 // folder model, two partials (one .hbs, one .md), a layout and a controller —
@@ -163,7 +164,7 @@ describe('replay equivalence', () => {
       await watched.site.touch(step.file, step.body)
       await forced.site.touch(step.file, step.body)
       await forced.kiss._requestReplay()
-      await waitFor(() => !forced.kiss._rebuildInFlight)
+      await waitFor(() => !stateOf(forced.kiss).watch.inFlight)
 
       // The watched side catches up on its own schedule; poll until it does,
       // then assert so a failure prints the diff rather than a timeout.

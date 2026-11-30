@@ -3,7 +3,7 @@ import path from 'node:path'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
-import { bindState } from '../helpers/state.js'
+import { bindState, stateOf } from '../helpers/state.js'
 import {
   builtAssetPath,
   handleChange,
@@ -23,8 +23,8 @@ describe('the rebuild queue', () => {
       _pendingReplay: false,
       _pendingTargets: new Set(),
       _pendingAssets: new Map(),
-      _rebuildInFlight: null,
     }
+    bindState(kiss, { watch: { inFlight: null } })
     kiss._runRebuildQueue = vi.fn(() => 'queued')
     return kiss
   }
@@ -48,27 +48,30 @@ describe('the rebuild queue', () => {
 
   it('hands back the run in flight rather than starting a second', () => {
     const inFlight = Promise.resolve()
-    const kiss = { _rebuildInFlight: inFlight, _pendingReplay: true }
+    const kiss = { _pendingReplay: true }
+    bindState(kiss, { watch: { inFlight } })
     expect(runRebuildQueue(kiss)).toBe(inFlight)
   })
 
   it('starts nothing once closing, or with nothing pending', async () => {
     const pending = (closed = false) => {
       const kiss = {
-        _rebuildInFlight: null,
         _pendingReplay: false,
         _pendingTargets: new Set(),
         _pendingAssets: new Map(),
       }
-      bindState(kiss, { lifecycle: { closing: closed } })
+      bindState(kiss, {
+        lifecycle: { closing: closed },
+        watch: { inFlight: null },
+      })
       return kiss
     }
     const closing = Object.assign(pending(true), { _pendingReplay: true })
     await runRebuildQueue(closing)
-    expect(closing._rebuildInFlight).toBe(null)
+    expect(stateOf(closing).watch.inFlight).toBe(null)
     const idle = pending()
     await runRebuildQueue(idle)
-    expect(idle._rebuildInFlight).toBe(null)
+    expect(stateOf(idle).watch.inFlight).toBe(null)
   })
 })
 
@@ -91,11 +94,10 @@ describe('handleChange', () => {
         },
       },
       logger: silent(),
-      _rebuildInFlight: null,
       _requestReplay: vi.fn(),
       _requestRebuild: vi.fn(),
     }
-    bindState(kiss, { build: { stack: [page] } })
+    bindState(kiss, { build: { stack: [page] }, watch: { inFlight: null } })
     return { kiss, page }
   }
 
@@ -135,14 +137,17 @@ describe('handleChange', () => {
 
 describe('builtAssetPath', () => {
   const instance = (lookup = () => undefined) => {
-    const kiss = {
-      _defaultAssetCopy: {
-        sourceDir: path.resolve('/site/src/assets'),
-        targetDir: path.resolve('/site/public'),
-        directory: path.resolve('/site'),
+    const kiss = {}
+    bindState(kiss, {
+      assets: {
+        manifest: { lookup },
+        defaultCopy: {
+          sourceDir: path.resolve('/site/src/assets'),
+          targetDir: path.resolve('/site/public'),
+          directory: path.resolve('/site'),
+        },
       },
-    }
-    bindState(kiss, { assets: { manifest: { lookup } } })
+    })
     return kiss
   }
 
@@ -165,9 +170,9 @@ describe('builtAssetPath', () => {
   })
 
   it('is the root when there is no asset copy to name', () => {
-    expect(
-      builtAssetPath({ _defaultAssetCopy: { sourceDir: null } }, 'x.css'),
-    ).toBe('/')
+    const kiss = {}
+    bindState(kiss, { assets: { defaultCopy: { sourceDir: null } } })
+    expect(builtAssetPath(kiss, 'x.css')).toBe('/')
   })
 })
 

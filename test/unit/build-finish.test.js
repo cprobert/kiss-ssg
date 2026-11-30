@@ -3,13 +3,13 @@ import fs from 'fs-extra'
 import os from 'node:os'
 import path from 'node:path'
 import {
+  SETTLE_STEPS,
   lastBuildRecord,
   refreshReport,
   reportInputs,
   runAudit,
   runLinkCheck,
 } from '../../lib/build-finish.js'
-import { bindState } from '../helpers/state.js'
 
 let temp
 afterEach(async () => {
@@ -19,24 +19,37 @@ afterEach(async () => {
 
 const logger = () => ({ debug: vi.fn(), info: vi.fn(), notice: vi.fn() })
 
+describe('SETTLE_STEPS', () => {
+  it('is the settle sequence in the order complete() has always run it', () => {
+    expect(SETTLE_STEPS.map((step) => step.name)).toEqual([
+      'purge',
+      'images',
+      'redirects',
+      'bannerRegistry',
+      'consentClient',
+      'cacheHeaders',
+      'integrity',
+      'packages',
+      'links',
+      'audit',
+    ])
+  })
+})
+
 describe('reportInputs', () => {
-  const instance = ({ checkMode = false, ...staging } = {}) => {
-    const kiss = {
-      config: { folders: { build: 'public' } },
-    }
-    bindState(kiss, {
-      site: { checkMode },
-      staging,
-      failures: { list: [] },
-      assets: { manifest: {}, outputs: { snapshot: () => [] } },
-      // Nothing withdrawn, so the stack as recorded is the stack itself.
-      build: {
-        stack: ['the stack as recorded'],
-        idIndex: { byId: new Map(), withdrawn: new Map() },
-      },
-    })
-    return kiss
-  }
+  const instance = ({ checkMode = false, ...staging } = {}) => ({
+    site: { checkMode, config: { folders: { build: 'public' } } },
+    staging,
+    failures: { list: [] },
+    assets: { manifest: {}, outputs: { snapshot: () => [] } },
+    // Nothing withdrawn, so the stack as recorded is the stack itself.
+    build: {
+      stack: ['the stack as recorded'],
+      idIndex: { byId: new Map(), withdrawn: new Map() },
+      paths: {},
+      results: {},
+    },
+  })
 
   it('names the folder the author asked for, and the staging folder a promotion left', () => {
     const inputs = reportInputs(
@@ -60,10 +73,11 @@ describe('reportInputs', () => {
 
 describe('refreshReport', () => {
   it('does nothing before a build has settled', () => {
-    const kiss = { _report: null, _reportInputs: vi.fn() }
-    refreshReport(kiss)
-    expect(kiss._report).toBe(null)
-    expect(kiss._reportInputs).not.toHaveBeenCalled()
+    // Only the `build` part: past the guard, `reportInputs` would read the
+    // parts this state does not have and throw.
+    const state = { build: { report: null } }
+    expect(() => refreshReport(state)).not.toThrow()
+    expect(state.build.report).toBe(null)
   })
 })
 
@@ -71,32 +85,37 @@ describe('runLinkCheck', () => {
   it('is skipped in dev and when config.links.check is off', () => {
     expect(
       runLinkCheck({
-        _links: null,
-        config: { dev: true, links: { check: true } },
+        site: { config: { dev: true, links: { check: true } } },
+        build: { results: { links: null } },
       }),
     ).toBe(null)
     expect(
       runLinkCheck({
-        _links: null,
-        config: { dev: false, links: { check: false } },
+        site: { config: { dev: false, links: { check: false } } },
+        build: { results: { links: null } },
       }),
     ).toBe(null)
   })
 
   it('returns the latched result rather than scanning twice', () => {
     const settled = { checked: 3, broken: [] }
-    expect(runLinkCheck({ _links: settled, config: {} })).toBe(settled)
+    expect(
+      runLinkCheck({
+        site: { config: {} },
+        build: { results: { links: settled } },
+      }),
+    ).toBe(settled)
   })
 })
 
 describe('runAudit', () => {
   it('does not audit a failed build', () => {
-    const kiss = {
-      _audit: null,
-      config: { dev: false, audit: { check: true } },
+    const state = {
+      site: { config: { dev: false, audit: { check: true } } },
+      failures: { list: [{ view: 'x.hbs' }] },
+      build: { results: { audit: null } },
     }
-    bindState(kiss, { failures: { list: [{ view: 'x.hbs' }] } })
-    expect(runAudit(kiss)).toBe(null)
+    expect(runAudit(state)).toBe(null)
   })
 })
 
@@ -105,14 +124,12 @@ describe('lastBuildRecord', () => {
     temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-build-finish-'))
     expect(
       lastBuildRecord({
-        config: { folders: { aikb: null } },
-        logger: logger(),
+        site: { config: { folders: { aikb: null } }, logger: logger() },
       }),
     ).toBe(null)
     expect(
       lastBuildRecord({
-        config: { folders: { aikb: temp } },
-        logger: logger(),
+        site: { config: { folders: { aikb: temp } }, logger: logger() },
       }),
     ).toBe(null)
   })
@@ -120,9 +137,11 @@ describe('lastBuildRecord', () => {
   it('is no baseline, rather than a failure, when the record cannot be read', async () => {
     temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-build-finish-'))
     await fs.outputFile(path.join(temp, 'last-build.json'), '{ not json')
-    const kiss = { config: { folders: { aikb: temp } }, logger: logger() }
-    expect(lastBuildRecord(kiss)).toBe(null)
-    expect(kiss.logger.debug).toHaveBeenCalledWith(
+    const state = {
+      site: { config: { folders: { aikb: temp } }, logger: logger() },
+    }
+    expect(lastBuildRecord(state)).toBe(null)
+    expect(state.site.logger.debug).toHaveBeenCalledWith(
       expect.stringMatching(/^Unreadable .*last-build\.json: /),
     )
   })
@@ -133,8 +152,7 @@ describe('lastBuildRecord', () => {
     await fs.outputJson(path.join(temp, 'last-build.json'), record)
     expect(
       lastBuildRecord({
-        config: { folders: { aikb: temp } },
-        logger: logger(),
+        site: { config: { folders: { aikb: temp } }, logger: logger() },
       }),
     ).toEqual(record)
   })

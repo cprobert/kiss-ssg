@@ -8,7 +8,7 @@ whose member table says where every field of the old class goes. The state is mo
 part over Phase 3's work orders; until work order 7, fields not yet moved are still private fields
 on `Kiss`.
 
-Today the state holds eight parts:
+Today the state holds nine parts:
 
 - **`site`**, fixed at configure and read by everything: `config`, `logger`, `handlebars` and
   `verbose` (the same values as `kiss.config`, `kiss.logger`, `kiss.handlebars` and
@@ -26,11 +26,21 @@ Today the state holds eight parts:
   passed), `directories`, `scanned`, `scanning`, `scanRequested`, `replaying`, `seq` and
   `requests` (the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests a replay
   re-issues).
-- **`render`**: `graph` (the dependency graph, partial → page) so far.
-- **`assets`**, written by `lib/asset-copy.js`: `outputs` (the `OutputRegistry`) and `manifest`
-  (the asset manifest).
-- **`build`**, one build's work: `stack`, `promises`, `generating`, `callbacks`, `assetQueue`,
-  `idIndex`, `idNoticed`, `startedAt` and `debugWritten` so far.
+- **`render`**: `graph` (the dependency graph, partial → page), `bannerTexts` (each consent
+  banner's text, by hash) and `imageIndex` (what this build's `{{image}}` calls asked for) so far.
+- **`assets`**, written by `lib/asset-copy.js`: `outputs` (the `OutputRegistry`), `manifest`
+  (the asset manifest), `imageOutputs` (the variants the last encode wrote), `defaultCopy` (the
+  default asset copy, `folders.assets` → `folders.build`, with its directory of construction) and
+  `copySources` (every source folder this instance has copied) so far.
+- **`build`**, one build's work and results: `stack`, `promises`, `generating`, `callbacks`,
+  `assetQueue`, `idIndex`, `idNoticed`, `startedAt`, `debugWritten`, `finishedAt`, `report`,
+  `pipelineResults`, `paths` (`sitemap`, `llms`, `feed`, `redirects`, `redirectsJson`),
+  `redirectsFormats`, `redirectsFiles`, `redirectsUnset`, `results` (`links`, `audit`, `robots`,
+  `redirects`, `packages`, `purge`, `images`, `cacheHeaders`, `aikb`) and `runs` (the seven
+  latched settle writers: `redirects`, `packages`, `bannerRegistry`, `consentClient`,
+  `cacheHeaders`, `purge`, `images`).
+- **`watch`**, written by `lib/rebuild.js`: `inFlight` (the rebuild queue's in-flight slot) so
+  far.
 
 The meaning of each field is on its `@property` in the typedefs.
 
@@ -38,12 +48,16 @@ The meaning of each field is on its `@property` in the typedefs.
 
 - `createBuildState({ config, api, run })` → a `BuildState` with every field at its initial value.
   `run` is stored as `Object.freeze({ ...run })`: a copy, because `currentRun()` can return the
-  process's own request object. `logger`, `handlebars`, `outputs` and `manifest` start `null`, and
-  `verbose` `false`, and are filled in by the `Kiss` constructor, because the logger is a
-  `stagingLogger` built over this state and the output registry takes that logger.
-- `freshBuild()` → the `build` part at its initial values: new arrays, a new `Set`, a resolved
-  `assetQueue` and `startedAt` now. `createBuildState` uses it. Nothing else calls it yet: until
-  work order 7 a replay still resets each `build` field by hand (`lib/rebuild.js`).
+  process's own request object. `logger`, `handlebars`, `outputs`, `manifest` and `defaultCopy`
+  start `null`, and `verbose` `false`, and are filled in by the `Kiss` constructor, because the
+  logger is a `stagingLogger` built over this state and the output registry takes that logger.
+  `render.imageIndex` is created here, outside `freshBuild()`, because the `{{image}}` helper
+  holds it; a replay calls its `reset()`.
+- `freshBuild()` → the `build` part at its initial values: new arrays, a new `Set`, new `paths`,
+  `results` and `runs` objects with every field `null`, a resolved `assetQueue` and `startedAt`
+  now. `createBuildState` uses it. Nothing else calls it yet: until work order 7 a replay still
+  resets each `build` field by hand (`lib/rebuild.js`), and that list does not reset `finishedAt`
+  or `results.aikb`.
 - `drain(state, skipCallbacks = false)` — takes `Pick<BuildState, 'build'>`. Waits until every
   queued promise has settled (`build.assetQueue`, `promises`, `generating` and, unless
   `skipCallbacks`, `callbacks`), re-checking because settled work can queue more, and because an
@@ -59,7 +73,7 @@ The meaning of each field is on its `@property` in the typedefs.
   any. The fourth recorder, `recordOutputFailure`, is a module function in `lib/kiss.js`, because
   it also logs and refreshes the report.
 - The typedefs `BuildState`, `SitePart`, `LifecyclePart`, `StagingPart`, `FailuresPart`,
-  `RegistryPart`, `RenderPart`, `AssetsPart`, `BuildPart` and `StackEntry` (one registered page,
+  `RegistryPart`, `RenderPart`, `AssetsPart`, `BuildPart`, `WatchPart` and `StackEntry` (one registered page,
   as `preparePage` builds it). A
   satellite takes the parts it needs typed as a `Pick`
   (`@param {Pick<BuildState, 'site'|'staging'>} state`), and `npm run typecheck` refuses a read
@@ -67,16 +81,17 @@ The meaning of each field is on its `@property` in the typedefs.
 
 ## Depends on
 
-`lib/dependency-graph.js` at run time, for the `render.graph` a new state starts with. Its
-typedefs import types from `lib/config.js`, `lib/logger.js`, `handlebars`, `lib/kiss.js`,
-`lib/kiss-page.js`, `lib/robots.js`, `lib/run-state.js`, `lib/output-registry.js` and
-`lib/asset-manifest.js`.
+`lib/dependency-graph.js` and `lib/images.js` (`createImageIndex`) at run time, for the
+`render.graph` and `render.imageIndex` a new state starts with. Its typedefs import types from
+`lib/config.js`, `lib/logger.js`, `handlebars`, `lib/kiss.js`, `lib/kiss-page.js`,
+`lib/robots.js`, `lib/run-state.js`, `lib/output-registry.js`, `lib/asset-manifest.js`,
+`lib/build-report.js`, `lib/pipeline.js`, `lib/packages.js` and `lib/css-purge.js`.
 
 ## Depended on by
 
-`lib/kiss.js` (creates, binds and reads the state; `drain`), `lib/staging.js` and
-`lib/page-registry.js` (the typedefs, for their `Pick` parameters), and the satellites still
-taking `kiss` (`lib/asset-copy.js`, `lib/build-finish.js`, `lib/rebuild.js`), which read moved
+`lib/kiss.js` (creates, binds and reads the state; `drain`), `lib/staging.js`,
+`lib/page-registry.js` and `lib/build-finish.js` (the typedefs, for their `Pick` parameters), and
+the satellites still taking `kiss` (`lib/asset-copy.js`, `lib/rebuild.js`), which read moved
 fields through `stateOf(kiss)`. Tests reach it through `test/helpers/state.js`, and import
 `drain` from it directly.
 
@@ -94,7 +109,10 @@ fields through `stateOf(kiss)`. Tests reach it through `test/helpers/state.js`, 
   write into the same objects, so a closure holding `state` never holds a dead one. A replay
   replaces the arrays inside `build` (`build.stack = []`), so a reader reads `state.build.stack`
   at the point of use, never a held array. `render.graph` is cleared in place (`clear()`), never
-  replaced, because the partials hold it.
+  replaced, because the partials hold it; `render.imageIndex` is reset in place (`reset()`) for
+  the same reason, because the `{{image}}` helper holds it. `assets.imageOutputs` is replaced by
+  each encode and kept by a replay: it is what lets the next encode remove the variants no page
+  asks for now.
 - **`registry` is not reset by a replay.** The registrations are what a replay re-issues, and
   `seq` keeps counting across builds; the four `requests` are re-recorded by the replay's own
   calls.

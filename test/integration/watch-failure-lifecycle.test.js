@@ -49,7 +49,7 @@ afterEach(async () => {
 
 const views = (k) => k.report().failures.map((f) => f.view)
 const settled = async (k) => {
-  while (k._rebuildInFlight) await k._rebuildInFlight
+  while (stateOf(k).watch.inFlight) await stateOf(k).watch.inFlight
 }
 
 // A whole-site replay re-runs the pages, their controllers and the redirects,
@@ -690,7 +690,7 @@ describe('a failure the replay cannot re-derive', () => {
       expect(kiss.report().ok).toBe(false)
     })
 
-    // The refresh must re-derive the report and NOTHING else. `_finishBuild()`
+    // The refresh must re-derive the report and NOTHING else. `finishBuild()`
     // carries once-per-build side effects, and `KISS_REPORT` takes one line
     // per build rather than one per asset save — re-running it here would
     // trade a stale verdict for a corrupted record.

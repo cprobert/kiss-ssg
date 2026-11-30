@@ -8,14 +8,15 @@ registrations a replay re-runs, and the copies a released page claim can restore
 is the copy itself and knows nothing of the instance; this module is what ties a copy to a build.
 
 `copyAssetFolder(kiss, …)` takes the `Kiss` instance and reads its state at call time. The state
-stays on `Kiss` — `_sassFailures`, `_assetCopies`, `_copySources` (every
-source folder asked for, resolved at the call, which `kiss-ssg images` reads), `_restorableAssets`
+stays on `Kiss` — `_sassFailures`, `_assetCopies`, `_restorableAssets`
 — and `Kiss._copyAssets()` is a one-line delegator to it. The asset
-manifest, the output registry, the staging folder, the failure list and the queue are read from
-the build state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`,
-`stateOf(kiss).failures.list`, `stateOf(kiss).build.assetQueue` and `.promises`;
-`AIKB/build-state.md`), and a failure is marked with `carry(stateOf(kiss), …)` from
-`lib/build-state.js`. Calls back into the instance go through it (`kiss._refreshReport()`).
+manifest, the output registry, the default copy's target (`assets.defaultCopy`), every source
+folder asked for (`assets.copySources`, resolved at the call, which `kiss-ssg images` reads), the
+staging folder, the failure list and the queue are read from the build state
+(`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`, `stateOf(kiss).failures.list`,
+`stateOf(kiss).build.assetQueue` and `.promises`; `AIKB/build-state.md`), and a failure is marked
+with `carry(stateOf(kiss), …)` from `lib/build-state.js`. The report is refreshed by calling
+`refreshReport(stateOf(kiss))` from `lib/build-finish.js` directly.
 
 ## Public interface
 
@@ -32,7 +33,7 @@ the build state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`,
 ## Depends on
 
 `fs-extra` (`realpathSync.native`), `node:path`, `./utils.js` (`posixPath`), `./assets.js`
-(`copyAssets`, `assetCopyOwner`).
+(`copyAssets`, `assetCopyOwner`), `./build-finish.js` (`refreshReport`).
 
 ## Depended on by
 
@@ -52,7 +53,7 @@ the build state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`,
   when the source is inside the project and absolute when it is not; it is display only, never
   identity. The fifth argument, `directory` (default `process.cwd()`), is what "the caller's working
   directory" means: the default copy, which `Kiss._start()` queues at the first public call, passes
-  `_defaultAssetCopy.directory`, the directory at construction, so a script that changes directory
+  `assets.defaultCopy.directory`, the directory at construction, so a script that changes directory
   between `new Kiss()` and its first call still copies its own assets into its own build folder.
   The source, the target, the label and both `stagedPath` translations use it; an explicit
   `.copyAssets()` passes nothing.
@@ -79,7 +80,7 @@ the build state (`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`,
 - **The registration (`_assetCopies`) exists exactly while a failure does**, because a replay
   re-runs a copy only to re-check one; both maps are pruned together on a clean run, so a
   long-lived process copying into a fresh destination each run does not grow them for ever.
-- **`report()` is refreshed after every copy** (`kiss._refreshReport()`): an asset re-copy changes
+- **`report()` is refreshed after every copy** (`refreshReport(stateOf(kiss))`): an asset re-copy changes
   `failures.list` and settles no build, so nothing else would.
 - `_restorableAssets` records a copy whose owner still has a producer in the output registry, so a
   replay's orphan sweep can restore an asset a released page claim had overwritten.

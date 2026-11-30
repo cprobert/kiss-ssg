@@ -12,6 +12,11 @@ import { OutputRegistry } from '../../lib/output-registry.js'
 import { silentLogger } from '../../lib/logger.js'
 import { resolveConfig } from '../../lib/config.js'
 import { bindState, stateOf } from '../helpers/state.js'
+import { refreshReport } from '../../lib/build-finish.js'
+
+// `copyAssetFolder` calls `refreshReport` directly: stubbed here, as the
+// instance's `_refreshReport` was, so a test can see the copy asked for it.
+vi.mock('../../lib/build-finish.js', () => ({ refreshReport: vi.fn() }))
 
 let temp
 afterEach(async () => {
@@ -30,17 +35,17 @@ const instance = (build) => {
     logger: silentLogger,
     _sassFailures: new Map(),
     _assetCopies: new Map(),
-    _copySources: new Set(),
     _restorableAssets: new Map(),
-    _defaultAssetCopy: { targetDir: build },
-    _refreshReport: vi.fn(),
   }
+  vi.mocked(refreshReport).mockClear()
   bindState(kiss, {
     staging: { stagingDir: null },
     failures: { list: [], carried: new WeakSet() },
     assets: {
       manifest: createAssetManifest(),
       outputs: new OutputRegistry(silentLogger),
+      defaultCopy: { targetDir: build },
+      copySources: new Set(),
     },
     build: { assetQueue: Promise.resolve(), promises: [] },
   })
@@ -128,7 +133,7 @@ describe('copyAssetFolder', () => {
       sourceDir: source,
       targetDir: build,
     })
-    expect(kiss._refreshReport).toHaveBeenCalled()
+    expect(refreshReport).toHaveBeenCalledWith(stateOf(kiss))
 
     await fs.outputFile(path.join(source, 'bad.scss'), 'a { color: red }')
     await copyAssetFolder(kiss, source, build)

@@ -495,10 +495,6 @@ declare class Kiss {
      * @private
      */
     private _builtinHelperNames;
-    /** @private */
-    private _aikbVerdict;
-    /** @private */
-    private _finishedAt;
     /**
      * @type {Map<string, Set<any>>}
      * @private
@@ -509,84 +505,22 @@ declare class Kiss {
      * @private
      */
     private _assetCopies;
-    /** @private @type {Set<string>} */
-    private _copySources;
     /** @private @type {Map<string, {sourceDir: string, targetDir: string}>} */
     private _restorableAssets;
-    /** @private @type {{sourceDir: string, targetDir: string, directory: string}} */
-    private _defaultAssetCopy;
     /** @private */
     private _unswept;
-    /** @private */
-    private _rebuildInFlight;
     /** @private */
     private _pendingReplay;
     /** @private */
     private _pendingTargets;
     /** @private */
     private _pendingAssets;
-    /** @private @type {BuildRobots|null} */
-    private _robotsResult;
     /** @private */
     private _watcher;
     /** @private */
     private _devServer;
     /** @private @type {ReturnType<typeof createPipeline>|null} */
     private _pipeline;
-    /** @private @type {import('./pipeline.js').PipelineResult[]} */
-    private _pipelineResults;
-    /** @private */
-    private _report;
-    /** @private */
-    private _sitemapPath;
-    /** @private */
-    private _llmsPath;
-    /** @private */
-    private _feedPath;
-    /** @private @type {BuildLinks|null} */
-    private _links;
-    /** @private @type {import('./build-report.js').BuildAudit|null} */
-    private _audit;
-    /** @private */
-    private _redirectsPath;
-    /** @private */
-    private _redirectsJsonPath;
-    /** @private @type {string[]} */
-    private _redirectsFormats;
-    /** @private @type {string[]} */
-    private _redirectsFiles;
-    /** @private @type {BuildRedirects|null} */
-    private _redirectsResult;
-    /** @private */
-    private _redirectsRun;
-    /** @private */
-    private _redirectsUnset;
-    /** @private */
-    private _packagesRun;
-    /** @private @type {import('./packages.js').PackageResult[]|null} */
-    private _packagesResult;
-    /** @private @type {Map<string, string>} each consent banner's text, by hash */
-    private _bannerTexts;
-    /** @private */
-    private _bannerRegistryRun;
-    /** @private */
-    private _consentClientRun;
-    /** @private */
-    private _purgeRun;
-    /** @private @type {import('./css-purge.js').PurgeResult[]|null} */
-    private _purgeResult;
-    /** @private */
-    private _imageIndex;
-    /** @private */
-    private _imagesRun;
-    /** @private @type {import('./build-report.js').BuildImages|null} */
-    private _imagesResult;
-    /** @private @type {Set<string>} */
-    private _imageOutputs;
-    /** @private */
-    private _cacheHeadersRun;
-    /** @private @type {import('./build-report.js').BuildCacheHeaders|null} */
-    private _cacheHeadersResult;
     /** @type {KissConfig} */
     config: KissConfig;
     logger: any;
@@ -654,38 +588,6 @@ declare class Kiss {
     copyAssets(sourceDir: string, targetDir: string): this;
     /** @private */
     private _copyAssets;
-    /** @private */
-    private _finishBuild;
-    /** @private */
-    private _reportInputs;
-    /** @private */
-    private _refreshReport;
-    /** @private */
-    private _buildAikb;
-    /** @private */
-    private _checkLinks;
-    /** @private */
-    private _runAudit;
-    /** @private */
-    private _writeRedirects;
-    /** @private */
-    private _writePackages;
-    /** @private */
-    private _writeBannerRegistry;
-    /** @private */
-    private _writeConsentClient;
-    /** @private */
-    private _writeCacheHeaders;
-    /** @private */
-    private _purgeAssets;
-    /** @private */
-    private _checkIntegrity;
-    /** @private */
-    private _encodeImages;
-    /** @private */
-    private _lastBuildRecord;
-    /** @private */
-    private _redirectFindings;
     /**
      * Queues one page. Nothing is rendered until `.generate()`.
      *
@@ -752,7 +654,7 @@ declare class Kiss {
      * A whole-site replay replaces it with its own. Anything else that puts a
      * failure on the list without settling a build — a watch asset re-copy, a
      * helpers reload, a callback that runs after an earlier settle — refreshes
-     * it in place (`_refreshReport()`), so the verdict never trails the
+     * it in place (`refreshReport()`), so the verdict never trails the
      * failures: a stylesheet broken by a save is on `failures` and `ok` is
      * `false` as soon as the copy that found it finishes.
      *
