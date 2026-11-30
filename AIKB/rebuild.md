@@ -11,7 +11,7 @@ It also holds the body of `watch()`, which wires `lib/watcher.js`'s callbacks to
 `lib/watcher.js` is the file watching itself and knows nothing of the stack.
 
 Every function takes the `Kiss` instance and reads its state at call time. The state stays on
-`Kiss` — `_rebuildInFlight`, `_pendingReplay`, `_pendingTargets`, `_pendingAssets`, `_closing`,
+`Kiss` — `_rebuildInFlight`, `_pendingReplay`, `_pendingTargets`, `_pendingAssets`,
 `_watcher`, `_helpersReady`, `_transformsReady`, `_unswept`, `_replaying`, and everything a replay resets — and each
 private method on `Kiss` is a one-line delegator to the function here. **This is the module the
 late-binding rule exists for**: tests spy on or replace `_reload`, `_rebuild`, `_replay`,
@@ -19,7 +19,10 @@ late-binding rule exists for**: tests spy on or replace `_reload`, `_rebuild`, `
 `_handleChange`, `_runRebuildQueue` and `_rebuild` directly, and overwrite `_pendingReplay`,
 `_helpersReady` and `_watcher` mid-test. So every call here goes through the instance —
 `kiss._replay()`, `kiss.registerPartials()`, `kiss.generate()`, never the function behind it —
-and the closures handed to `createWatcher` call `kiss._handleChange(…)` at event time.
+and the closures handed to `createWatcher` call `kiss._handleChange(…)` at event time. What has
+moved into the build state (`AIKB/build-state.md`) is read through `stateOf(kiss)` at the point of
+use: `lifecycle.closing` (the queue starts nothing once it is set), the output registry and the
+asset manifest; the default copy's re-copy target goes through `stagedPath(stateOf(kiss), …)`.
 
 ## Public interface
 

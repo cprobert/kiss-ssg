@@ -3,6 +3,7 @@ import path from 'node:path'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { bindState } from '../helpers/state.js'
 import {
   builtAssetPath,
   handleChange,
@@ -23,7 +24,6 @@ describe('the rebuild queue', () => {
       _pendingTargets: new Set(),
       _pendingAssets: new Map(),
       _rebuildInFlight: null,
-      _closing: false,
     }
     kiss._runRebuildQueue = vi.fn(() => 'queued')
     return kiss
@@ -53,14 +53,17 @@ describe('the rebuild queue', () => {
   })
 
   it('starts nothing once closing, or with nothing pending', async () => {
-    const pending = () => ({
-      _rebuildInFlight: null,
-      _closing: false,
-      _pendingReplay: false,
-      _pendingTargets: new Set(),
-      _pendingAssets: new Map(),
-    })
-    const closing = { ...pending(), _closing: true, _pendingReplay: true }
+    const pending = (closed = false) => {
+      const kiss = {
+        _rebuildInFlight: null,
+        _pendingReplay: false,
+        _pendingTargets: new Set(),
+        _pendingAssets: new Map(),
+      }
+      bindState(kiss, { lifecycle: { closing: closed } })
+      return kiss
+    }
+    const closing = Object.assign(pending(true), { _pendingReplay: true })
     await runRebuildQueue(closing)
     expect(closing._rebuildInFlight).toBe(null)
     const idle = pending()
@@ -131,14 +134,17 @@ describe('handleChange', () => {
 })
 
 describe('builtAssetPath', () => {
-  const instance = (lookup = () => undefined) => ({
-    _defaultAssetCopy: {
-      sourceDir: path.resolve('/site/src/assets'),
-      targetDir: path.resolve('/site/public'),
-      directory: path.resolve('/site'),
-    },
-    _assetManifest: { lookup },
-  })
+  const instance = (lookup = () => undefined) => {
+    const kiss = {
+      _defaultAssetCopy: {
+        sourceDir: path.resolve('/site/src/assets'),
+        targetDir: path.resolve('/site/public'),
+        directory: path.resolve('/site'),
+      },
+    }
+    bindState(kiss, { assets: { manifest: { lookup } } })
+    return kiss
+  }
 
   it('names the built file, with a stylesheet compiled to .css', () => {
     expect(builtAssetPath(instance(), 'src/assets/css/site.scss')).toBe(

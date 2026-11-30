@@ -17,6 +17,8 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+import { discardStaging } from '../../lib/staging.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -165,7 +167,7 @@ describe('review regressions', () => {
         await site.touch('src/pages/index.hbs', '{{missingHelper "value"}}')
       await kiss._requestReplay()
       expect(await site.read('public/old.html')).toBe('ASSET')
-      expect(kiss._assetManifest.lookup('old.html')).toBe('old.html')
+      expect(stateOf(kiss).assets.manifest.lookup('old.html')).toBe('old.html')
       expect(kiss.report().outputs.collisions).toEqual([])
       expect(kiss.report().ok).toBe(!broken)
     },
@@ -195,14 +197,16 @@ describe('review regressions', () => {
         .scan()
         .generate()
       await kiss.complete()
-      const owner = kiss._outputs.owner(`${site.build}/file.txt`)
+      const owner = stateOf(kiss).assets.outputs.owner(`${site.build}/file.txt`)
       const reload = vi.spyOn(kiss, '_reload')
       await fs.ensureDir(`${site.root}/elsewhere`)
       process.chdir(`${site.root}/elsewhere`)
       await site.touch('src/assets/file.txt', 'SECOND')
       await event('file.txt')
       expect(await site.read('public/file.txt')).toBe('SECOND')
-      expect(kiss._outputs.owner(`${site.build}/file.txt`)).toBe(owner)
+      expect(stateOf(kiss).assets.outputs.owner(`${site.build}/file.txt`)).toBe(
+        owner,
+      )
       expect(reload.mock.calls.at(-1)[0]).toBe(
         path.resolve(site.build, 'file.txt'),
       )
@@ -231,24 +235,24 @@ describe('review regressions', () => {
       },
       { assets: { hash: true } },
     )
-    const old = kiss._assetManifest.lookup('main.css')
+    const old = stateOf(kiss).assets.manifest.lookup('main.css')
     const html = await site.read('public/index.html')
     await site.touch('src/assets/main.scss', 'body { color:')
     await event('main.scss')
-    expect(kiss._assetManifest.lookup('main.css')).toBe(old)
+    expect(stateOf(kiss).assets.manifest.lookup('main.css')).toBe(old)
     expect(await site.exists(`public/${old}`)).toBe(true)
     expect(await site.read('public/index.html')).toBe(html)
     expect(kiss.report().failures).toHaveLength(1)
     expect(kiss.report().failures[0].view).toMatch(/^<sass:/)
     await site.touch('src/assets/main.scss', 'body { color: blue; }')
     await event('main.scss')
-    const next = kiss._assetManifest.lookup('main.css')
+    const next = stateOf(kiss).assets.manifest.lookup('main.css')
     expect(next).not.toBe(old)
     expect(kiss.report().ok).toBe(true)
     expect(await site.exists(`public/${old}`)).toBe(false)
     await fs.unlink(`${site.src}/assets/main.scss`)
     await event('main.scss', 'unlink')
-    expect(kiss._assetManifest.lookup('main.css')).toBeNull()
+    expect(stateOf(kiss).assets.manifest.lookup('main.css')).toBeNull()
     expect(await site.exists(`public/${next}`)).toBe(false)
   })
 
@@ -297,11 +301,15 @@ describe('review regressions', () => {
       kiss.generate()
       await kiss.complete()
       expect(await site.read('public/index.html')).toBe('PAGE')
-      expect(kiss._outputs.kind(`${site.build}/index.html`)).toBe('page')
+      expect(
+        stateOf(kiss).assets.outputs.kind(`${site.build}/index.html`),
+      ).toBe('page')
       await fs.unlink(`${site.src}/pages/index.hbs`)
       await kiss._requestReplay()
       expect(await site.exists('public/index.html')).toBe(false)
-      expect(kiss._outputs.owner(`${site.build}/index.html`)).toBeNull()
+      expect(
+        stateOf(kiss).assets.outputs.owner(`${site.build}/index.html`),
+      ).toBeNull()
     } finally {
       process.chdir(cwd)
     }
@@ -318,18 +326,20 @@ describe('review regressions', () => {
     // default copy) is queued as a microtask, not run by the constructor.
     await null
     await kiss._assetQueue
-    const staging = kiss._stagingDir
+    const staging = stateOf(kiss).staging.stagingDir
     // fs.rm, not fs.remove: the discard removes with Node's own retries now,
     // and a spy on the old call would let this test pass without running.
     const rm = fs.rm.bind(fs)
     const spy = vi.spyOn(fs, 'rm').mockImplementation(async (file, options) => {
       await rm(file, options)
-      if (file === staging) kiss._stagingDir = null
+      if (file === staging) stateOf(kiss).staging.stagingDir = null
     })
     try {
-      await kiss._discardStaging()
+      await discardStaging(stateOf(kiss))
       expect(spy).toHaveBeenCalledWith(staging, expect.anything())
-      expect(kiss._outputs.owner(`${staging}/file.txt`)).toBeNull()
+      expect(
+        stateOf(kiss).assets.outputs.owner(`${staging}/file.txt`),
+      ).toBeNull()
     } finally {
       spy.mockRestore()
     }
@@ -439,12 +449,12 @@ describe('review regressions', () => {
     // `_promises`. generate()'s renders are on `_generating`, so the old wait
     // returned with the page write still in flight about one run in four on
     // Windows; the write landed in the folder mid-removal, fs.remove failed
-    // with ENOTEMPTY, and _discardStaging swallows that before clearing claims.
+    // with ENOTEMPTY, and discardStaging swallows that before clearing claims.
     await kiss._drain()
-    const file = `${kiss._stagingDir}/file.txt`
-    expect(kiss._outputs.owner(file)).not.toBeNull()
-    await kiss._discardStaging()
-    expect(kiss._outputs.owner(file)).toBeNull()
+    const file = `${stateOf(kiss).staging.stagingDir}/file.txt`
+    expect(stateOf(kiss).assets.outputs.owner(file)).not.toBeNull()
+    await discardStaging(stateOf(kiss))
+    expect(stateOf(kiss).assets.outputs.owner(file)).toBeNull()
   })
 
   it('keeps image edits on the asset fast path with hashing enabled', async () => {
@@ -562,7 +572,7 @@ describe('review regressions', () => {
     await fs.remove(`${site.src}/assets/css`)
     await event('css', 'unlinkDir')
     expect(render).toHaveBeenCalledTimes(1)
-    expect(kiss._assetManifest.lookup('css/main.css')).toBeNull()
+    expect(stateOf(kiss).assets.manifest.lookup('css/main.css')).toBeNull()
   })
 
   it('uses a full refresh when a Sass partial changes multiple outputs', async () => {
@@ -756,7 +766,7 @@ describe('watch filesystem reconciliation', () => {
       site.touch('src/pages/index.hbs', 'two {{asset "style.css"}}'),
     ])
     await waitFor(async () => {
-      const name = kiss._assetManifest.lookup('style.css')
+      const name = stateOf(kiss).assets.manifest.lookup('style.css')
       return (
         (await site.read('public/index.html')) === `two ${name}` &&
         (await site.read(`public/${name}`)).includes('blue')
@@ -776,12 +786,14 @@ describe('watch filesystem reconciliation', () => {
     })
     await start({ dev: true, assets: { hash: true } })
     const before = await site.read('public/index.html')
-    const oldAsset = kiss._assetManifest.lookup('main.css')
+    const oldAsset = stateOf(kiss).assets.manifest.lookup('main.css')
     await site.touch('src/assets/_theme.scss', '$color: blue;')
     await waitFor(async () => (await site.read('public/index.html')) !== before)
     expect(await site.exists(`public/${oldAsset}`)).toBe(false)
     await fs.remove(`${site.src}/assets/main.scss`)
-    await waitFor(() => kiss._assetManifest.lookup('main.css') === null)
+    await waitFor(
+      () => stateOf(kiss).assets.manifest.lookup('main.css') === null,
+    )
     await rebuildSettled()
     expect(
       (await fs.readdir(site.build)).filter((p) => p.endsWith('.css')),

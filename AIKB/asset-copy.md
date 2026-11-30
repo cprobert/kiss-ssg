@@ -10,8 +10,10 @@ is the copy itself and knows nothing of the instance; this module is what ties a
 `copyAssetFolder(kiss, …)` takes the `Kiss` instance and reads its state at call time. The state
 stays on `Kiss` — `_assetQueue`, `_sassFailures`, `_assetCopies`, `_copySources` (every
 source folder asked for, resolved at the call, which `kiss-ssg images` reads), `_restorableAssets`,
-`_failures`, `_promises` — and `Kiss._copyAssets()` is a one-line delegator to it. Calls back
-into the instance go through it (`kiss._stagedPath()`, `kiss._carry()`, `kiss._refreshReport()`).
+`_failures`, `_promises` — and `Kiss._copyAssets()` is a one-line delegator to it. The asset
+manifest, the output registry and the staging folder are read from the build state
+(`stateOf(kiss).assets`, `stagedPath(stateOf(kiss), …)`; `AIKB/build-state.md`). Calls back into
+the instance go through it (`kiss._carry()`, `kiss._refreshReport()`).
 
 ## Public interface
 

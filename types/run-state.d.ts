@@ -14,7 +14,8 @@
 /**
  * What the run state needs of a `Kiss`, and no more: it is handed instances
  * made by any copy of kiss-ssg, so it asks for `close()`, `logger` and
- * `config`. The message also reads two private fields, and only reads them.
+ * `config`, and the message asks for what the instance says of its own build
+ * at `Symbol.for('kiss-ssg.unsettled')`, when it says anything.
  *
  * @typedef {Object} RunInstance
  * @property {{ dev?: boolean, folders: { build: string } }} config
@@ -122,7 +123,8 @@ export type RunRequest = {
 /**
  * What the run state needs of a `Kiss`, and no more: it is handed instances
  * made by any copy of kiss-ssg, so it asks for `close()`, `logger` and
- * `config`. The message also reads two private fields, and only reads them.
+ * `config`, and the message asks for what the instance says of its own build
+ * at `Symbol.for('kiss-ssg.unsettled')`, when it says anything.
  */
 export type RunInstance = {
     config: {

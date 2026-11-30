@@ -475,10 +475,6 @@ declare class Kiss {
     /** @private */
     private _callbacks;
     /** @private */
-    private _drainDepth;
-    /** @private */
-    private _generateRequested;
-    /** @private */
     private _registrations;
     /** @private @type {WeakMap<object, string>} */
     private _registrationDirectories;
@@ -527,16 +523,6 @@ declare class Kiss {
      * @private
      */
     private _builtinHelperNames;
-    /**
-     * Whether the author named `folders.helpers` or kiss defaulted to it. Read
-     * from the config as supplied, before `resolveConfig` fills the default in,
-     * because by then the two are indistinguishable — and they mean opposite
-     * things when the folder turns out not to hold a registrar.
-     *
-     * @type {boolean}
-     * @private
-     */
-    private _helpersExplicit;
     /** @private */
     private _aikbVerdict;
     /** @private */
@@ -559,8 +545,6 @@ declare class Kiss {
     private _assetCopies;
     /** @private @type {Set<string>} */
     private _copySources;
-    /** @private @type {string|null} */
-    private _imageCacheDir;
     /** @private @type {Map<string, {sourceDir: string, targetDir: string}>} */
     private _restorableAssets;
     /** @private @type {{sourceDir: string, targetDir: string, directory: string}} */
@@ -579,10 +563,6 @@ declare class Kiss {
     private _pendingTargets;
     /** @private */
     private _pendingAssets;
-    /** @private @type {OutputRegistry} */
-    private _outputs;
-    /** @private */
-    private _closing;
     /** @private */
     private _sitemapRequest;
     /** @private */
@@ -597,26 +577,12 @@ declare class Kiss {
     private _watcher;
     /** @private */
     private _devServer;
-    /** @private */
-    private _keepFolder;
     /** @private @type {Promise<any>} */
     private _assetQueue;
     /** @private @type {ReturnType<typeof createPipeline>|null} */
     private _pipeline;
     /** @private @type {import('./pipeline.js').PipelineResult[]} */
     private _pipelineResults;
-    /** @private */
-    private _stagingDir;
-    /** @private */
-    private get _writeRoot();
-    /** @private */
-    private get _writeConfig();
-    /** @private */
-    private _oldDir;
-    /** @private */
-    private _buildTarget;
-    /** @private */
-    private _buildSettled;
     /** @private */
     private _startedAt;
     /** @private */
@@ -633,8 +599,6 @@ declare class Kiss {
     private _audit;
     /** @private */
     private _debugWritten;
-    /** @private */
-    private _ownsFolder;
     /** @private */
     private _redirectsPath;
     /** @private */
@@ -676,17 +640,7 @@ declare class Kiss {
     /** @private @type {import('./build-report.js').BuildCacheHeaders|null} */
     private _cacheHeadersResult;
     /** @private */
-    private _packagesDevNoticed;
-    /** @private */
     private _registrationSeq;
-    /** @private */
-    private _promotedFrom;
-    /** @private */
-    private _checkMode;
-    /** @private @type {'build'|'dev'|'check'|null} */
-    private _mode;
-    /** @private */
-    private _started;
     /** @type {KissConfig} */
     config: KissConfig;
     logger: any;
@@ -697,8 +651,6 @@ declare class Kiss {
      * @type {typeof Handlebars}
      */
     handlebars: typeof Handlebars;
-    /** @private */
-    private _assetManifest;
     /**
      * This instance's own Markdown renderer, behind `.md` partials and the
      * `markdown` helper: a markdown-it instance. Typed `any` because
@@ -809,26 +761,6 @@ declare class Kiss {
      * @private
      */
     private _recordOutputFailure;
-    /** @private */
-    private _sweepStaleSiblings;
-    /** @private */
-    private _stagedPath;
-    /** @private */
-    private _reportedPath;
-    /** @private */
-    private _renameForPromote;
-    /** @private */
-    private _restorePrevious;
-    /** @private */
-    private _promote;
-    /** @private */
-    private _swapIn;
-    /** @private */
-    private _discardStaging;
-    /** @private */
-    private _abandonStaging;
-    /** @private */
-    private _removeStaging;
     /** @private */
     private _finishBuild;
     /** @private */

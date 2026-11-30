@@ -5,7 +5,10 @@ import Kiss, {
   renderRedirects,
 } from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
+import { writeRoot } from '../../lib/staging.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+import fsp from 'node:fs/promises'
 
 let site
 /** @type {any[]} */
@@ -142,19 +145,20 @@ describe('_redirects, written from page aliases', () => {
     // any later and the site is live for a window with none of its redirects,
     // which is the one promise `'atomic'` makes.
     let stagedRedirects = null
+    const rename = fsp.rename
+    const swap = vi.spyOn(fsp, 'rename')
     await buildSite({
       over: { cleanBuild: 'atomic' },
+      // The swap is the rename of the staging folder onto the build folder.
       onKiss: (kiss) => {
-        const promote = kiss._promote.bind(kiss)
-        kiss._promote = async () => {
-          if (kiss._stagingDir && stagedRedirects === null)
-            stagedRedirects = await fs.pathExists(
-              `${kiss._stagingDir}/_redirects`,
-            )
-          return promote()
-        }
+        const staging = stateOf(kiss).staging.stagingDir
+        swap.mockImplementation(async (from, to) => {
+          if (from === staging && stagedRedirects === null)
+            stagedRedirects = await fs.pathExists(`${staging}/_redirects`)
+          return rename(from, to)
+        })
       },
-    })
+    }).finally(() => swap.mockRestore())
     const first = await site.read('public/_redirects')
     const report = last().report()
 
@@ -190,7 +194,9 @@ describe('_redirects, written from page aliases', () => {
       // The squat has to land in the STAGING folder, which is exactly what
       // config no longer exposes — so the test reaches for the engine's own
       // write root rather than the folder the author named.
-      .generate(() => fs.ensureDirSync(`${kiss._writeRoot}/_redirects`))
+      .generate(() =>
+        fs.ensureDirSync(`${writeRoot(stateOf(kiss))}/_redirects`),
+      )
 
     const err = await kiss.complete().catch((e) => e)
     expect(err).toBeInstanceOf(AggregateError)
@@ -212,7 +218,7 @@ describe('_redirects, written from page aliases', () => {
     expect(await site.exists('public/_redirects')).toBe(false)
     expect(await site.exists('public')).toBe(false)
     // And no staging sibling either: `fs.outputFile` creates its parents, so a
-    // write that happened after `_discardStaging()` would *resurrect* the very
+    // write that happened after `discardStaging()` would *resurrect* the very
     // folder the check had just thrown away, beside the published output.
     expect(
       (await fs.readdir(site.root)).filter((name) => name.includes('.kiss-')),

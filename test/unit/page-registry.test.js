@@ -11,6 +11,7 @@ import {
   stackForRecord,
 } from '../../lib/page-registry.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { bindState } from '../helpers/state.js'
 
 describe('defaultIdForPath', () => {
   it('is the served location as a key: .html and a trailing /index removed', () => {
@@ -286,10 +287,13 @@ describe('logViewStats', () => {
         },
       ],
       _promises: [],
-      _writeRoot: site.build,
-      _outputs: { claim },
       logger: { plain: vi.fn() },
     }
+    bindState(kiss, {
+      site: { config: { folders: { build: site.build } } },
+      staging: { stagingDir: null },
+      assets: { outputs: { claim } },
+    })
     logViewStats(kiss)
 
     // The write is not awaited: poll until it parses, as the integration test does.

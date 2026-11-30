@@ -15,6 +15,7 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 import { readZipEntries } from '../helpers/zip.js'
 
 sharp.cache(false)
@@ -93,7 +94,9 @@ describe('{{image}} in a build', () => {
     expect(new Set(named).size).toBe(12)
     for (const file of new Set(named)) {
       expect(await site.exists(`public/${file}`)).toBe(true)
-      expect(kiss._outputs.kind(`${site.build}/${file}`)).toBe('generated')
+      expect(stateOf(kiss).assets.outputs.kind(`${site.build}/${file}`)).toBe(
+        'generated',
+      )
     }
     expect(variantsOnDisk()).toEqual(
       [...new Set(named)].map((f) => f.slice(4)).sort(),
@@ -183,7 +186,9 @@ describe('{{image}} in a build', () => {
     await kiss._replay()
     expect(variantsOnDisk()).toEqual([])
     for (const file of before)
-      expect(kiss._outputs.kind(`${site.build}/img/${file}`)).toBeNull()
+      expect(
+        stateOf(kiss).assets.outputs.kind(`${site.build}/img/${file}`),
+      ).toBeNull()
   })
 
   it('fails the build naming the source and the pages when it cannot encode', async () => {

@@ -9,6 +9,7 @@ import {
   runAudit,
   runLinkCheck,
 } from '../../lib/build-finish.js'
+import { bindState } from '../helpers/state.js'
 
 let temp
 afterEach(async () => {
@@ -19,22 +20,26 @@ afterEach(async () => {
 const logger = () => ({ debug: vi.fn(), info: vi.fn(), notice: vi.fn() })
 
 describe('reportInputs', () => {
-  const instance = (fields) => ({
-    config: { folders: { build: 'public' } },
-    _stackForRecord: () => ['the stack as recorded'],
-    _failures: [],
-    _assetManifest: {},
-    _outputs: { snapshot: () => [] },
-    _checkMode: false,
-    ...fields,
-  })
+  const instance = ({ checkMode = false, ...staging } = {}) => {
+    const kiss = {
+      config: { folders: { build: 'public' } },
+      _stackForRecord: () => ['the stack as recorded'],
+      _failures: [],
+    }
+    bindState(kiss, {
+      site: { checkMode },
+      staging,
+      assets: { manifest: {}, outputs: { snapshot: () => [] } },
+    })
+    return kiss
+  }
 
   it('names the folder the author asked for, and the staging folder a promotion left', () => {
     const inputs = reportInputs(
       instance({
-        _buildTarget: 'out',
-        _stagingDir: null,
-        _promotedFrom: 'out.kiss-staging-1-a',
+        buildTarget: 'out',
+        stagingDir: null,
+        promotedFrom: 'out.kiss-staging-1-a',
       }),
     )
     expect(inputs.buildDir).toBe('out')
@@ -43,7 +48,7 @@ describe('reportInputs', () => {
   })
 
   it('falls back to config.folders.build and says which mode ran', () => {
-    const inputs = reportInputs(instance({ _checkMode: true }))
+    const inputs = reportInputs(instance({ checkMode: true }))
     expect(inputs.buildDir).toBe('public')
     expect(inputs.mode).toBe('check')
   })

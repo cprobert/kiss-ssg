@@ -11,6 +11,7 @@ import { createAssetManifest } from '../../lib/asset-manifest.js'
 import { OutputRegistry } from '../../lib/output-registry.js'
 import { silentLogger } from '../../lib/logger.js'
 import { resolveConfig } from '../../lib/config.js'
+import { bindState } from '../helpers/state.js'
 
 let temp
 afterEach(async () => {
@@ -21,24 +22,32 @@ afterEach(async () => {
 const makeTemp = async () =>
   (temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-asset-copy-')))
 
-// The state `copyAssetFolder` reads and writes on a Kiss instance, and no more.
-const instance = (build) => ({
-  config: resolveConfig({ folders: { src: path.dirname(build), build } }),
-  logger: silentLogger,
-  _assetQueue: Promise.resolve(),
-  _promises: [],
-  _failures: [],
-  _sassFailures: new Map(),
-  _assetCopies: new Map(),
-  _copySources: new Set(),
-  _restorableAssets: new Map(),
-  _assetManifest: createAssetManifest(),
-  _outputs: new OutputRegistry(silentLogger),
-  _defaultAssetCopy: { targetDir: build },
-  _stagedPath: (target) => target,
-  _carry: (failure) => failure,
-  _refreshReport: vi.fn(),
-})
+// The state `copyAssetFolder` reads and writes on a Kiss instance, and no more:
+// the fields still on the instance, and the parts of its build state.
+const instance = (build) => {
+  const kiss = {
+    config: resolveConfig({ folders: { src: path.dirname(build), build } }),
+    logger: silentLogger,
+    _assetQueue: Promise.resolve(),
+    _promises: [],
+    _failures: [],
+    _sassFailures: new Map(),
+    _assetCopies: new Map(),
+    _copySources: new Set(),
+    _restorableAssets: new Map(),
+    _defaultAssetCopy: { targetDir: build },
+    _carry: (failure) => failure,
+    _refreshReport: vi.fn(),
+  }
+  bindState(kiss, {
+    staging: { stagingDir: null },
+    assets: {
+      manifest: createAssetManifest(),
+      outputs: new OutputRegistry(silentLogger),
+    },
+  })
+  return kiss
+}
 
 describe('canonical', () => {
   it('gives a folder the same key before and after it exists', async () => {

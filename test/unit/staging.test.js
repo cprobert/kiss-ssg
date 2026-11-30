@@ -78,8 +78,8 @@ describe('unstageText and stagingLogger', () => {
 
   it('maps success and info only: warn, error and debug keep the real path', () => {
     const base = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() }
-    const kiss = { _stagingDir: stagingDir, _buildTarget: build }
-    const log = stagingLogger(base, kiss)
+    const state = { staging: { stagingDir, buildTarget: build } }
+    const log = stagingLogger(base, state)
     const file = path.join(stagingDir, 'images')
     log.info(file)
     log.warn(`could not remove ${file}`)
@@ -106,8 +106,7 @@ describe('unstageText and stagingLogger', () => {
     }
     const site = new Logger()
     const log = stagingLogger(site, {
-      _stagingDir: stagingDir,
-      _buildTarget: build,
+      staging: { stagingDir, buildTarget: build },
     })
     log.warn('w')
     log.info(path.join(stagingDir, 'a'))
@@ -127,8 +126,7 @@ describe('unstageText and stagingLogger', () => {
       warn: (m) => lines.push(m),
     })
     const log = stagingLogger(site, {
-      _stagingDir: stagingDir,
-      _buildTarget: build,
+      staging: { stagingDir, buildTarget: build },
     })
     log.info(path.join(stagingDir, 'a'))
     log.warn('w')
@@ -144,15 +142,18 @@ describe('unstageText and stagingLogger', () => {
     }
     const site = new SiteLogger()
     const log = stagingLogger(site, {
-      _stagingDir: stagingDir,
-      _buildTarget: build,
+      staging: { stagingDir, buildTarget: build },
     })
     const spy = vi.spyOn(log, 'warn')
     log.warn('w')
     expect(spy).toHaveBeenCalledWith('w')
     expect(log instanceof SiteLogger).toBe(true)
     const plain = { info() {}, warn() {} }
-    expect(Object.keys(stagingLogger(plain, {}))).toEqual(['info', 'warn'])
+    const unstaged = { staging: { stagingDir: null, buildTarget: null } }
+    expect(Object.keys(stagingLogger(plain, unstaged))).toEqual([
+      'info',
+      'warn',
+    ])
   })
 
   it('leaves the staging folder named with a trailing separator alone', () => {
@@ -189,12 +190,12 @@ describe('unstageText and stagingLogger', () => {
 
   it('maps strings only while a build is staged', () => {
     const base = { success: vi.fn(), level: 3 }
-    const kiss = { _stagingDir: stagingDir, _buildTarget: build }
-    const log = stagingLogger(base, kiss)
+    const state = { staging: { stagingDir, buildTarget: build } }
+    const log = stagingLogger(base, state)
     log.success(path.join(stagingDir, '_redirects'), 42)
     expect(base.success).toHaveBeenLastCalledWith('./docs/_redirects', 42)
     expect(log.level).toBe(3)
-    kiss._stagingDir = null
+    state.staging.stagingDir = null
     log.success(path.join(stagingDir, '_redirects'))
     expect(base.success).toHaveBeenLastCalledWith(
       path.join(stagingDir, '_redirects'),
@@ -208,6 +209,12 @@ const logger = () => ({
   info: vi.fn(),
   warn: vi.fn(),
   debug: vi.fn(),
+})
+
+// The parts `sweepStaleSiblings` reads, and no more.
+const fakeState = (buildTarget) => ({
+  site: { logger: logger() },
+  staging: { buildTarget },
 })
 
 let temp
@@ -231,15 +238,18 @@ describe('writeRoot and writeConfig', () => {
   const config = { folders: { src: 'src', build: 'public' } }
 
   it('are the author folder and the same config object when nothing is staged', () => {
-    const kiss = { config, _stagingDir: null }
-    expect(writeRoot(kiss)).toBe('public')
-    expect(writeConfig(kiss)).toBe(config)
+    const state = { site: { config }, staging: { stagingDir: null } }
+    expect(writeRoot(state)).toBe('public')
+    expect(writeConfig(state)).toBe(config)
   })
 
   it('point at the staging folder without repointing config', () => {
-    const kiss = { config, _stagingDir: 'public.kiss-staging-1-a' }
-    expect(writeRoot(kiss)).toBe('public.kiss-staging-1-a')
-    expect(writeConfig(kiss).folders).toEqual({
+    const state = {
+      site: { config },
+      staging: { stagingDir: 'public.kiss-staging-1-a' },
+    }
+    expect(writeRoot(state)).toBe('public.kiss-staging-1-a')
+    expect(writeConfig(state).folders).toEqual({
       src: 'src',
       build: 'public.kiss-staging-1-a',
     })
@@ -248,23 +258,25 @@ describe('writeRoot and writeConfig', () => {
 })
 
 describe('stagedPath', () => {
-  const kiss = {
-    _stagingDir: '/site/public.kiss-staging',
-    _buildTarget: '/site/public',
+  const state = {
+    staging: {
+      stagingDir: '/site/public.kiss-staging',
+      buildTarget: '/site/public',
+    },
   }
 
   it('moves a target inside the build folder into staging', () => {
-    expect(stagedPath(kiss, '/site/public/css')).toBe(
+    expect(stagedPath(state, '/site/public/css')).toBe(
       path.join('/site/public.kiss-staging', 'css'),
     )
-    expect(stagedPath(kiss, '/site/public')).toBe(
+    expect(stagedPath(state, '/site/public')).toBe(
       path.join('/site/public.kiss-staging'),
     )
   })
 
   it('leaves a target outside the build folder, or a sibling that shares its prefix, alone', () => {
-    expect(stagedPath(kiss, '/site/elsewhere')).toBe('/site/elsewhere')
-    expect(stagedPath(kiss, '/site/public-old/x')).toBe('/site/public-old/x')
+    expect(stagedPath(state, '/site/elsewhere')).toBe('/site/elsewhere')
+    expect(stagedPath(state, '/site/public-old/x')).toBe('/site/public-old/x')
   })
 
   // The third review: one rule for "inside the build folder", the one
@@ -274,8 +286,10 @@ describe('stagedPath', () => {
     'moves a target spelled in another case on Windows',
     () => {
       const win = {
-        _stagingDir: 'C:\\site\\public.kiss-staging',
-        _buildTarget: 'C:\\site\\public',
+        staging: {
+          stagingDir: 'C:\\site\\public.kiss-staging',
+          buildTarget: 'C:\\site\\public',
+        },
       }
       expect(stagedPath(win, 'c:\\SITE\\public\\css')).toBe(
         path.join('C:\\site\\public.kiss-staging', 'css'),
@@ -284,9 +298,9 @@ describe('stagedPath', () => {
   )
 
   it('changes nothing when no build is staged', () => {
-    expect(stagedPath({ _stagingDir: null }, '/site/public/css')).toBe(
-      '/site/public/css',
-    )
+    expect(
+      stagedPath({ staging: { stagingDir: null } }, '/site/public/css'),
+    ).toBe('/site/public/css')
   })
 
   // The default copy starts at the first call, and the script may have
@@ -294,8 +308,7 @@ describe('stagedPath', () => {
   // the directory of construction, not the current one.
   it('resolves relative folders against the directory it is given', () => {
     const relative = {
-      _stagingDir: 'public.kiss-staging',
-      _buildTarget: 'public',
+      staging: { stagingDir: 'public.kiss-staging', buildTarget: 'public' },
     }
     const site = path.resolve('/site')
     expect(stagedPath(relative, path.join(site, 'public', 'css'), site)).toBe(
@@ -311,23 +324,24 @@ describe('stagedPath', () => {
 })
 
 describe('toReportedPath', () => {
-  const kiss = {
-    _stagingDir: 'public.kiss-staging-1-a',
-    _buildTarget: 'public',
+  const state = {
+    staging: { stagingDir: 'public.kiss-staging-1-a', buildTarget: 'public' },
   }
 
   it('names a staged file where the operator will look for it', () => {
-    expect(toReportedPath(kiss, 'public.kiss-staging-1-a/about.html')).toBe(
+    expect(toReportedPath(state, 'public.kiss-staging-1-a/about.html')).toBe(
       'public/about.html',
     )
   })
 
   it('passes anything else through', () => {
-    expect(toReportedPath(kiss, 'src/pages/about.hbs')).toBe(
+    expect(toReportedPath(state, 'src/pages/about.hbs')).toBe(
       'src/pages/about.hbs',
     )
-    expect(toReportedPath(kiss, undefined)).toBe(undefined)
-    expect(toReportedPath({ _stagingDir: null }, 'x/y.html')).toBe('x/y.html')
+    expect(toReportedPath(state, undefined)).toBe(undefined)
+    expect(toReportedPath({ staging: { stagingDir: null } }, 'x/y.html')).toBe(
+      'x/y.html',
+    )
   })
 })
 
@@ -380,28 +394,27 @@ describe('sweepStaleSiblings', () => {
       'public-unrelated',
     ]
     for (const name of names) await fs.ensureDir(path.join(temp, name))
-    const kiss = { _buildTarget: target, logger: logger() }
+    const state = fakeState(target)
 
-    sweepStaleSiblings(kiss)
+    sweepStaleSiblings(state)
 
     expect((await fs.readdir(temp)).sort()).toEqual(
       [`public.kiss-staging-${process.pid}-live`, 'public-unrelated'].sort(),
     )
     // One notice naming both; their order is the directory listing's.
-    expect(kiss.logger.notice).toHaveBeenCalledTimes(1)
-    const [notice] = kiss.logger.notice.mock.calls[0]
+    expect(state.site.logger.notice).toHaveBeenCalledTimes(1)
+    const [notice] = state.site.logger.notice.mock.calls[0]
     expect(notice).toMatch(/^Removed leftovers of an interrupted build: /)
     expect(notice).toContain('public.kiss-staging-2147483646-dead')
     expect(notice).toContain('public.kiss-old-2147483646-dead')
   })
 
   it('says nothing when the parent folder does not exist yet', () => {
-    const kiss = {
-      _buildTarget: path.join(os.tmpdir(), 'kiss-no-such-parent', 'public'),
-      logger: logger(),
-    }
-    sweepStaleSiblings(kiss)
-    expect(kiss.logger.notice).not.toHaveBeenCalled()
+    const state = fakeState(
+      path.join(os.tmpdir(), 'kiss-no-such-parent', 'public'),
+    )
+    sweepStaleSiblings(state)
+    expect(state.site.logger.notice).not.toHaveBeenCalled()
   })
 
   // Reproduced 2026-11-09: `kiss-ssg check` removed the staging folder of a
@@ -423,16 +436,16 @@ describe('sweepStaleSiblings', () => {
       temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-staging-'))
       for (const name of [live, liveOld])
         await fs.ensureDir(path.join(temp, name))
-      const kiss = { _buildTarget: path.join(temp, 'public'), logger: logger() }
+      const state = fakeState(path.join(temp, 'public'))
 
-      sweepStaleSiblings(kiss)
+      sweepStaleSiblings(state)
 
       expect((await fs.readdir(temp)).sort()).toEqual([liveOld, live].sort())
-      expect(kiss.logger.notice).not.toHaveBeenCalled()
-      expect(kiss.logger.info).toHaveBeenCalledTimes(2)
-      expect(kiss.logger.info.mock.calls.map(([m]) => m).join('\n')).toContain(
-        live,
-      )
+      expect(state.site.logger.notice).not.toHaveBeenCalled()
+      expect(state.site.logger.info).toHaveBeenCalledTimes(2)
+      expect(
+        state.site.logger.info.mock.calls.map(([m]) => m).join('\n'),
+      ).toContain(live)
     })
 
     it("names the sibling's own pid when the build folder's name holds -digits-", async () => {
@@ -442,15 +455,12 @@ describe('sweepStaleSiblings', () => {
       temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-staging-'))
       const live = `site-2026-out.kiss-staging-${child.pid}-zzzzzz`
       await fs.ensureDir(path.join(temp, live))
-      const kiss = {
-        _buildTarget: path.join(temp, 'site-2026-out'),
-        logger: logger(),
-      }
+      const state = fakeState(path.join(temp, 'site-2026-out'))
 
-      sweepStaleSiblings(kiss)
+      sweepStaleSiblings(state)
 
-      expect(kiss.logger.info).toHaveBeenCalledTimes(1)
-      const [line] = kiss.logger.info.mock.calls[0]
+      expect(state.site.logger.info).toHaveBeenCalledTimes(1)
+      const [line] = state.site.logger.info.mock.calls[0]
       expect(line).toContain(`with pid ${child.pid},`)
       expect(line).not.toContain('2026,')
     })
@@ -462,11 +472,11 @@ describe('sweepStaleSiblings', () => {
       temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-staging-'))
       const live = `public.kiss-staging-${child.pid}-zzzzzz`
       await fs.ensureDir(path.join(temp, live))
-      const kiss = { _buildTarget: path.join(temp, 'public'), logger: logger() }
+      const state = fakeState(path.join(temp, 'public'))
 
-      sweepStaleSiblings(kiss)
+      sweepStaleSiblings(state)
 
-      const [line] = kiss.logger.info.mock.calls[0]
+      const [line] = state.site.logger.info.mock.calls[0]
       expect(line).toContain(live)
       expect(line).toContain(`a process is running with pid ${child.pid}`)
       expect(line).toContain('may be a build in progress')
@@ -481,20 +491,20 @@ describe('sweepStaleSiblings', () => {
       temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-staging-'))
       const dead = `public.kiss-staging-${done.pid}-zzzzzz`
       await fs.ensureDir(path.join(temp, dead))
-      const kiss = { _buildTarget: path.join(temp, 'public'), logger: logger() }
+      const state = fakeState(path.join(temp, 'public'))
 
-      sweepStaleSiblings(kiss)
+      sweepStaleSiblings(state)
 
       expect(await fs.readdir(temp)).toEqual([])
-      expect(kiss.logger.notice).toHaveBeenCalledTimes(1)
+      expect(state.site.logger.notice).toHaveBeenCalledTimes(1)
     })
 
     it('is removed when no pid can be read from its name', async () => {
       temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kiss-staging-'))
       await fs.ensureDir(path.join(temp, 'public.kiss-staging-odd'))
-      const kiss = { _buildTarget: path.join(temp, 'public'), logger: logger() }
+      const state = fakeState(path.join(temp, 'public'))
 
-      sweepStaleSiblings(kiss)
+      sweepStaleSiblings(state)
 
       expect(await fs.readdir(temp)).toEqual([])
     })
@@ -506,9 +516,9 @@ describe('removeStaging', () => {
     vi.spyOn(fs, 'rm').mockRejectedValue(
       Object.assign(new Error('busy'), { code: 'EBUSY' }),
     )
-    const kiss = { logger: logger() }
-    await removeStaging(kiss, 'public.kiss-staging-1-a', 'discarded')
-    expect(kiss.logger.warn).toHaveBeenCalledWith(
+    const state = { site: { logger: logger() } }
+    await removeStaging(state, 'public.kiss-staging-1-a', 'discarded')
+    expect(state.site.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(
         /^Could not remove the discarded staging folder public\.kiss-staging-1-a \(EBUSY\)/,
       ),
