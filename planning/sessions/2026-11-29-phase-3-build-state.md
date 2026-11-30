@@ -8,6 +8,50 @@ scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning
 
 # Session — 2026-11-29: Phase 3, a boundary inside the orchestrator
 
+## Morning report, 2026-11-30 (the night run)
+
+**The run stopped at work order 3, on your `coreLines` bar, and is waiting on one decision from you.** Phase 3 cannot finish inside both of your bars: D8's 35,803 ceiling at every commit and 35,703 or fewer at the close.
+
+- Work order 3 (the failure ledger) is implemented, verified and reviewed, but **parked, not committed**: `stash@{0}` = `5706ffc`, also saved as `scratchpad/wo3.patch`.
+  - `coreLines` is 35,896 against the 35,803 ceiling.
+  - The plan inferred −5 for this order and it came in at +95.
+  - Work orders 1 and 2 ran +18 and +17 over their estimates.
+- Measured in memory, only 17 of the +95 come back once the satellites take `state` directly. The rest is typedefs, part literals and longer names that stay.
+- The costed choices are in the plan's new section, "Re-derived 2026-11-30: the `coreLines` budget, after work orders 1–3". Fable costed them and did not choose:
+  - **(b) Sign one higher ceiling and close, 35,980.** Fable recommends this. Work order 3 would land with a re-record at 35,896, and the plan carries on unchanged. The projected close is about 35,880 (35,810 to 35,980, inferred), 0.5% over the baseline.
+  - **(c) then (d): remove the forwarders first (about −150 lines), then stop early,** with work orders 3 to 9 in a second branch. This is the only route that keeps both of your bars, closing at about 35,651, with D2 re-decided.
+  - (a) and (e) are costed and ruled out in that section.
+- The section also argues both ways whether `coreLines` measures what Phase 3 is for. The coupling numbers are what its exit names.
+
+**What landed, all identical on all six fleet sites and reviewed by Codex:**
+
+| Commit    | What                                       | Evidence                                                      |
+| --------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `c1f3098` | WO0: tests pinning the start seam (9)      | pass on `main` (red-first exit 1, as wanted)                  |
+| `96f3a26` | WO1: `start` leaves the constructor        | suite ×3, examples, dev probe from `c:\`                      |
+| `ac19ef1` | WO2: the build state, staging on its parts | suite ×3; coupling 95 / 82 / 256, on § 7                      |
+| `5706ffc` | WO3 (parked): the failure ledger           | suite ×3; 89 / 80 / 232, on § 7; fleet identical; Codex clean |
+
+- **Fleet:** six sites, main against `ac19ef1` and against `5706ffc`: 0 pages changed, 0 files differ (2,483 pages and 7,049 files each time).
+- **Codex:** no P1/P2 on the first slice (`413c6fb..ac19ef1`) or on the parked work order 3. Its two test-precision P3s for work order 3 are in that order's notes.
+- **Bench:** `msPerPage` is 2.2 against 2.5.
+- **Budgets at HEAD:** privateReach 95, anyAnnotations 82, testPrivateReach 256; `coreLines` 35,801, 2 under the ceiling.
+
+**Also yours to settle:**
+
+1. **The night-run deviations, in the Amendments:**
+   - No D8 re-record was made, because nobody could sign one. `coreLines` stayed red from work order 1.
+   - The advisor's own "back under after work order 5" stop was dropped as unsound.
+   - I committed work order 1 with a one-line fix to `watch.test.js`. That file was outside the work order's scope but inside the session's.
+   - The pulse offer about that fix is **unanswered**.
+2. **`GUIDE.md:1753` and `:2239`** still say the asset copy runs "at construction". Since work order 1 it runs at the first call. GUIDE is only in scope for D12's sentence.
+3. **A comment conflict:** `_setupFolders` says a pipeline step's `KISS_BUILD` never sees the staging path; `_pipelineEnv` and `AIKB/kiss.md` say it does.
+4. **Outside this branch:**
+   - learna-kiss, and probably medulla, need Dom's DML-567 rate-limit fix.
+   - Rotate the Orchard token that a log printed on 11-29.
+
+**Resuming:** answer (b), (c)+(d) or something else, and I'll unpark work order 3 (with its two P3 test fixes), re-record or re-sequence as chosen, and continue. `/branch-close` and the PR still wait for you.
+
 ## Intent (captured at /branch-open)
 
 **Objective:** Carry out the roadmap's Phase 3 (`planning/plans/2026-11-10-roadmap-to-3.0.md` § Phase 3, with its 2026-11-16 amendment). A typed build-state object replaces `Kiss`'s private fields, the lifecycle becomes named stages, construction stops doing I/O, one pass over each written page feeds the link scan, the audit and the packager, and tests move off private fields. The coupling numbers fall and no site changes, so Phase 4 has a boundary to build extensions against.
