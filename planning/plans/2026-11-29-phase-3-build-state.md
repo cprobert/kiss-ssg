@@ -783,6 +783,17 @@ makes its own Handlebars ``) with the one line below, 145 bytes (M).
 - **Stop and ask:** `staging.js` needs a part beyond `site`, `staging`, `assets`;
   `claudeMdBytes` is above 37,037 after step 5; `coreLines` is above 35,803.
 - **Single test:** `npx vitest run test/unit/staging.test.js test/unit/build-state.test.js`
+- **Corrected 2026-11-30, after the implementation (`ac19ef1`; the session):**
+  - **`createBuildState({ config, api, run })` takes no `logger`.** The staging logger is `stagingLogger(raw, state)`, so it needs the state before it exists. The constructor fills `site.logger`, `assets.outputs` and `assets.manifest` straight after creating the state, and they are `null` until then. A grep shows nothing reads them in between. Later work orders that extend `createBuildState` keep this shape: a part that needs the logger is filled by the constructor, not passed in.
+  - **There were ten forwarders, not eleven** (`_sweepStaleSiblings` through `_removeStaging`), plus the two getters.
+  - **`promote(state, this._stack)` takes the stack before the swap's awaits;** the old `promote` read `kiss._stack` after them. A replay replacing the stack mid-promote is not on a supported path, since dev does not stage (Codex, slice 1: reachability inferred).
+  - **`claudeMdBytes` moved −10, not −7.**
+  - **Stale mentions for work order 9, outside this order's scope:**
+    - comments in `lib/audit.js` (`_writeRoot`) and `lib/build-report.js` (`Kiss._reportedPath`);
+    - `test/unit/audit.test.js` (two comments naming `_writeRoot`);
+    - the AIKB docs of modules this order did not change that still name moved fields: `aikb.md`, `audit.md`, `build-report.md`, `kiss-page.md`, `scorm-bridge.md`, `testing.md` and `upstream.md`.
+  - **A comment conflict for the operator:** the `_setupFolders` comment in `lib/kiss.js` says a pipeline step's `KISS_BUILD` never sees the staging path, while `_pipelineEnv` and `AIKB/kiss.md` say it does, on purpose. The moved getter comment dropped the false half; the `_setupFolders` comment is left for the operator to settle.
+  - **`coreLines`** was +52, not the +35 inferred: 35,801.
 
 ### Work order 3: the failure ledger
 

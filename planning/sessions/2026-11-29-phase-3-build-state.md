@@ -84,6 +84,13 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 
 - **No questions tonight.** No `AskUserQuestion`. In pulses, the eyeball is "looked, by the advisor" and the offer is "unanswered", for the operator to answer in the morning.
 - **No D8 re-record.** `planning/budgets.json` is left alone. The `coreLines` row may stay red from work order 1 until the plan's table brings it back under the baseline (work order 5, about −25, inferred). That is a deviation from D8 as approved, made because nobody can sign the re-record commit tonight. It is not the option the operator turned down ("work orders 1 to 5 as one commit"): commits, fleet checks and reviews stay per work order. The line stops if `coreLines` passes 35,803 at any point, or is not at or under 35,703 after work order 5.
+  - _Corrected 2026-11-30, after work order 2 (the advisor's correction to its own rule):_ the "after work order 5" stop is dropped. It came from the plan's line table, which has run about 35 lines over in two orders (+48 against +30, +52 against +35). On the table's remaining numbers 35,801 becomes about 35,711 after work order 5 and crosses back under at work order 7, so that stop would fire with nothing wrong. Two bars stay, both the operator's: the 35,803 ceiling at every commit, and 35,703 or fewer at the close. A projected close above 35,703 is a morning-report item, not a stop, because only the operator can sign that re-record. Work order 3 has 2 lines of room. If its verified diff lands over 35,803, it is not committed alone: work order 4 runs on top and the two land together, an exit D8 itself names for 2 and 3. The running `coreLines` table:
+
+    | After         | `coreLines` | Plan's net (I) | Actual net |
+    | ------------- | ----------- | -------------- | ---------- |
+    | open          | 35,701      | —              | —          |
+    | WO1 `96f3a26` | 35,749      | +30            | +48        |
+    | WO2 `ac19ef1` | 35,801      | +35            | +52        |
 - **Operator decisions stay the operator's.** A work-order ambiguity goes to Fable to amend the contract in place. A site-visible change, a path outside the scope, or any budget going up beyond the above stops the line, and is written up, not chosen.
 - **The Codex loop is capped.** Each fix diff's commit is logged here, since nobody can see it between rounds. A slice stops after two fix rounds that still return P1/P2, or when the findings change kind.
 - **The finish line tonight:**
