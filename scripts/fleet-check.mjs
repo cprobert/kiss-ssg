@@ -191,6 +191,23 @@ export function isInside(root, target) {
 }
 
 /**
+ * Puts the site copy back as it was before either engine ran, keeping only its
+ * `node_modules` (each side installs its own engine there). Without it the
+ * second side started from what the first left: an encode cache `check`
+ * filled read as `encoded` on the base and `cached` on the branch, a
+ * difference no engine made.
+ *
+ * @param {string} siteDir the copy both sides build in
+ * @param {string} pristine a copy of it taken before either side ran, without `node_modules`
+ */
+export function resetSite(siteDir, pristine) {
+  for (const name of fs.readdirSync(siteDir))
+    if (name !== 'node_modules')
+      fs.rmSync(path.join(siteDir, name), { recursive: true, force: true })
+  fs.cpSync(pristine, siteDir, { recursive: true })
+}
+
+/**
  * The reports with every pipeline step's duration set to 0, copied rather than
  * changed in place. `diffReports` never reads a duration, so this changes no
  * verdict; it keeps the printed comparison free of a number that differs
@@ -319,6 +336,31 @@ export function compareWhole(before = [], after = [], limit = 40) {
 }
 
 /**
+ * A report with the two lists the engine fills in the order async work
+ * finished, `pages` (the stack, in the order models resolved:
+ * `lib/page-registry.js`) and `failures`, sorted, so two runs of one engine
+ * compare equal whatever order their pages settled in. Every other list keeps
+ * its order: a pipeline step's or a redirect format's order is meaningful.
+ *
+ * @param {any} report
+ * @returns {any}
+ */
+export function settledOrder(report) {
+  if (!report || typeof report !== 'object') return report
+  const sorted = (/** @type {any} */ list) =>
+    Array.isArray(list)
+      ? [...list].sort((a, b) =>
+          JSON.stringify(a).localeCompare(JSON.stringify(b)),
+        )
+      : list
+  return {
+    ...report,
+    pages: sorted(report.pages),
+    failures: sorted(report.failures),
+  }
+}
+
+/**
  * The whole report comparison. Something differs when `diffReports` moved a
  * page, an asset, a package or the consent text; when a page hash differs;
  * when the two runs built different folders; when a report's summary counts
@@ -347,9 +389,9 @@ export function compareReports(before = [], after = []) {
   // Paired by build folder, as `diffReports` pairs them: the order `check`
   // prints a multi-folder site's reports in is not something the site sees.
   const byFolder = (/** @type {any[]} */ reports) =>
-    [...reports].sort((x, y) =>
-      String(x?.buildDir).localeCompare(String(y?.buildDir)),
-    )
+    [...reports]
+      .sort((x, y) => String(x?.buildDir).localeCompare(String(y?.buildDir)))
+      .map(settledOrder)
   const whole = compareWhole(byFolder(before), byFolder(after))
   const differs =
     foldersDiffer ||
@@ -694,7 +736,15 @@ function main(argv) {
   console.error(
     `fleet-check: packed ${base.ref} ${base.version} and ${branch.ref} ${branch.version}; building ${entry.join(' ')}`,
   )
+  // Both sides build in one copy; the branch starts from the state the base
+  // started from, not from what the base's check and build wrote into it.
+  const pristine = path.join(out, 'site-pristine')
+  fs.cpSync(siteDir, pristine, {
+    recursive: true,
+    filter: (src) => path.basename(src) !== 'node_modules',
+  })
   const a = buildWith(base, 'base', siteDir, entry, out)
+  resetSite(siteDir, pristine)
   const b = buildWith(branch, 'branch', siteDir, entry, out, args.via)
   const builds = {
     base: { via: 'node', status: a.buildStatus },

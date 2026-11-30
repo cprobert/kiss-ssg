@@ -3,6 +3,8 @@
 // once the engine's own version string is set aside, and how to run the site.
 // Each is tested here on small in-memory fixtures; the git, npm and build
 // calls around them are thin and run only from the command line.
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +19,8 @@ import {
   isInside,
   parseArgs,
   reportLine,
+  resetSite,
+  settledOrder,
   siteEntry,
   summaryLines,
   zeroDurations,
@@ -362,6 +366,75 @@ describe('compareReports', () => {
       [report(pages, { extra: true })],
     )
     expect(result.whole).toEqual(['[0].extra: missing vs true'])
+  })
+})
+
+describe('settledOrder', () => {
+  // The stack holds pages in the order their models resolved, so two runs of
+  // one engine can list the same pages in another order (Copilot, PR #105).
+  it('compares the same pages and failures in another order as equal', () => {
+    const a = { buildTo: 'docs/a.html', hash: 'h1' }
+    const b = { buildTo: 'docs/b.html', hash: 'h2' }
+    const fa = { buildTo: 'docs/x.html', message: 'one' }
+    const fb = { buildTo: 'docs/y.html', message: 'two' }
+    const result = compareReports(
+      [{ ...report([]), pages: [a, b], failures: [fa, fb] }],
+      [{ ...report([]), pages: [b, a], failures: [fb, fa] }],
+    )
+    expect(result.whole).toEqual([])
+    expect(result.differs).toBe(false)
+  })
+
+  it('keeps the order of every other list', () => {
+    const steps = (names) => ({
+      ...report([]),
+      pipeline: names.map((name) => ({ name, duration: 0 })),
+    })
+    expect(settledOrder(steps(['b', 'a'])).pipeline.map((s) => s.name)).toEqual(
+      ['b', 'a'],
+    )
+    expect(
+      compareReports([steps(['a', 'b'])], [steps(['b', 'a'])]).whole,
+    ).not.toEqual([])
+  })
+})
+
+describe('resetSite', () => {
+  it('puts the copy back as it was before a side ran, keeping node_modules', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-reset-'))
+    try {
+      const site = path.join(root, 'site')
+      const pristine = path.join(root, 'pristine')
+      fs.mkdirSync(path.join(site, 'node_modules', 'kiss-ssg'), {
+        recursive: true,
+      })
+      fs.mkdirSync(path.join(site, 'src'))
+      fs.writeFileSync(path.join(site, 'src', 'page.hbs'), 'as committed')
+      fs.cpSync(site, pristine, {
+        recursive: true,
+        filter: (src) => path.basename(src) !== 'node_modules',
+      })
+      // What a side's check and build leave behind.
+      fs.mkdirSync(path.join(site, '.image-cache'))
+      fs.writeFileSync(path.join(site, '.image-cache', 'v.webp'), 'encoded')
+      fs.writeFileSync(path.join(site, 'src', 'page.hbs'), 'changed')
+      fs.writeFileSync(path.join(site, 'node_modules', 'kiss-ssg', 'x'), 'kept')
+
+      resetSite(site, pristine)
+
+      expect(fs.existsSync(path.join(site, '.image-cache'))).toBe(false)
+      expect(fs.readFileSync(path.join(site, 'src', 'page.hbs'), 'utf8')).toBe(
+        'as committed',
+      )
+      expect(
+        fs.readFileSync(
+          path.join(site, 'node_modules', 'kiss-ssg', 'x'),
+          'utf8',
+        ),
+      ).toBe('kept')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 })
 
