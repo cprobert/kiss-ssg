@@ -17,7 +17,7 @@ Do not run if:
 
 - You are on the base branch — Step 1 checks, and stops if so
 - There are no commits since the base — nothing to PR
-- A PR is already open for this branch — use `/docs-sweep` + `/session-reflect` alone to update it. A **draft** opened by `/branch-pulse` at the first engine slice is the exception: run the close as usual, and Step 9 takes the draft over
+- A PR is already open for this branch — use `/docs-sweep` + `/session-reflect` alone to update it. A PR `/branch-pulse` opened as a draft at the first engine slice is the exception, drafted still or marked ready since: run the close as usual, and Step 9 takes it over
 
 ---
 
@@ -271,12 +271,17 @@ Fixes #<n> <one line per issue this work fixes: the session file's `issue:`, and
 - [ ] <the intent's Success criteria, if captured, each as a checkbox>
 ```
 
-**A draft is already open** (`/branch-pulse` opened one at the first engine slice; `gh pr list --head <branch> --state open --json number,isDraft` shows it): do not open a second. Write the body above into it, then mark it ready, so the reviewer reads the same body either way:
+**A pull request is already open** (`/branch-pulse` opened a draft at the first engine slice; `gh pr list --head <branch> --state open --json number,isDraft` shows it, a draft or one the operator has since marked ready): do not open a second. Write the body above into it, so the reviewer reads the same body either way:
 
 ```bash
 gh pr edit <number> --title "<concise title, under 70 chars>" --body-file - <<'EOF'
 <the body above>
 EOF
+```
+
+Then, only when `isDraft` was true, mark it ready:
+
+```bash
 gh pr ready <number>
 ```
 
