@@ -336,9 +336,9 @@ export function compareWhole(before = [], after = [], limit = 40) {
 }
 
 /**
- * A report with the two lists the engine fills in the order async work
- * finished, `pages` (the stack, in the order models resolved:
- * `lib/page-registry.js`) and `failures`, sorted, so two runs of one engine
+ * A report with the two lists an engine can fill in the order async work
+ * finished, `pages` (the stack, in the order models resolved before 2.19.1,
+ * which the fleet still compares against) and `failures`, sorted, so two runs
  * compare equal whatever order their pages settled in. Every other list keeps
  * its order: a pipeline step's or a redirect format's order is meaningful.
  *

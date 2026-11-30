@@ -35,8 +35,8 @@ export function idSlugMismatch(id: string | null, given: unknown, written: strin
  * route. Its presence is also what tells a fan-out item from a `.page()` page.
  * @param {string} [directory]
  * @param {number[]} [order] `[registration, item]`: the order the page was
- * registered in, which the stack does not keep (it fills in the order models
- * resolve). A learning package lists its pages by it (`lib/packages.js`).
+ * registered in, the position the entry takes in the stack whenever its model
+ * resolved. A learning package lists its pages by it (`lib/packages.js`).
  */
 export function preparePage(state: Pick<BuildState, "site" | "staging" | "failures" | "registry" | "render" | "assets" | "build">, options: PageOptions, origin?: ReturnType<typeof pageOrigin>, idPrefix?: string | null, directory?: string, order?: number[]): {
     view: any;

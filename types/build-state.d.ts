@@ -56,7 +56,7 @@
  * @property {boolean} scanning set while `scanPages` registers, read synchronously by `registerPage`
  * @property {boolean} scanRequested whether `scan()` was called, so a watch replay scans again and picks up new page files
  * @property {boolean} replaying set while a replay re-registers, read synchronously by `registerPage`
- * @property {number} seq the next page registration's place in the order pages were registered in, which the stack does not keep (`lib/page-registry.js`)
+ * @property {number} seq the next page registration's place in the order pages were registered in, which places each entry in the stack (`lib/page-registry.js`)
  * @property {{ sitemap: { options: import('./kiss.js').SitemapOptions|null, callback: (urls: import('./kiss.js').SitemapUrl[]) => void|Promise<void> }|null, llms: { options: import('./kiss.js').LlmsOptions, callback: (text: string) => void|Promise<void> }|null, feed: { options: import('./kiss.js').FeedOptions, callback: (text: string) => void|Promise<void> }|null, robots: { options: import('./robots.js').RobotsOptions, callback: (text: string) => void|Promise<void> }|null }} requests the standing `.sitemap()`, `.llms()`, `.feed()` and `.robots()` requests, so a watch replay re-issues each. Not reset by a replay: each is the request, not the result, and the replay's own call re-records it
  */
 /**
@@ -365,7 +365,7 @@ export type RegistryPart = {
      */
     replaying: boolean;
     /**
-     * the next page registration's place in the order pages were registered in, which the stack does not keep (`lib/page-registry.js`)
+     * the next page registration's place in the order pages were registered in, which places each entry in the stack (`lib/page-registry.js`)
      */
     seq: number;
     /**

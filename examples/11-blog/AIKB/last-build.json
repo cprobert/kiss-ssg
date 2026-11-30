@@ -34,26 +34,6 @@
       "skipped": false
     },
     {
-      "view": "journal/tags.hbs",
-      "buildTo": "./public/journal/tags/index.html",
-      "ok": true,
-      "hash": "865ec9bbd6ca7950e2cf9b59958977f0a6a45ba7",
-      "id": "journal/tags",
-      "canonical": null,
-      "markdown": "./public/journal/tags/index.md",
-      "skipped": false
-    },
-    {
-      "view": "404.hbs",
-      "buildTo": "./public/404.html",
-      "ok": true,
-      "hash": "0820be30af194eb1ea604abcfae0ffb718e135fb",
-      "id": "404",
-      "canonical": null,
-      "markdown": "./public/404.md",
-      "skipped": false
-    },
-    {
       "view": "journal/post.hbs",
       "buildTo": "./public/journal/a-year-of-bench-lots/index.html",
       "ok": true,
@@ -61,16 +41,6 @@
       "id": "journal/post/a-year-of-bench-lots",
       "canonical": null,
       "markdown": "./public/journal/a-year-of-bench-lots/index.md",
-      "skipped": false
-    },
-    {
-      "view": "journal/tag.hbs",
-      "buildTo": "./public/journal/tags/brewing/index.html",
-      "ok": true,
-      "hash": "02dbaeaf58a24dd6c633c8d448584d3645c42c8e",
-      "id": "journal/tags/brewing",
-      "canonical": null,
-      "markdown": "./public/journal/tags/brewing/index.md",
       "skipped": false
     },
     {
@@ -84,16 +54,6 @@
       "skipped": false
     },
     {
-      "view": "journal/tag.hbs",
-      "buildTo": "./public/journal/tags/experiments/index.html",
-      "ok": true,
-      "hash": "5e522578ce2b03609684cdcc3581be2c853c17b5",
-      "id": "journal/tags/experiments",
-      "canonical": null,
-      "markdown": "./public/journal/tags/experiments/index.md",
-      "skipped": false
-    },
-    {
       "view": "journal/post.hbs",
       "buildTo": "./public/journal/why-we-roast-on-wednesdays/index.html",
       "ok": true,
@@ -104,16 +64,6 @@
       "skipped": false
     },
     {
-      "view": "journal/tag.hbs",
-      "buildTo": "./public/journal/tags/roastery/index.html",
-      "ok": true,
-      "hash": "7ad672be1625d0222765eb6da7a02d47b8e8f98e",
-      "id": "journal/tags/roastery",
-      "canonical": null,
-      "markdown": "./public/journal/tags/roastery/index.md",
-      "skipped": false
-    },
-    {
       "view": "journal/post.hbs",
       "buildTo": "./public/journal/guji-uraga-has-landed/index.html",
       "ok": true,
@@ -121,16 +71,6 @@
       "id": "journal/post/guji-uraga-has-landed",
       "canonical": null,
       "markdown": "./public/journal/guji-uraga-has-landed/index.md",
-      "skipped": false
-    },
-    {
-      "view": "journal/tag.hbs",
-      "buildTo": "./public/journal/tags/sourcing/index.html",
-      "ok": true,
-      "hash": "917af38f3b952688551429ac06ce6702e35e00ea",
-      "id": "journal/tags/sourcing",
-      "canonical": null,
-      "markdown": "./public/journal/tags/sourcing/index.md",
       "skipped": false
     },
     {
@@ -151,6 +91,66 @@
       "id": "journal/post/pour-over-at-home",
       "canonical": null,
       "markdown": "./public/journal/pour-over-at-home/index.md",
+      "skipped": false
+    },
+    {
+      "view": "journal/tag.hbs",
+      "buildTo": "./public/journal/tags/brewing/index.html",
+      "ok": true,
+      "hash": "02dbaeaf58a24dd6c633c8d448584d3645c42c8e",
+      "id": "journal/tags/brewing",
+      "canonical": null,
+      "markdown": "./public/journal/tags/brewing/index.md",
+      "skipped": false
+    },
+    {
+      "view": "journal/tag.hbs",
+      "buildTo": "./public/journal/tags/experiments/index.html",
+      "ok": true,
+      "hash": "5e522578ce2b03609684cdcc3581be2c853c17b5",
+      "id": "journal/tags/experiments",
+      "canonical": null,
+      "markdown": "./public/journal/tags/experiments/index.md",
+      "skipped": false
+    },
+    {
+      "view": "journal/tag.hbs",
+      "buildTo": "./public/journal/tags/roastery/index.html",
+      "ok": true,
+      "hash": "7ad672be1625d0222765eb6da7a02d47b8e8f98e",
+      "id": "journal/tags/roastery",
+      "canonical": null,
+      "markdown": "./public/journal/tags/roastery/index.md",
+      "skipped": false
+    },
+    {
+      "view": "journal/tag.hbs",
+      "buildTo": "./public/journal/tags/sourcing/index.html",
+      "ok": true,
+      "hash": "917af38f3b952688551429ac06ce6702e35e00ea",
+      "id": "journal/tags/sourcing",
+      "canonical": null,
+      "markdown": "./public/journal/tags/sourcing/index.md",
+      "skipped": false
+    },
+    {
+      "view": "journal/tags.hbs",
+      "buildTo": "./public/journal/tags/index.html",
+      "ok": true,
+      "hash": "865ec9bbd6ca7950e2cf9b59958977f0a6a45ba7",
+      "id": "journal/tags",
+      "canonical": null,
+      "markdown": "./public/journal/tags/index.md",
+      "skipped": false
+    },
+    {
+      "view": "404.hbs",
+      "buildTo": "./public/404.html",
+      "ok": true,
+      "hash": "0820be30af194eb1ea604abcfae0ffb718e135fb",
+      "id": "404",
+      "canonical": null,
+      "markdown": "./public/404.md",
       "skipped": false
     }
   ],
