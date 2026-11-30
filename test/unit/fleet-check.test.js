@@ -11,6 +11,7 @@ import {
   buildArgs,
   compareFolders,
   compareHashes,
+  compareWhole,
   compareReports,
   exitCodeFor,
   isInside,
@@ -314,6 +315,56 @@ describe('compareReports', () => {
     )
     expect(result.foldersDiffer).toBe(true)
     expect(result.differs).toBe(true)
+  })
+
+  // Every reading above passes this pair: same pages, assets and counts. Only
+  // the whole comparison sees that the finding now says something else.
+  it('differs when only a finding’s text moves, and says where', () => {
+    const finding = (message) => ({
+      audit: { findings: [{ code: 'x', message }] },
+    })
+    const result = compareReports(
+      [report(pages, finding('old words'))],
+      [report(pages, finding('new words'))],
+    )
+    expect(result.diffs.every((d) => d.changed.length === 0)).toBe(true)
+    expect(result.linesDiffer).toBe(false)
+    expect(result.whole).toEqual([
+      '[0].audit.findings[0].message: "old words" vs "new words"',
+    ])
+    expect(result.differs).toBe(true)
+  })
+
+  it('sets aside the build’s and each pipeline step’s duration, and nothing else', () => {
+    const timed = (duration, step) =>
+      report(pages, { duration, pipeline: [{ name: 'tw', duration: step }] })
+    expect(compareReports([timed(10, 100)], [timed(99, 250)]).whole).toEqual([])
+    const named = (duration) => report(pages, { notes: [{ duration }] })
+    expect(compareReports([named('1s')], [named('2s')]).whole).toEqual([
+      '[0].notes[0].duration: "1s" vs "2s"',
+    ])
+  })
+
+  it('names a key only one side has', () => {
+    const result = compareReports(
+      [report(pages)],
+      [report(pages, { extra: true })],
+    )
+    expect(result.whole).toEqual(['[0].extra: missing vs true'])
+  })
+})
+
+describe('compareWhole', () => {
+  it('stops at the limit', () => {
+    const many = (v) => [{ list: Array.from({ length: 50 }, () => v) }]
+    expect(compareWhole(many(1), many(2), 5)).toHaveLength(5)
+  })
+
+  it('compares a value and an object of a different kind at the path', () => {
+    expect(compareWhole([{ a: null }], [{ a: {} }])).toEqual([
+      '[0].a: null vs {}',
+    ])
+    expect(compareWhole([{ a: [] }], [{ a: {} }])).toEqual(['[0].a: [] vs {}'])
   })
 })
 

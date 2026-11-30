@@ -27,7 +27,8 @@
 //      hashes hours apart on 2026-11-06).
 //   4. Compares the build exit codes of the two sides, the reports
 //      (`diffReports` from lib/check.js, plus the page
-//      hashes one by one and each report's summary counts) and the build
+//      hashes one by one, each report's summary counts, and the whole reports
+//      key by key with durations set aside) and the build
 //      folders byte for byte, then again with each engine's version string
 //      replaced by `<version>`.
 //
@@ -267,11 +268,63 @@ export function compareHashes(before = [], after = []) {
 }
 
 /**
+ * The reports compared whole, key by key, with every numeric `duration` set
+ * to 0 (the build's own and each pipeline step's: the only values a report
+ * holds that differ between two runs of one engine). `diffReports` and the
+ * summary counts read pages, assets, packages, consent and four counts; this
+ * reads every key, so a changed audit message, note or failure text is seen
+ * too. Each difference is a path and the two values, the first `limit` of
+ * them.
+ *
+ * @param {any[]} before the base engine's reports
+ * @param {any[]} after the branch engine's reports
+ * @param {number} [limit]
+ * @returns {string[]}
+ */
+export function compareWhole(before = [], after = [], limit = 40) {
+  const zero = (/** @type {any} */ value) => {
+    if (Array.isArray(value)) return value.map(zero)
+    if (!value || typeof value !== 'object') return value
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [
+        key,
+        key === 'duration' && typeof v === 'number' ? 0 : zero(v),
+      ]),
+    )
+  }
+  const show = (/** @type {any} */ v) =>
+    v === undefined ? 'missing' : JSON.stringify(v).slice(0, 120)
+  /** @type {string[]} */
+  const out = []
+  const walk = (/** @type {any} */ a, /** @type {any} */ b, at = '') => {
+    if (out.length >= limit) return
+    const kind = (/** @type {any} */ v) =>
+      v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v
+    if (kind(a) === 'object' || kind(a) === 'array') {
+      if (kind(a) === kind(b)) {
+        const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+        for (const key of keys)
+          walk(
+            a[key],
+            b[key],
+            kind(a) === 'array' ? `${at}[${key}]` : `${at}.${key}`,
+          )
+        return
+      }
+    } else if (a === b) return
+    out.push(`${at || '(root)'}: ${show(a)} vs ${show(b)}`)
+  }
+  walk(zero(before), zero(after))
+  return out
+}
+
+/**
  * The whole report comparison. Something differs when `diffReports` moved a
  * page, an asset, a package or the consent text; when a page hash differs;
- * when the two runs built different folders; or when a report's summary
- * counts differ (an audit finding gained with every page unchanged is still a
- * change in what the site is told).
+ * when the two runs built different folders; when a report's summary counts
+ * differ (an audit finding gained with every page unchanged is still a change
+ * in what the site is told); or when anything else in the reports differs,
+ * durations aside (`compareWhole`).
  *
  * @param {any[]} before the base engine's reports
  * @param {any[]} after the branch engine's reports
@@ -291,9 +344,11 @@ export function compareReports(before = [], after = []) {
   const foldersDiffer = folders(was) !== folders(now)
   const linesDiffer =
     [...baseLines].sort().join('\n') !== [...branchLines].sort().join('\n')
+  const whole = compareWhole(before, after)
   const differs =
     foldersDiffer ||
     linesDiffer ||
+    whole.length > 0 ||
     diffs.some((d) => !diffIsEmpty(d)) ||
     hashes.changed.length + hashes.added.length + hashes.removed.length > 0
   return {
@@ -304,6 +359,7 @@ export function compareReports(before = [], after = []) {
     hashes,
     foldersDiffer,
     linesDiffer,
+    whole,
     differs,
   }
 }
@@ -399,7 +455,8 @@ export function summaryLines({ site, base, branch, reports, folders, builds }) {
     ...buildLine,
     `- Reports: ${reports.baseLines.length} on base, ${reports.branchLines.length} on branch; ` +
       `${reports.linesDiffer ? 'summary counts differ' : 'summary counts equal'}; ` +
-      `${reports.diffs.every(diffIsEmpty) ? 'diffReports moved nothing' : 'diffReports moved something'}.`,
+      `${reports.diffs.every(diffIsEmpty) ? 'diffReports moved nothing' : 'diffReports moved something'}; ` +
+      `${reports.whole.length === 0 ? 'whole reports equal, durations aside' : `whole reports differ at ${reports.whole.length}${reports.whole.length >= 40 ? '+' : ''} path(s)`}.`,
     `- Page hashes: ${h.before} on base, ${h.after} on branch, ${h.changed.length} changed, ${h.added.length} added, ${h.removed.length} removed.`,
     `- Build folders: ${folders.countA} files on base, ${folders.countB} on branch, ` +
       `${folders.onlyA.length} only on base, ${folders.onlyB.length} only on branch, ` +
@@ -660,6 +717,8 @@ function main(argv) {
   for (const page of reports.hashes.added) console.log(`hash added: ${page}`)
   for (const page of reports.hashes.removed)
     console.log(`hash removed: ${page}`)
+  console.log('\n--- whole reports (base -> branch, durations aside)')
+  for (const line of reports.whole) console.log(line)
   console.log('\n--- build folders')
   for (const file of folders.onlyA) console.log(`only on base: ${file}`)
   for (const file of folders.onlyB) console.log(`only on branch: ${file}`)
