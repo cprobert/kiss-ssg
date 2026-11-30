@@ -56,7 +56,7 @@ describe('helpersEntry', () => {
   // Green on Linux whatever the implementation does; this is the assertion
   // that fails on Windows CI, where `path.resolve` returns backslashes. The
   // path is compared against a watcher event and lands in
-  // `_failures[].buildTo`, so a native separator is a comparison that never
+  // `failures.list[].buildTo`, so a native separator is a comparison that never
   // matches and a failure nobody can grep for.
   it('is posix-normalised, like every other path kiss hands out', async () => {
     site = await makeSite({
@@ -90,6 +90,20 @@ describe('isHelpersEntry', () => {
       process.chdir(cwd)
     }
   })
+
+  // The drive-letter class (2026-11-29): a folder resolved from a `c:\`
+  // working directory and an event spelled `C:\` are one file on win32.
+  it.skipIf(process.platform !== 'win32')(
+    'matches across a difference in drive-letter case',
+    async () => {
+      site = await makeSite({
+        'h/index.js': 'export function registerHelpers() {}',
+      })
+      const lower = site.root[0].toLowerCase() + site.root.slice(1)
+      const upper = site.root[0].toUpperCase() + site.root.slice(1)
+      expect(isHelpersEntry(`${lower}/h`, `${upper}/h/index.js`)).toBe(true)
+    },
+  )
 
   it('is false for a sibling module and for a file outside the folder', async () => {
     site = await makeSite({
@@ -132,6 +146,22 @@ describe('isHelpersEntry', () => {
 // so `index.mjs` stayed cached, the site rebuilt with stale helpers, and the
 // restart notice that used to fire no longer did.
 describe('isActiveHelpersEntry', () => {
+  // The drive-letter class (Codex on c09f24b, 2026-11-30): the selected entry
+  // and an event spelled with the other drive case are one file on win32.
+  it.skipIf(process.platform !== 'win32')(
+    'is true for the selected entry across a difference in drive-letter case',
+    async () => {
+      site = await makeSite({
+        'h/index.js': 'export function registerHelpers() {}',
+      })
+      const lower = site.root[0].toLowerCase() + site.root.slice(1)
+      const upper = site.root[0].toUpperCase() + site.root.slice(1)
+      expect(isActiveHelpersEntry(`${lower}/h`, `${upper}/h/index.js`)).toBe(
+        true,
+      )
+    },
+  )
+
   it('is true for the selected entry and false for a candidate that is not selected', async () => {
     site = await makeSite({
       'h/index.js': 'export function registerHelpers() {}',

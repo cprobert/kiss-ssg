@@ -3,6 +3,61 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.19.0 — 2026-11-30
+
+Inside the engine, everything a build knows now lives in one typed build state. The
+instance keeps no private member: its public `config`, `logger`, `verbose`, `handlebars` and
+`markdown` are the objects the build captured at `new Kiss()`. Six real sites built identical
+output on 2.18.2 and 2.19.0, byte for byte, with identical `kiss-ssg check` reports, timings
+aside.
+
+**Fixed: a lowercase drive letter on Windows.** A build or `kiss-ssg dev` started from a
+working directory spelt `c:\…` (how VS Code opens a terminal) now finds its assets (every
+`{{asset}}` failed with "is not in the build"), pages, partials, models and Sass. Under
+`kiss-ssg dev`, an edit to the helpers entry reloads it, and an edit to a partial is matched
+to the pages that use it again, instead of re-rendering every page.
+
+### Upgrading
+
+Most sites have nothing to change. Check your build script for each of these:
+
+- **Code that reads a `_` member of the instance.** There are none any more: `kiss._stack` is
+  `undefined`, so `kiss._stack.map(…)` throws. Once a build has settled,
+  `kiss.report().pages` lists each page with its `view`, `buildTo`, `id` and `canonical`,
+  without its options; before then `kiss.report()` returns `null`. Or call
+  `.sitemap(options, (urls) => …)`: when it writes `sitemap.xml` its callback is handed the
+  URLs (`null` when `overwrite: false` kept an existing file). It needs `siteUrl`, and leaves
+  out pages that are canonical elsewhere or not generated.
+- **Code that assigns a new `kiss.config`, `kiss.logger`, `kiss.verbose` or `kiss.handlebars`
+  after `new Kiss()`.** The build renders and logs with them as they were when `new Kiss()`
+  returned, so the new object is not seen, with two exceptions: the "built without
+  `complete()`" line uses `kiss.logger`, and your helpers folder registers on
+  `kiss.handlebars`, so a replaced environment loses your helpers. Pass your `logger` and
+  `verbose` in the config instead. Changing what the objects contain still works
+  (`kiss.handlebars.registerHelper(…)`, most `kiss.config` keys), apart from settings
+  `new Kiss()` has already acted on, such as the folders, `cleanBuild`, `markdown`, the image
+  cache and, for the logger and `viewStats()`, `verbose`.
+- **A script that sets `KISS_REPORT`, `KISS_AIKB`, `KISS_IMAGES` or `KISS_IMAGES_REFRESH`
+  itself.** They are read once, at `new Kiss()`, so set them before it. Under `kiss-ssg build`,
+  `check`, `aikb` and `images` the command hands kiss its request before your script starts,
+  so nothing changes there.
+- **Code that wraps or overrides `page()`.** Pages found by `.scan()`, including the re-scan
+  a watch rebuild runs, no longer go through the public `page()`, so the wrapper does not see
+  them.
+- **Code that relies on the default asset copy, the pipeline, the dev server or the watcher
+  starting inside `new Kiss()`.** They now start at your first call that does build work
+  (`.page()`, `.scan()`, `.copyAssets()`, `.generate()`, `.complete()` and the like), or when
+  the tick that made the instance ends. `.report()`, `.registerPartials()` and
+  `.getModelByID()` do not start them, and a `.close()` called synchronously after
+  `new Kiss()`, before any such call and before your script awaits anything, means they never
+  start. The build folder is still prepared inside `new Kiss()`, and `data[0]` is still the
+  default copy's result.
+- **A `generate()` callback, or anything else, that rewrites a page's file after kiss writes
+  it.** The integrity check, and the list
+  of files a learning package carries, now take each page as kiss wrote it, as the link check
+  and the audit already did. Shape a page's HTML in its templates, partials, helpers or
+  controller.
+
 ## 2.18.2 — 2026-11-19
 
 ### Upgrading

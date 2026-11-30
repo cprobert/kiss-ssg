@@ -575,7 +575,8 @@ async function until(predicate, timeout = 30000, interval = 2) {
 export function resolveSiteEntry(pkg, explicit) {
   if (explicit) return explicit
   const script = pkg?.scripts?.build
-  const match = script && /^node\s+([^\s&|<>]+)\s*$/.exec(script.trim())
+  // No quotes: they would reach the build as part of the script's name.
+  const match = script && /^node\s+([^\s&|<>"']+)\s*$/.exec(script.trim())
   return match ? match[1] : null
 }
 
@@ -709,7 +710,7 @@ function benchSite(siteDir, opts) {
 // costs", not as a fixed property of the engine.
 //
 // "Settled" is observed the way a browser observes it. The engine's livereload
-// server broadcasts once per settled rebuild (`Kiss._reload`), and a scoped
+// server broadcasts once per settled rebuild (`reload(state)`), and a scoped
 // re-render writes no build report, so the socket is the only public signal
 // that covers all three routes. Polling output files instead would need to know
 // which of a real site's thousands of pages the edit reached.

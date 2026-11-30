@@ -143,7 +143,11 @@ User-visible changes also get an entry in `CHANGELOG.md` at the repo root, writt
 node bin/kiss-ssg.js session --get issue
 ```
 
-An empty answer means the work started from no issue; one it fixes anyway is still linked. `test/unit/changelog.test.js` fails the gates if the first heading is not the version `package.json` declares, so a bump without an entry — or an entry without a bump — cannot reach the PR. Write it alongside the bump, then commit both:
+An empty answer means the work started from no issue; one it fixes anyway is still linked. `test/unit/changelog.test.js` fails the gates if the first heading is not the version `package.json` declares, so a bump without an entry — or an entry without a bump — cannot reach the PR.
+
+**Before the entry is committed, a fresh-context agent checks it against the code.** Give the agent the entry text and the branch's diff (`git diff <base>...HEAD`). Ask it to mark each sentence as held by the diff and `lib/`, wider than they hold, or false, citing `file:line`. Then fix every sentence it does not mark held. The agent must not be the session that wrote the entry: a changelog sentence written from a draft the operator approved passed Claude's own review and the docs sweep, and went out wider than the code each time. This happened on 2026-11-16, where Codex caught it, and on 2026-11-18, where this check caught it. Record what the agent found in the pulse log or the reflection, even when it is "nothing".
+
+Write the entry alongside the bump, then commit both:
 
 ```bash
 git add package.json package-lock.json CHANGELOG.md \
@@ -206,7 +210,7 @@ The close goes on only when every item is done or out. Only the **out** items ma
 npm run gates
 ```
 
-`scripts/gates.mjs` runs six gates — **test** (`vitest run`, which includes `test/aikb.test.js`'s docs-sync check), **lint** (`eslint .`), **typecheck** (`tsc -p tsconfig.check.json` — checks `lib/`, `scripts/` and `bin/` against their JSDoc, never emits), **format** (`prettier --check` on the files this branch changed), and **pack** (`npm pack --dry-run`, proving `lib/`, `llms.txt` and `AIKB/` are all still in the published tarball), and **budgets** (`scripts/budgets.mjs --check`, the feature freeze: any number in `planning/budgets.json` that grew fails it; growth the branch earns is re-recorded with `--record` in its own commit, saying why) — printing a compact pass/fail line per gate with its whole output on failure, and exiting non-zero if any fail.
+`scripts/gates.mjs` runs six gates — **test** (`vitest run`, which includes `test/aikb.test.js`'s docs-sync check), **lint** (`eslint .`), **typecheck** (`tsc -p tsconfig.check.json` — checks `lib/`, `scripts/` and `bin/` against their JSDoc, never emits), **format** (`prettier --check` on the files this branch changed), and **pack** (`npm pack --dry-run`, proving `lib/`, `llms.txt` and `AIKB/` are all still in the published tarball), and **budgets** (`scripts/budgets.mjs --check`, the feature freeze: any budget in `planning/budgets.json` that grew fails it, and the two watched numbers, `AIKB/` bytes and session logs, only print; growth the branch earns is re-recorded with `--record` in its own commit, saying why) — printing a compact pass/fail line per gate with its whole output on failure, and exiting non-zero if any fail.
 
 CI runs the same script on every push and PR (`.github/workflows/ci.yml`), so green here is green there — running it now just means you find out in seconds rather than after the push. Treat a red gate as a hard stop: fix, commit, and re-run `/branch-close` (docs-sweep is idempotent and corpse-collector is read-only, so re-running the earlier steps is cheap). Do not run the retrospective or push until green.
 

@@ -99,9 +99,12 @@ export function packageMembers(stack: any[]): Map<string, any[]>;
  * @param {(file: string) => boolean} context.written whether this build wrote a file (an absolute path)
  * @param {{ claim?: (file: string, owner: string, kind: any) => void } | null} [context.outputs]
  * @param {{ notice: (message: string) => void }} context.logger
+ * @param {Map<string, { needs: string[], anchors: string[], base: string | null }>} [context.references]
+ *   each member page's references as `KissPage` took them at the write, by
+ *   build-relative path; any other file is read from disk
  * @returns {Promise<{ packages: PackageResult[] | null, failures: string[] }>}
  */
-export function writePackages(stack: any[], { packages: settings, siteUrl, writeRoot, written, outputs, logger, }: {
+export function writePackages(stack: any[], { packages: settings, siteUrl, writeRoot, written, outputs, logger, references, }: {
     packages: KissPackages;
     siteUrl?: string | null;
     writeRoot: string;
@@ -112,6 +115,11 @@ export function writePackages(stack: any[], { packages: settings, siteUrl, write
     logger: {
         notice: (message: string) => void;
     };
+    references?: Map<string, {
+        needs: string[];
+        anchors: string[];
+        base: string | null;
+    }>;
 }): Promise<{
     packages: PackageResult[] | null;
     failures: string[];

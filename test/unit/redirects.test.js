@@ -20,7 +20,7 @@ import {
 import { silentLogger } from '../../lib/logger.js'
 import { REDIRECT_FORMATS } from '../../lib/config.js'
 
-// A stack entry, as `Kiss._preparePage` builds one: the output path, and the
+// A stack entry, as `preparePage` builds one: the output path, and the
 // page's options.
 const entry = (buildTo, options = {}) => ({ buildTo, page: { options } })
 
@@ -1056,7 +1056,7 @@ describe('writeRedirects: format dispatch', () => {
     // The whole complaint that started this block was a redirect feature
     // reporting success while doing nothing. A writer that dies quietly would
     // be the same trap one level up, so the rejection propagates to the
-    // caller, which pushes it onto `_failures`.
+    // caller, which pushes it onto `failures.list`.
     const config = await build({
       format: () => {
         throw new Error('no credentials')

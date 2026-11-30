@@ -12,6 +12,8 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+import { replaySession } from '../../lib/rebuild.js'
 
 // Steps are `node -e` commands, so the suite needs no fixture tool and runs
 // the same everywhere. The executable is quoted for a path with spaces.
@@ -195,7 +197,7 @@ describe('config.assets.pipeline', () => {
     // What a watch rebuild does for an edited model or controller: replay the
     // pipeline from the registrations. A tool whose input changed has to run
     // again, and the build has to pick up what it wrote.
-    await kiss._replay()
+    await replaySession(stateOf(kiss))
 
     expect(await fs.readFile(counter, 'utf8')).toBe('xx')
     expect(await site.read('public/count.txt')).toBe('xx')
@@ -229,7 +231,7 @@ describe('config.assets.pipeline', () => {
 
     await kiss.complete()
     await vi.waitFor(() => expect(fs.existsSync(started)).toBe(true))
-    expect(kiss._pipeline.watching()).toEqual(['compiler'])
+    expect(stateOf(kiss).assets.pipeline.watching()).toEqual(['compiler'])
 
     await kiss.close()
     kiss = null
@@ -259,7 +261,7 @@ describe('config.assets.pipeline', () => {
 
     await kiss.complete()
 
-    expect(kiss._pipeline.watching()).toEqual([])
+    expect(stateOf(kiss).assets.pipeline.watching()).toEqual([])
     expect(await fs.pathExists(started)).toBe(false)
   })
 

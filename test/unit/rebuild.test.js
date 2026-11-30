@@ -3,10 +3,12 @@ import path from 'node:path'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 import {
   builtAssetPath,
   handleChange,
   reload,
+  replaySession,
   requestRebuild,
   requestReplay,
   runRebuildQueue,
@@ -14,117 +16,156 @@ import {
 
 const silent = () => ({ info: vi.fn(), notice: vi.fn(), debug: vi.fn() })
 
+// The queue's own part of the state, with nothing pending.
+const watchPart = (inFlight = null) => ({
+  inFlight,
+  pendingReplay: false,
+  pendingTargets: new Set(),
+  pendingAssets: new Map(),
+})
+
 describe('the rebuild queue', () => {
-  // The queue state, with the run itself stubbed out: these tests are about
-  // what is requested, not about rebuilding.
+  // A run already in flight, so a request only fills the pending slot and
+  // hands back that run: these tests are about what is requested, not about
+  // rebuilding.
   const queue = () => {
-    const kiss = {
-      _pendingReplay: false,
-      _pendingTargets: new Set(),
-      _pendingAssets: new Map(),
-      _rebuildInFlight: null,
-      _closing: false,
+    const inFlight = Promise.resolve()
+    return {
+      state: { lifecycle: { closing: false }, watch: watchPart(inFlight) },
+      inFlight,
     }
-    kiss._runRebuildQueue = vi.fn(() => 'queued')
-    return kiss
   }
 
+  // The other cases hold a run in flight; this one starts from an idle queue,
+  // so a request that only filled the slot and never started a run fails it.
+  it('a replay requested on an idle queue starts a run and hands it back', async () => {
+    const state = {
+      lifecycle: { closing: false },
+      watch: watchPart(),
+      site: { logger: { error: vi.fn(), warn: vi.fn() } },
+      build: { promises: [], generating: [] },
+    }
+    const run = requestReplay(state)
+    expect(run).toBeInstanceOf(Promise)
+    expect(state.watch.inFlight).toBe(run)
+    expect(state.watch.pendingReplay).toBe(false)
+    // This fake has no parts past `build`, so the replay itself fails, and the
+    // run reports it rather than rejecting.
+    await run
+    expect(state.site.logger.error).toHaveBeenCalledWith(
+      'Error rebuilding site',
+      expect.any(String),
+    )
+    expect(state.watch.inFlight).toBe(null)
+  })
+
   it('a replay supersedes every scoped target', () => {
-    const kiss = queue()
-    kiss._pendingTargets.add('a')
-    expect(requestReplay(kiss)).toBe('queued')
-    expect(kiss._pendingReplay).toBe(true)
-    expect(kiss._pendingTargets.size).toBe(0)
+    const { state, inFlight } = queue()
+    state.watch.pendingTargets.add('a')
+    expect(requestReplay(state)).toBe(inFlight)
+    expect(state.watch.pendingReplay).toBe(true)
+    expect(state.watch.pendingTargets.size).toBe(0)
   })
 
   it('a scoped request is dropped while a replay is pending, and kept otherwise', () => {
-    const kiss = queue()
-    requestRebuild(kiss, ['a'])
-    expect([...kiss._pendingTargets]).toEqual(['a'])
-    kiss._pendingReplay = true
-    requestRebuild(kiss, ['b'])
-    expect([...kiss._pendingTargets]).toEqual(['a'])
+    const { state } = queue()
+    requestRebuild(state, ['a'])
+    expect([...state.watch.pendingTargets]).toEqual(['a'])
+    state.watch.pendingReplay = true
+    requestRebuild(state, ['b'])
+    expect([...state.watch.pendingTargets]).toEqual(['a'])
   })
 
   it('hands back the run in flight rather than starting a second', () => {
     const inFlight = Promise.resolve()
-    const kiss = { _rebuildInFlight: inFlight, _pendingReplay: true }
-    expect(runRebuildQueue(kiss)).toBe(inFlight)
+    const state = { watch: { ...watchPart(inFlight), pendingReplay: true } }
+    expect(runRebuildQueue(state)).toBe(inFlight)
   })
 
   it('starts nothing once closing, or with nothing pending', async () => {
-    const pending = () => ({
-      _rebuildInFlight: null,
-      _closing: false,
-      _pendingReplay: false,
-      _pendingTargets: new Set(),
-      _pendingAssets: new Map(),
+    const pending = (closed = false) => ({
+      lifecycle: { closing: closed },
+      watch: watchPart(),
     })
-    const closing = { ...pending(), _closing: true, _pendingReplay: true }
+    const closing = pending(true)
+    closing.watch.pendingReplay = true
     await runRebuildQueue(closing)
-    expect(closing._rebuildInFlight).toBe(null)
+    expect(closing.watch.inFlight).toBe(null)
     const idle = pending()
     await runRebuildQueue(idle)
-    expect(idle._rebuildInFlight).toBe(null)
+    expect(idle.watch.inFlight).toBe(null)
   })
 })
 
 describe('handleChange', () => {
+  // Closing, so the queue starts nothing and each request stays in the
+  // pending slot to be read.
   const site = () => {
     const page = {
       view: 'about.hbs',
       buildTo: 'public/about.html',
       page: { view: 'about.hbs' },
     }
-    const kiss = {
-      config: {
-        folders: {
-          pages: 'src/pages',
-          partials: 'src/partials',
-          layouts: 'src/layouts',
-          models: 'src/models',
-          controllers: 'src/controllers',
-          helpers: 'helpers',
+    const state = {
+      site: {
+        config: {
+          folders: {
+            pages: 'src/pages',
+            partials: 'src/partials',
+            layouts: 'src/layouts',
+            models: 'src/models',
+            controllers: 'src/controllers',
+            helpers: 'helpers',
+          },
         },
+        logger: silent(),
       },
-      logger: silent(),
-      _stack: [page],
-      _rebuildInFlight: null,
-      _requestReplay: vi.fn(),
-      _requestRebuild: vi.fn(),
+      lifecycle: { closing: true },
+      build: { stack: [page] },
+      watch: watchPart(),
     }
-    return { kiss, page }
+    return { state, page }
   }
 
   it('replays for anything new, and for a deleted page view', () => {
-    const { kiss } = site()
-    handleChange(kiss, 'add', 'src/pages/new.hbs')
-    handleChange(kiss, 'unlink', 'src/pages/about.hbs')
-    expect(kiss._requestReplay).toHaveBeenCalledTimes(2)
-    expect(kiss._requestRebuild).not.toHaveBeenCalled()
+    const { state } = site()
+    // A replay clears the scoped targets, so an empty set after the fact
+    // cannot tell "no scoped rebuild was asked for" from "one was, then
+    // superseded". Every target ever added is recorded instead.
+    const added = []
+    state.watch.pendingTargets.add = (entry) => {
+      added.push(entry)
+      return Set.prototype.add.call(state.watch.pendingTargets, entry)
+    }
+    handleChange(state, 'add', 'src/pages/new.hbs')
+    expect(state.watch.pendingReplay).toBe(true)
+    state.watch.pendingReplay = false
+    handleChange(state, 'unlink', 'src/pages/about.hbs')
+    expect(state.watch.pendingReplay).toBe(true)
+    expect(added).toEqual([])
   })
 
   it('re-renders only the matching page for an edit to its view', () => {
-    const { kiss, page } = site()
-    handleChange(kiss, 'change', 'src/pages/about.hbs')
-    expect(kiss._requestRebuild).toHaveBeenCalledWith([page])
-    expect(kiss._requestReplay).not.toHaveBeenCalled()
+    const { state, page } = site()
+    handleChange(state, 'change', 'src/pages/about.hbs')
+    expect([...state.watch.pendingTargets]).toEqual([page])
+    expect(state.watch.pendingReplay).toBe(false)
   })
 
   it('replays for a model edit, without asking for a restart', () => {
-    const { kiss } = site()
-    handleChange(kiss, 'change', 'src/models/about.json')
-    expect(kiss._requestReplay).toHaveBeenCalledTimes(1)
-    expect(kiss.logger.notice).not.toHaveBeenCalledWith(
+    const { state } = site()
+    handleChange(state, 'change', 'src/models/about.json')
+    expect(state.watch.pendingReplay).toBe(true)
+    expect(state.site.logger.notice).not.toHaveBeenCalledWith(
       expect.stringMatching(/restart/),
     )
   })
 
   it('says a module the script imports needs a restart', () => {
-    const { kiss } = site()
-    handleChange(kiss, 'change', 'src/lib/format.js')
-    expect(kiss._requestReplay).toHaveBeenCalledTimes(1)
-    expect(kiss.logger.notice).toHaveBeenCalledWith(
+    const { state } = site()
+    handleChange(state, 'change', 'src/lib/format.js')
+    expect(state.watch.pendingReplay).toBe(true)
+    expect(state.site.logger.notice).toHaveBeenCalledWith(
       expect.stringMatching(/restart to pick the change up/),
     )
   })
@@ -132,12 +173,14 @@ describe('handleChange', () => {
 
 describe('builtAssetPath', () => {
   const instance = (lookup = () => undefined) => ({
-    _defaultAssetCopy: {
-      sourceDir: path.resolve('/site/src/assets'),
-      targetDir: path.resolve('/site/public'),
-      directory: path.resolve('/site'),
+    assets: {
+      manifest: { lookup },
+      defaultCopy: {
+        sourceDir: path.resolve('/site/src/assets'),
+        targetDir: path.resolve('/site/public'),
+        directory: path.resolve('/site'),
+      },
     },
-    _assetManifest: { lookup },
   })
 
   it('names the built file, with a stylesheet compiled to .css', () => {
@@ -150,23 +193,22 @@ describe('builtAssetPath', () => {
   })
 
   it('names the hashed file under a renaming policy', () => {
-    const kiss = instance((name) =>
+    const state = instance((name) =>
       name === 'css/site.css' ? 'css/site.a1b2c3d4.css' : undefined,
     )
-    expect(builtAssetPath(kiss, 'src/assets/css/site.scss')).toBe(
+    expect(builtAssetPath(state, 'src/assets/css/site.scss')).toBe(
       path.resolve('/site/public/css/site.a1b2c3d4.css'),
     )
   })
 
   it('is the root when there is no asset copy to name', () => {
-    expect(
-      builtAssetPath({ _defaultAssetCopy: { sourceDir: null } }, 'x.css'),
-    ).toBe('/')
+    const state = { assets: { defaultCopy: { sourceDir: null } } }
+    expect(builtAssetPath(state, 'x.css')).toBe('/')
   })
 })
 
 // A model that cannot be resolved is a build failure, and a replay drops every
-// failure it does not carry (`_carriedFailures`: a stylesheet, the helpers, the
+// failure it does not carry (`failures.carried`: a stylesheet, the helpers, the
 // dev server). So a model file missing on the first build and saved before the
 // next replay clears the failure with no code of its own; carrying it would
 // leave the build red with the page built.
@@ -193,8 +235,8 @@ describe('replaySession and a model failure', () => {
     expect(kiss.report().ok).toBe(false)
 
     await site.touch('src/models/about.json', '{ "title": "About us" }')
-    await kiss._replay()
-    expect(kiss._failures).toEqual([])
+    await replaySession(stateOf(kiss))
+    expect(kiss.report().failures).toEqual([])
     expect(kiss.report().ok).toBe(true)
     expect(await site.read('public/about.html')).toBe('About us')
   })
@@ -202,13 +244,18 @@ describe('replaySession and a model failure', () => {
 
 describe('reload', () => {
   it('does nothing without a dev server, and never throws for a dead socket', () => {
-    expect(() => reload({ _devServer: null, logger: silent() })).not.toThrow()
+    expect(() =>
+      reload({ site: { logger: silent() }, watch: { devServer: null } }),
+    ).not.toThrow()
     const refresh = vi.fn(() => {
       throw new Error('socket gone')
     })
-    const kiss = { _devServer: { refresh }, logger: silent() }
-    expect(() => reload(kiss)).not.toThrow()
+    const state = {
+      site: { logger: silent() },
+      watch: { devServer: { refresh } },
+    }
+    expect(() => reload(state)).not.toThrow()
     expect(refresh).toHaveBeenCalledWith('/')
-    expect(kiss.logger.debug).toHaveBeenCalled()
+    expect(state.site.logger.debug).toHaveBeenCalled()
   })
 })

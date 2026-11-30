@@ -6,6 +6,7 @@ import { inspect } from 'node:util'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 let site
 afterEach(async () => {
@@ -238,8 +239,10 @@ describe('a stylesheet that does not compile', () => {
 
     await fs.remove(`${site.src}/assets/css/broken.scss`)
     kiss.copyAssets(site.folders.src + '/assets', site.build)
-    await kiss._assetQueue
-    expect(kiss._failures.filter((f) => /^<sass:/.test(f.view))).toEqual([])
+    await stateOf(kiss).build.assetQueue
+    expect(
+      kiss.report().failures.filter((f) => /^<sass:/.test(f.view)),
+    ).toEqual([])
   })
 
   it('says nothing when every stylesheet compiles', async () => {
@@ -287,7 +290,7 @@ describe('a root helpers/ folder that kiss does not own', () => {
 
   // The message called a helpers module a page — `1 page(s) failed to build:
   // .../helpers/index.js` — which sends the author to look at their pages.
-  // Every pseudo-view on `_failures` has the same problem: `<pipeline>`,
+  // Every pseudo-view on `failures.list` has the same problem: `<pipeline>`,
   // `<redirects>`, `<dev server>` are not pages either.
   it('names the failure as site helpers rather than as a page', async () => {
     site = await makeSite({
@@ -375,7 +378,7 @@ describe('complete()', () => {
   })
 
   it('renders a page queued after the last generate(), however slow its model', async () => {
-    // generate() snapshots _promises, so before the fix whether this page was
+    // generate() snapshots build.promises, so before the fix whether this page was
     // rendered depended purely on how fast its model resolved.
     const server = http.createServer((req, res) => {
       setTimeout(() => {
@@ -800,8 +803,8 @@ describe('a dev server that cannot bind', () => {
 
       // Nothing is served, so the process must be free to exit once the
       // consumer has handled the rejection.
-      expect(kiss._watcher).toBeNull()
-      expect(kiss._devServer).toBeNull()
+      expect(stateOf(kiss).watch.watcher).toBeNull()
+      expect(stateOf(kiss).watch.devServer).toBeNull()
     } finally {
       await kiss.close()
       await new Promise((resolve) => blocker.close(resolve))
@@ -827,8 +830,42 @@ describe('a dev server that cannot bind', () => {
     try {
       await expect(kiss.complete()).resolves.toBeDefined()
       expect(lines.some((l) => l.includes('Serving'))).toBe(true)
-      expect(kiss._devServer.server.listening).toBe(true)
-      expect(kiss._watcher).toBeTruthy()
+      expect(stateOf(kiss).watch.devServer.server.listening).toBe(true)
+      expect(stateOf(kiss).watch.watcher).toBeTruthy()
+    } finally {
+      await kiss.close()
+    }
+  })
+})
+
+// From 2.19 the build reads its config and logger as they were when
+// `new Kiss()` returned: assigning a new logger to the instance afterwards is
+// not seen by the build (the operator's decision, 2026-11-30). The
+// process-wide "built without complete()" line is logged through the instance
+// (lib/run-state.js), and a site's helpers registrar is handed the instance and
+// registers on `kiss.handlebars` (lib/site-helpers.js). Before the rule
+// held across the build, kiss.js's own log lines read the instance live while
+// the modules it calls did not, so a replacement was half seen. This test
+// covers the logger on one failure route.
+describe('a logger assigned after new Kiss()', () => {
+  const spyLogger = () =>
+    new Proxy({}, { get: (target, key) => (target[key] ??= vi.fn()) })
+
+  it('is not seen; the configured one gets every line', async () => {
+    site = await makeSite({ 'src/pages/index.hbs': 'hi' })
+    const configured = spyLogger()
+    const replacement = spyLogger()
+    const kiss = new Kiss({ folders: site.folders, logger: configured })
+    kiss.logger = replacement
+    try {
+      // `.sitemap()` with no `siteUrl` fails the build as `<sitemap>`,
+      // logged through kiss.js's own output-failure path.
+      kiss.scan().generate().sitemap()
+      await expect(kiss.complete()).rejects.toThrow()
+      const called = (logger) =>
+        Object.values(logger).filter((fn) => fn.mock.calls.length > 0)
+      expect(called(replacement)).toEqual([])
+      expect(configured.error.mock.calls.flat().join('\n')).toMatch(/siteUrl/)
     } finally {
       await kiss.close()
     }

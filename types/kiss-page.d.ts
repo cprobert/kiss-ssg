@@ -16,6 +16,37 @@
  * @returns {Record<string, any>} the same keys without `config`
  */
 export function withoutConfig(options: Record<string, any>): Record<string, any>;
+/**
+ * What the link scan, the audit, the packager's walk and the integrity check
+ * read from a page's written bytes, in one pass at the write. Both write
+ * sites call it (`generate()` and `replaceInOutput()`), so a purge rewrite
+ * cannot leave one fact stale. `links` and `audit` come from the string as
+ * rendered. `references` and `integrity` replace a read of the file, so they
+ * come from what such a read gives back: the UTF-8 round trip, which turns a
+ * lone surrogate into U+FFFD as the write does.
+ *
+ * @param {string} html the bytes written, as a string
+ * @param {string} outputPath where they were written
+ * @param {{ packaged: boolean, integrity: boolean }} wants `packaged`: the page
+ *   is in a learning package; `integrity`: the build checks integrity (not dev)
+ * @returns {{ links: string[], audit: import('./audit.js').PageFacts, references: { needs: string[], anchors: string[], base: string|null }|null, integrity: { ref: string, integrity: string }[]|null }}
+ */
+export function describeOutput(html: string, outputPath: string, wants: {
+    packaged: boolean;
+    integrity: boolean;
+}): {
+    links: string[];
+    audit: import("./audit.js").PageFacts;
+    references: {
+        needs: string[];
+        anchors: string[];
+        base: string | null;
+    } | null;
+    integrity: {
+        ref: string;
+        integrity: string;
+    }[] | null;
+};
 export function loadMinifier(): Promise<any>;
 export function preloadMinifier(): void;
 export class KissPage {
@@ -55,6 +86,17 @@ export class KissPage {
     links: string[] | null;
     /** @type {import('./audit.js').PageFacts|null} */
     audit: import("./audit.js").PageFacts | null;
+    /** @type {{ needs: string[], anchors: string[], base: string|null }|null} */
+    references: {
+        needs: string[];
+        anchors: string[];
+        base: string | null;
+    } | null;
+    /** @type {{ ref: string, integrity: string }[]|null} */
+    integrity: {
+        ref: string;
+        integrity: string;
+    }[] | null;
     /** @type {{ selector: string, withLlms?: boolean }|null} */
     markdownCopy: {
         selector: string;
@@ -101,7 +143,7 @@ export class KissPage {
     writeMarkdownCopy(): Promise<void>;
     /**
      * Rewrites one string in the bytes this page wrote, and re-derives what
-     * describes those bytes (hash, links, audit facts) from the new ones. The
+     * describes those bytes (hash and `describeOutput`'s facts) from the new ones. The
      * settle's CSS purge (`lib/css-purge.js`) re-hashes a stylesheet after
      * every page linked the old name; this is how each page follows it.
      *
@@ -110,6 +152,11 @@ export class KissPage {
      * @returns {Promise<boolean>} whether the page held `from` and was rewritten
      */
     replaceInOutput(from: string, to: string): Promise<boolean>;
+    /**
+     * What `describeOutput` is asked for, the same at both write sites.
+     * @private
+     */
+    private _wants;
     generate(): Promise<string>;
     _getTemplate(view: any): any;
 }

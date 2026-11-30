@@ -23,9 +23,9 @@ Registers Handlebars partials and layouts from `config.folders.partials` and `co
 
 ## Depended on by
 
-- `lib/kiss.js`: `registerPartials` and `setupTransforms`. The instance keeps the failure map on `_transformFailures` and the setup promise on `_transformsReady`.
+- `lib/kiss.js`: `registerPartials` and `setupTransforms`. The build state keeps the failure map on `render.transformFailures` and the setup promise on `render.transformsReady`.
 - `lib/config.js`: the `KissTransform` type, for `config.transforms`.
-- `lib/rebuild.js`: `partialNameFor`, which maps an edited partial or layout to its name in `_handleChange()`.
+- `lib/rebuild.js`: `partialNameFor`, which maps an edited partial or layout to its name in `handleChange()`.
 
 ## Non-obvious behavior
 
@@ -42,7 +42,7 @@ Registers Handlebars partials and layouts from `config.folders.partials` and `co
 - **`config.markdown` and `kiss.markdown` reach `.md` partials at render.** The built-in `md` transform closes over the renderer passed in `deps.markdown`, which is `kiss.markdown` (markdown-it). A plugin added to it later is seen by the next render, with no re-register. `Kiss` still builds its markdown-it before calling this module, so the transform binds to the configured instance.
 - **The registered set mirrors disk.** Handlebars keeps a registration until it is explicitly unregistered. Before this was fixed, a partial deleted from disk kept rendering its last-known content for the life of the process (review finding B1).
   - **The recipe.** Every pass finds every file again, then unregisters every name the previous pass produced that this one did not.
-  - **Who holds the state.** The caller: `Kiss.registerPartials()` keeps the last `names` on `_partialNames` and passes it back in.
+  - **Who holds the state.** The caller: `Kiss.registerPartials()` keeps the last `names` on `render.partialNames` and passes it back in.
 - **A missing partial fails its page.** A page that still references a deleted partial fails to render (`The partial foo could not be found`) instead of rendering a ghost. Under `watch()` that surfaces as a replay failure, and the page's stale output is left in place (`AIKB/kiss.md`).
 - **Two files, one name: a collision fails the build.** The cases:
   - `foo.md` and `foo.hbs`;
@@ -79,7 +79,7 @@ Registers Handlebars partials and layouts from `config.folders.partials` and `co
   - **`hash`** is the call's hash arguments, or `{}` when it has none. `{{> note who="reader"}}` gives `{ who: 'reader' }`.
 - **A failed `setup` fails the pages that use it, at render.** Registration is synchronous and the setups settle later.
   - **How the failure is read.** `failed` is a shared `Map`, read on each call. Each call to a partial of that extension throws `Partial "x" (file) cannot render: the .adoc transform's setup failed: …`.
-  - **Who reports it.** `Kiss._setupTransforms` reports the failure itself once, as a `<transform .adoc>` failure.
+  - **Who reports it.** `runTransformSetups` (`lib/kiss.js`) reports the failure itself once, as a `<transform .adoc>` failure.
   - **The rest of the site still builds**, so the report names both the transform and every page it took down.
 - **Layouts take no transform and stay `.hbs`.** They are compiled once rather than per `{{#extend}}`. When that change landed it measured:
   - `fanout@500`: −27.1%;
@@ -93,7 +93,8 @@ Registers Handlebars partials and layouts from `config.folders.partials` and `co
   - **The fix.** The one-line form is in `llms.txt` and `GUIDE.md`: `typeof p === 'function' ? p(ctx, { data: options.data }) : kiss.handlebars.compile(p)(ctx, { data: options.data })`.
   - **Pass `options.data` through.** The data frame is how the invoking page is recorded as using the partial. A bare `p(ctx)` renders correctly, but the page is not recorded, so under `watch()` it is not re-rendered when the partial changes.
   - **The worked recipe** is `examples/9-migrated-from-v1/router.js`'s `renderPartial`.
-- **`partialNameFor` is the one place outside registration that turns a path into a name.** It strips any extension, so it needed no change for site transforms. `Kiss._handleChange` calls it, so a chokidar path maps to the name the graph knows.
+- **`partialNameFor` compares through `isInside` and `path.relative`, never a string prefix.** Both ignore case on win32, so an event spelled `C:/…` under a folder configured `c:/…` (a lowercase-drive working directory, how VS Code starts a terminal) still names its partial. The old `startsWith` returned `null`, and the edit fell back to rebuilding every page (Codex, 2026-11-29; `test/unit/partials.test.js`). Both paths go through `posixPath` and `path.resolve` first. On POSIX, `path` reads `\` as a filename character, so without that a Windows-spelt path is never inside the folder: the first rewrite dropped `main`'s `posixPath`, and CI's Linux legs failed "accepts a Windows path" (PR #104, 2026-11-30).
+- **`partialNameFor` is the one place outside registration that turns a path into a name.** It strips any extension, so it needed no change for site transforms. `handleChange` (`lib/rebuild.js`) calls it, so a chokidar path maps to the name the graph knows.
 - **`.txt` is the built-in `compile: false` transform.**
   - **What happens.** The file's characters are escaped once with `hbs.Utils.escapeExpression`, and the escaped string is returned, so the page shows the file rather than executing it.
   - **A plain string, not a `SafeString`.** The `SafeString` this shipped with first threw `TypeError: result.split is not a function` on an indented call and wrote no page, on the `<pre>`-indented snippet the type exists for.

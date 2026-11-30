@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+import { requestReplay } from '../../lib/rebuild.js'
 
 // The dev-mode degrade is one of the cases below, and binding a real livereload
 // port to prove it would be neither necessary nor kind to the test run.
@@ -493,7 +495,7 @@ describe('what can be linked', () => {
     // microtasks before it: order-dependent and unsupported, and it fails
     // loudly rather than shipping a bad href. (A wall-clock delay would race
     // the asset copy the render pass waits on, which is the race itself.)
-    await Promise.allSettled(kiss._generating)
+    await Promise.allSettled(stateOf(kiss).build.generating)
     kiss.page({ view: 'late.hbs' })
 
     const error = await kiss.complete().catch((err) => err)
@@ -545,7 +547,7 @@ describe('what can be linked', () => {
       'src/pages/index.hbs',
       '<a href="{{link "contact"}}">Contact</a>',
     )
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
 
     expect(await site.read('public/index.html')).toContain(
       'href="/contact.html"',

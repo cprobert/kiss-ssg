@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-A pure, per-instance index of which pages rendered which partials, populated as a side effect of rendering and read by `Kiss._handleChange` to decide which pages an edited partial or layout can affect.
+A pure, per-instance index of which pages rendered which partials, populated as a side effect of rendering and read by `handleChange` (`lib/rebuild.js`) to decide which pages an edited partial or layout can affect.
 
 ## Public interface
 

@@ -258,6 +258,23 @@ describe('.txt partials are literal text', () => {
       }),
     ).toBe('blocks/leadin')
   })
+
+  // The drive-letter class (2026-11-29): an event spelled `C:/…` under a
+  // folder configured `c:/…` is still that folder's partial on win32.
+  it.skipIf(process.platform !== 'win32')(
+    'names a partial across a difference in drive-letter case',
+    async () => {
+      site = await makeSite({ 'src/partials/blocks/leadin.txt': 'hello' })
+      const lower = site.root[0].toLowerCase() + site.root.slice(1)
+      const upper = site.root[0].toUpperCase() + site.root.slice(1)
+      expect(
+        partialNameFor(`${upper}/src/partials/blocks/leadin.txt`, {
+          partials: `${lower}/src/partials`,
+          layouts: `${lower}/src/layouts`,
+        }),
+      ).toBe('blocks/leadin')
+    },
+  )
 })
 
 describe('partials are registered compiled', () => {

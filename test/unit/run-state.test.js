@@ -19,6 +19,11 @@ const fake = (over = {}) => ({
   ...over,
 })
 
+// What an instance says of its own build, as `lib/kiss.js` defines it.
+const says = (failed) => ({
+  [Symbol.for('kiss-ssg.unsettled')]: () => ({ folder: './public', failed }),
+})
+
 let listenersBefore
 let exitCodeBefore
 
@@ -172,7 +177,7 @@ describe('register, settled and closed', () => {
   it('the listener takes each instance out first, says so, fails the run and closes', async () => {
     const order = []
     const one = fake({
-      _failures: [{}],
+      ...says(1),
       logger: { error: (message) => order.push(['log', message]) },
       close: async () => {
         order.push(['close', runState().unsettled.has(one)])
@@ -203,15 +208,19 @@ describe('register, settled and closed', () => {
 
 describe('unsettledMessage', () => {
   it('names the folder and counts the failures that went unreported', () => {
-    const text = unsettledMessage(fake({ _failures: [{}, {}] }))
+    const text = unsettledMessage(fake(says(2)))
     expect(text).toContain('./public was built without complete()')
     expect(text).toContain('2 page failures went unreported')
     expect(text).toContain('Add `await kiss.complete()`')
   })
 
   it('says nothing of failures when there were none', () => {
-    expect(unsettledMessage(fake({ _failures: [] }))).not.toContain(
-      'unreported',
-    )
+    expect(unsettledMessage(fake(says(0)))).not.toContain('unreported')
+  })
+
+  it('names the config folder for an instance that says nothing of itself', () => {
+    const text = unsettledMessage(fake())
+    expect(text).toContain('./public was built without complete()')
+    expect(text).not.toContain('unreported')
   })
 })

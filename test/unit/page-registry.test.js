@@ -67,19 +67,12 @@ describe('idSlugMismatch', () => {
   })
 })
 
-// The identity state these functions read on a Kiss instance. `_idIndexFor`
-// is wired the way Kiss wires it, so `lookupPage` and `stackForRecord` reach
-// the index through the instance.
-const instance = (stack) => {
-  const kiss = {
-    _stack: stack,
-    _idIndex: null,
-    _idNoticed: new Set(),
-    logger: { notice: vi.fn() },
-  }
-  kiss._idIndexFor = () => idIndexFor(kiss)
-  return kiss
-}
+// The identity state these functions read: the stack, its memoised index and
+// the notices said, and the logger.
+const instance = (stack) => ({
+  site: { logger: { notice: vi.fn() } },
+  build: { stack, idIndex: null, idNoticed: new Set() },
+})
 const entry = (view, id, explicit = false) => ({ view, id, explicit })
 
 describe('defaultIdForView', () => {
@@ -108,27 +101,27 @@ describe('explicitIdOf', () => {
 describe('idIndexFor', () => {
   it('maps each id to its entry and memoises the index on the instance', () => {
     const home = entry('index.hbs', 'index')
-    const kiss = instance([home])
-    const index = idIndexFor(kiss)
+    const state = instance([home])
+    const index = idIndexFor(state)
     expect(index.byId.get('index')).toBe(home)
-    expect(kiss._idIndex).toBe(index)
-    expect(idIndexFor(kiss)).toBe(index)
+    expect(state.build.idIndex).toBe(index)
+    expect(idIndexFor(state)).toBe(index)
   })
 
   it('withdraws a default id two pages share, and says so once', () => {
-    const kiss = instance([entry('a.hbs', 'post'), entry('b.hbs', 'post')])
-    const { byId, withdrawn } = idIndexFor(kiss)
+    const state = instance([entry('a.hbs', 'post'), entry('b.hbs', 'post')])
+    const { byId, withdrawn } = idIndexFor(state)
     expect(byId.has('post')).toBe(false)
     expect(withdrawn.get('post')).toEqual(['a.hbs', 'b.hbs'])
-    kiss._idIndex = null
-    idIndexFor(kiss)
-    expect(kiss.logger.notice).toHaveBeenCalledTimes(1)
+    state.build.idIndex = null
+    idIndexFor(state)
+    expect(state.site.logger.notice).toHaveBeenCalledTimes(1)
   })
 
   it('lets an explicit id beat a default one', () => {
     const named = entry('landing.hbs', 'home', true)
-    const kiss = instance([entry('home.hbs', 'home'), named])
-    const { byId, withdrawn } = idIndexFor(kiss)
+    const state = instance([entry('home.hbs', 'home'), named])
+    const { byId, withdrawn } = idIndexFor(state)
     expect(byId.get('home')).toBe(named)
     expect(withdrawn.get('home')).toEqual(['landing.hbs', 'home.hbs'])
   })
@@ -137,18 +130,18 @@ describe('idIndexFor', () => {
 describe('lookupPage', () => {
   it('finds an entry, reports a withdrawn id, and is null for anything else', () => {
     const about = entry('about.hbs', 'about')
-    const kiss = instance([
+    const state = instance([
       about,
       entry('a.hbs', 'post'),
       entry('b.hbs', 'post'),
     ])
-    expect(lookupPage(kiss, 'about')).toEqual({ entry: about })
-    expect(lookupPage(kiss, 'post')).toEqual({
+    expect(lookupPage(state, 'about')).toEqual({ entry: about })
+    expect(lookupPage(state, 'post')).toEqual({
       withdrawn: true,
       views: ['a.hbs', 'b.hbs'],
     })
-    expect(lookupPage(kiss, 'nowhere')).toBe(null)
-    expect(lookupPage(kiss, '')).toBe(null)
+    expect(lookupPage(state, 'nowhere')).toBe(null)
+    expect(lookupPage(state, '')).toBe(null)
   })
 })
 
@@ -159,7 +152,7 @@ describe('registerPage', () => {
   it('logs a page with no view without its model URL’s query or a header value', () => {
     const error = vi.fn()
     registerPage(
-      { logger: { error } },
+      { site: { logger: { error } } },
       {
         title: 'T',
         model:
@@ -191,13 +184,13 @@ describe('registerPage', () => {
   it('logs a page with no view and a model that is not a URL as it was given', () => {
     const error = vi.fn()
     const model = { rows: [1, 2] }
-    registerPage({ logger: { error } }, { title: 'T', model }, '.')
+    registerPage({ site: { logger: { error } } }, { title: 'T', model }, '.')
     expect(error.mock.calls[0][1]).toEqual({ title: 'T', model })
   })
 })
 
 // A model that cannot be resolved is a build failure like a controller that
-// throws, and each failed page is ONE entry on `_failures`: the model and the
+// throws, and each failed page is ONE entry on `failures.list`: the model and the
 // controller fail inside one chain, and two catches that each pushed would
 // count a controller failure twice.
 describe('registerPage: a page that fails before it is prepared', () => {
@@ -207,27 +200,36 @@ describe('registerPage: a page that fails before it is prepared', () => {
     site = null
   })
 
-  const fakeKiss = (root) => ({
-    config: {
-      folders: { models: `${root}/models`, controllers: `${root}/controllers` },
-      fetch: {},
+  const fakeState = (root) => ({
+    site: {
+      config: {
+        folders: {
+          models: `${root}/models`,
+          controllers: `${root}/controllers`,
+        },
+        fetch: {},
+      },
+      logger: { error: vi.fn(), debug: vi.fn(), info: vi.fn() },
     },
-    logger: { error: vi.fn(), debug: vi.fn(), info: vi.fn() },
-    _replaying: false,
-    _scanning: false,
-    _scanned: new Set(),
-    _registrations: [],
-    _registrationDirectories: new Map(),
-    _registrationSeq: 0,
-    _promises: [],
-    _failures: [],
-    _preparePage: vi.fn(),
-    _prepareMultiplePages: vi.fn(),
+    registry: {
+      replaying: false,
+      scanning: false,
+      scanned: new Set(),
+      registrations: [],
+      directories: new Map(),
+      seq: 0,
+    },
+    build: { stack: [], promises: [] },
+    failures: { list: [] },
   })
 
   it.each([
-    ['a missing .json model', { model: 'missing.json' }],
-    ['an empty model folder', { model: 'empty', dynamic: true }],
+    ['a missing .json model', { model: 'missing.json' }, /^Model not found/],
+    [
+      'an empty model folder',
+      { model: 'empty', dynamic: true },
+      /^Model folder empty or missing/,
+    ],
     [
       'a controller that throws',
       {
@@ -236,24 +238,38 @@ describe('registerPage: a page that fails before it is prepared', () => {
           throw new Error('controller broke')
         },
       },
+      /controller broke/,
     ],
   ])(
     'records %s once, by its view, and never rejects',
-    async (_label, extra) => {
+    async (_label, extra, cause) => {
       site = await makeSite({ 'models/empty/readme.txt': 'no json' })
-      const kiss = fakeKiss(site.root)
-      registerPage(kiss, { view: 'page.hbs', ...extra }, '.')
-      expect(kiss._promises).toHaveLength(1)
-      const settled = await kiss._promises[0]
+      const state = fakeState(site.root)
+      // `preparePage` reads `state.render` first and `prepareMultiplePages`
+      // reads `config.ids` first; `registerPage` reads neither. A read of
+      // either means a preparation function was reached, even with no items.
+      const reached = []
+      Object.defineProperty(state, 'render', {
+        get: () => reached.push('render'),
+      })
+      Object.defineProperty(state.site.config, 'ids', {
+        get: () => reached.push('ids'),
+      })
+      registerPage(state, { view: 'page.hbs', ...extra }, '.')
+      expect(state.build.promises).toHaveLength(1)
+      const settled = await state.build.promises[0]
       expect(settled.data).toBeNull()
-      expect(kiss._failures).toHaveLength(1)
-      expect(kiss._failures[0]).toEqual({
+      expect(state.failures.list).toHaveLength(1)
+      expect(state.failures.list[0]).toEqual({
         view: 'page.hbs',
         buildTo: null,
         error: settled.error,
       })
-      expect(kiss._preparePage).not.toHaveBeenCalled()
-      expect(kiss._prepareMultiplePages).not.toHaveBeenCalled()
+      // Nothing was prepared: the one failure is the model's or the
+      // controller's own, and no page reached the stack.
+      expect(settled.error.message).toMatch(cause)
+      expect(state.build.stack).toEqual([])
+      expect(reached).toEqual([])
     },
   )
 })
@@ -275,22 +291,28 @@ describe('logViewStats', () => {
     }
     const options = { view: 'a.hbs', slug: 'a', model: { a: 1 }, config }
     const claim = vi.fn()
-    const kiss = {
-      verbose: true,
-      _stack: [
-        {
-          view: 'a.hbs',
-          buildTo: 'public/a.html',
-          runCount: 1,
-          page: { options },
-        },
-      ],
-      _promises: [],
-      _writeRoot: site.build,
-      _outputs: { claim },
-      logger: { plain: vi.fn() },
+    const state = {
+      site: {
+        config: { folders: { build: site.build } },
+        verbose: true,
+        logger: { plain: vi.fn() },
+      },
+      staging: { stagingDir: null },
+      assets: { outputs: { claim } },
+      build: {
+        stack: [
+          {
+            view: 'a.hbs',
+            buildTo: 'public/a.html',
+            runCount: 1,
+            page: { options },
+          },
+        ],
+        promises: [],
+        debugWritten: false,
+      },
     }
-    logViewStats(kiss)
+    logViewStats(state)
 
     // The write is not awaited: poll until it parses, as the integration test does.
     let text
@@ -325,10 +347,10 @@ describe('stackForRecord', () => {
 
   it('nulls a withdrawn default id and leaves the explicit owner alone', () => {
     const named = entry('landing.hbs', 'home', true)
-    const kiss = instance([entry('home.hbs', 'home'), named])
-    const record = stackForRecord(kiss)
+    const state = instance([entry('home.hbs', 'home'), named])
+    const record = stackForRecord(state)
     expect(record.map((e) => e.id)).toEqual([null, 'home'])
     expect(record[1]).toBe(named)
-    expect(kiss._stack[0].id).toBe('home')
+    expect(state.build.stack[0].id).toBe('home')
   })
 })

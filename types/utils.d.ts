@@ -35,9 +35,9 @@ export function sanitizePath(path: string): string;
  */
 export function posixPath(path: string): string;
 /**
- * @param {string} dir a literal directory, glob-escaped before matching
+ * @param {string} dir a literal directory, never read as a pattern
  * @param {string} pattern the glob to match under it
- * @returns {string[]} matching paths, posix-normalised and sorted
+ * @returns {string[]} matching paths under `dir` as spelled, posix and sorted
  */
 export function globFiles(dir: string, pattern: string): string[];
 /**

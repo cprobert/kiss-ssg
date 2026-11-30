@@ -136,7 +136,7 @@ export type PageOptionsPatch = Partial<PageOptionsKnown> & Record<string, any>;
 export type KissController = (options: PageOptions) => PageOptionsPatch | void;
 /**
  * One entry of the array `.generate()` and `.complete()` hand back: one
- * resolved model, in registration order. The construction-time asset copy is
+ * resolved model, in registration order. The default asset copy is
  * queued first, so entry 0 is that copy rather than your first page — look
  * models up with `.getModelByID()` instead of by position.
  */
@@ -342,7 +342,7 @@ export type WatchOptions = {
  */
 /**
  * One entry of the array `.generate()` and `.complete()` hand back: one
- * resolved model, in registration order. The construction-time asset copy is
+ * resolved model, in registration order. The default asset copy is
  * queued first, so entry 0 is that copy rather than your first page — look
  * models up with `.getModelByID()` instead of by position.
  *
@@ -457,231 +457,15 @@ declare class Kiss {
     static get mode(): "build" | "dev" | "check" | null;
     /**
      * Resolves the config, sets up this instance's Handlebars environment,
-     * Markdown renderer and asset manifest, creates the folders, queues the
-     * asset copy, registers helpers and partials — and, in `dev` mode, starts the
-     * dev server and the file watcher.
+     * Markdown renderer and asset manifest, creates the folders and registers
+     * helpers and partials. The pipeline, the asset copy and, in `dev` mode,
+     * the dev server and the file watcher start with the first call on the
+     * instance.
      *
      * @param {KissConfigInput} [config]
      * @throws if the config is invalid — see `resolveConfig`
      */
     constructor(config?: KissConfigInput);
-    /** @private */
-    private _stack;
-    /** @private */
-    private _promises;
-    /** @private */
-    private _generating;
-    /** @private */
-    private _callbacks;
-    /** @private */
-    private _drainDepth;
-    /** @private */
-    private _generateRequested;
-    /** @private */
-    private _registrations;
-    /** @private @type {WeakMap<object, string>} */
-    private _registrationDirectories;
-    /** @private */
-    private _scanned;
-    /** @private */
-    private _scanning;
-    /** @private */
-    private _scanRequested;
-    /** @private */
-    private _partialNames;
-    /**
-     * Which pages rendered which partials, learned from rendering. Read by
-     * `_handleChange` to scope a partial edit; cleared by `_replay()`.
-     * @type {DependencyGraph} @private
-     */
-    private _graph;
-    /** @private @type {{ byId: Map<string, any>, withdrawn: Map<string, string[]> }|null} */
-    private _idIndex;
-    /** @private */
-    private _idNoticed;
-    /** @private @type {Promise<void>} */
-    private _helpersReady;
-    /** @private @type {Promise<void>} */
-    private _transformsReady;
-    /** @private @type {Map<string, Error>} */
-    private _transformFailures;
-    /**
-     * What the site's own registrar registered on its last load, as
-     * `{ name, prior }` pairs, so a reload can undo exactly what that load did
-     * — restoring what each registration displaced rather than deleting the
-     * name. A kiss built-in the registrar overrode is displaced, not owned, and
-     * deleting it silently removed the built-in.
-     *
-     * @type {import('./site-helpers.js').OwnedHelper[]}
-     * @private
-     */
-    private _siteHelpers;
-    /**
-     * The helper names kiss itself registered, snapshotted before the site's
-     * own registrar can run. Overriding one of these is a legitimate thing for
-     * a site to do; re-registering anything else that is already there means
-     * the registrar has been run twice.
-     *
-     * @type {string[]}
-     * @private
-     */
-    private _builtinHelperNames;
-    /**
-     * Whether the author named `folders.helpers` or kiss defaulted to it. Read
-     * from the config as supplied, before `resolveConfig` fills the default in,
-     * because by then the two are indistinguishable — and they mean opposite
-     * things when the folder turns out not to hold a registrar.
-     *
-     * @type {boolean}
-     * @private
-     */
-    private _helpersExplicit;
-    /** @private */
-    private _aikbVerdict;
-    /** @private */
-    private _finishedAt;
-    /** @private */
-    private _failures;
-    /** @private */
-    private _carriedFailures;
-    /** @private */
-    private _pageFailures;
-    /**
-     * @type {Map<string, Set<any>>}
-     * @private
-     */
-    private _sassFailures;
-    /**
-     * @type {Map<string, { sourceDir: string, targetDir: string }>}
-     * @private
-     */
-    private _assetCopies;
-    /** @private @type {Set<string>} */
-    private _copySources;
-    /** @private @type {string|null} */
-    private _imageCacheDir;
-    /** @private @type {Map<string, {sourceDir: string, targetDir: string}>} */
-    private _restorableAssets;
-    /** @private @type {{sourceDir: string, targetDir: string, directory: string}} */
-    private _defaultAssetCopy;
-    /** @private */
-    private _failuresReported;
-    /** @private */
-    private _replaying;
-    /** @private */
-    private _unswept;
-    /** @private */
-    private _rebuildInFlight;
-    /** @private */
-    private _pendingReplay;
-    /** @private */
-    private _pendingTargets;
-    /** @private */
-    private _pendingAssets;
-    /** @private @type {OutputRegistry} */
-    private _outputs;
-    /** @private */
-    private _closing;
-    /** @private */
-    private _sitemapRequest;
-    /** @private */
-    private _llmsRequest;
-    /** @private */
-    private _feedRequest;
-    /** @private */
-    private _robotsRequest;
-    /** @private @type {BuildRobots|null} */
-    private _robotsResult;
-    /** @private */
-    private _watcher;
-    /** @private */
-    private _devServer;
-    /** @private */
-    private _keepFolder;
-    /** @private @type {Promise<any>} */
-    private _assetQueue;
-    /** @private @type {ReturnType<typeof createPipeline>|null} */
-    private _pipeline;
-    /** @private @type {import('./pipeline.js').PipelineResult[]} */
-    private _pipelineResults;
-    /** @private */
-    private _stagingDir;
-    /** @private */
-    private get _writeRoot();
-    /** @private */
-    private get _writeConfig();
-    /** @private */
-    private _oldDir;
-    /** @private */
-    private _buildTarget;
-    /** @private */
-    private _buildSettled;
-    /** @private */
-    private _startedAt;
-    /** @private */
-    private _report;
-    /** @private */
-    private _sitemapPath;
-    /** @private */
-    private _llmsPath;
-    /** @private */
-    private _feedPath;
-    /** @private @type {BuildLinks|null} */
-    private _links;
-    /** @private @type {import('./build-report.js').BuildAudit|null} */
-    private _audit;
-    /** @private */
-    private _debugWritten;
-    /** @private */
-    private _ownsFolder;
-    /** @private */
-    private _redirectsPath;
-    /** @private */
-    private _redirectsJsonPath;
-    /** @private @type {string[]} */
-    private _redirectsFormats;
-    /** @private @type {string[]} */
-    private _redirectsFiles;
-    /** @private @type {BuildRedirects|null} */
-    private _redirectsResult;
-    /** @private */
-    private _redirectsRun;
-    /** @private */
-    private _redirectsUnset;
-    /** @private */
-    private _packagesRun;
-    /** @private @type {import('./packages.js').PackageResult[]|null} */
-    private _packagesResult;
-    /** @private @type {Map<string, string>} each consent banner's text, by hash */
-    private _bannerTexts;
-    /** @private */
-    private _bannerRegistryRun;
-    /** @private */
-    private _consentClientRun;
-    /** @private */
-    private _purgeRun;
-    /** @private @type {import('./css-purge.js').PurgeResult[]|null} */
-    private _purgeResult;
-    /** @private */
-    private _imageIndex;
-    /** @private */
-    private _imagesRun;
-    /** @private @type {import('./build-report.js').BuildImages|null} */
-    private _imagesResult;
-    /** @private @type {Set<string>} */
-    private _imageOutputs;
-    /** @private */
-    private _cacheHeadersRun;
-    /** @private @type {import('./build-report.js').BuildCacheHeaders|null} */
-    private _cacheHeadersResult;
-    /** @private */
-    private _packagesDevNoticed;
-    /** @private */
-    private _registrationSeq;
-    /** @private */
-    private _promotedFrom;
-    /** @private */
-    private _checkMode;
     /** @type {KissConfig} */
     config: KissConfig;
     logger: any;
@@ -692,8 +476,6 @@ declare class Kiss {
      * @type {typeof Handlebars}
      */
     handlebars: typeof Handlebars;
-    /** @private */
-    private _assetManifest;
     /**
      * This instance's own Markdown renderer, behind `.md` partials and the
      * `markdown` helper: a markdown-it instance. Typed `any` because
@@ -701,8 +483,6 @@ declare class Kiss {
      * @type {any}
      */
     markdown: any;
-    /** @private */
-    private _setupFolders;
     /**
      * Re-registers every partial and layout from disk, unregistering any name
      * whose file has since gone. Runs at construction and on every watch rebuild.
@@ -711,34 +491,8 @@ declare class Kiss {
      */
     registerPartials(): string[];
     /**
-     * Runs every partial transform's `setup` once (`config.transforms`). A
-     * failure is recorded as `<transform .ext>` and carried across a replay —
-     * a setup is never re-run, so it stays true — and every page that calls a
-     * partial of that extension fails, naming it.
-     *
-     * @returns {Promise<void>}
-     * @private
-     */
-    private _setupTransforms;
-    /**
-     * Imports `config.folders.helpers`' entry and registers what it exports.
-     * A folder that is not there is the ordinary case and says nothing; a
-     * folder that fails to load is a build failure, recorded as
-     * `<site helpers>` so `complete()` rejects rather than shipping a site
-     * whose templates silently lost their helpers.
-     *
-     * @param {boolean} [fresh] bust the module caches (a watch reload)
-     * @returns {Promise<void>}
-     * @private
-     */
-    private _loadHelpers;
-    /** @private */
-    private _pipelineEnv;
-    /** @private */
-    private _queuePipeline;
-    /**
      * Compiles every `*.scss`/`*.sass` under `sourceDir` to a sibling `.css` and
-     * copies everything else straight through. Runs once at construction for
+     * copies everything else straight through. Runs once at the first call for
      * `folders.assets` → `folders.build`; call it again for extra asset
      * directories. Calls run one after another, in registration order.
      *
@@ -747,130 +501,6 @@ declare class Kiss {
      * @returns {this}
      */
     copyAssets(sourceDir: string, targetDir: string): this;
-    /** @private */
-    private _copyAssets;
-    /**
-     * Records a page's render failure, and remembers which stack entry owns it.
-     *
-     * The ownership is the point. A page failure is the one kind that a later
-     * event can prove wrong — the author fixes the view and it re-renders — so
-     * something has to be able to find and drop it, and that something must not
-     * be a string match on `view`: an inline template's `view` IS the template
-     * text, and two pages can share one. The entry itself is the identity, held
-     * in a `WeakMap` so a replay discarding the stack discards these with it.
-     *
-     * @param {any} entry
-     * @param {Error} error
-     * @private
-     */
-    private _recordPageFailure;
-    /**
-     * Drops the failure a previous render of this entry recorded, if any —
-     * called by whatever is about to re-render it.
-     *
-     * @param {any} entry
-     * @private
-     */
-    private _clearPageFailure;
-    /**
-     * Marks a failure as one a whole-site replay carries rather than drops,
-     * and returns it so the caller can push it in one expression.
-     *
-     * The bar is that the failure must still be TRUE after a replay — which is
-     * satisfied either by a producer that re-checks it (`copyAssets`,
-     * `_loadHelpers`) or by one whose failure is terminal and can never stop
-     * being true (`<dev server>`: startup is constructor-only and nothing
-     * retries it). An earlier version of this block said only the first half,
-     * which made the one deliberate terminal case read as a mistake.
-     *
-     * @template {{ view: string }} T
-     * @param {T} failure
-     * @returns {T}
-     * @private
-     */
-    private _carry;
-    /**
-     * Records an output the build asked for (`.sitemap()`, `.llms()`,
-     * `.robots()`, `.feed()`) that could not be written, or was skipped for a
-     * missing input, as a build failure. Not carried across a replay: the
-     * replay re-issues the request, which fails again if it still must. Like a
-     * callback's failure it can land after a build settled, so the report is
-     * re-derived in place.
-     *
-     * @param {string} view the pseudo-view naming the output, e.g. `<sitemap>`
-     * @param {Error} error
-     * @private
-     */
-    private _recordOutputFailure;
-    /** @private */
-    private _sweepStaleSiblings;
-    /** @private */
-    private _stagedPath;
-    /** @private */
-    private _reportedPath;
-    /** @private */
-    private _renameForPromote;
-    /** @private */
-    private _restorePrevious;
-    /** @private */
-    private _promote;
-    /** @private */
-    private _swapIn;
-    /** @private */
-    private _discardStaging;
-    /** @private */
-    private _abandonStaging;
-    /** @private */
-    private _removeStaging;
-    /** @private */
-    private _finishBuild;
-    /** @private */
-    private _reportInputs;
-    /** @private */
-    private _refreshReport;
-    /** @private */
-    private _buildAikb;
-    /** @private */
-    private _checkLinks;
-    /** @private */
-    private _runAudit;
-    /** @private */
-    private _writeRedirects;
-    /** @private */
-    private _writePackages;
-    /** @private */
-    private _writeBannerRegistry;
-    /** @private */
-    private _writeConsentClient;
-    /** @private */
-    private _writeCacheHeaders;
-    /** @private */
-    private _purgeAssets;
-    /** @private */
-    private _checkIntegrity;
-    /** @private */
-    private _encodeImages;
-    /** @private */
-    private _lastBuildRecord;
-    /** @private */
-    private _redirectFindings;
-    /** @private */
-    private _preparePage;
-    /** @private */
-    private _idIndexFor;
-    /** @private */
-    private _lookupPage;
-    /** @private */
-    private _stackForRecord;
-    /** @private */
-    private _prepareMultiplePages;
-    /**
-     * @private
-     * @param {PageOptions} options
-     * @param {string} directory
-     * @returns {this}
-     */
-    private _page;
     /**
      * Queues one page. Nothing is rendered until `.generate()`.
      *
@@ -901,14 +531,6 @@ declare class Kiss {
      * @returns {this}
      */
     viewStats(): this;
-    /** @private */
-    private _drain;
-    /** @private */
-    private _generatePending;
-    /** @private */
-    private _settle;
-    /** @private */
-    private _runCallback;
     /**
      * Renders and writes every queued page exactly once, then fires `callback`.
      * Page failures do not surface here — they surface from `.complete()`.
@@ -939,7 +561,7 @@ declare class Kiss {
      * A whole-site replay replaces it with its own. Anything else that puts a
      * failure on the list without settling a build — a watch asset re-copy, a
      * helpers reload, a callback that runs after an earlier settle — refreshes
-     * it in place (`_refreshReport()`), so the verdict never trails the
+     * it in place (`refreshReport()`), so the verdict never trails the
      * failures: a stylesheet broken by a save is on `failures` and `ok` is
      * `false` as soon as the copy that found it finishes.
      *
@@ -970,15 +592,6 @@ declare class Kiss {
      * @returns {this}
      */
     sitemap(options?: SitemapOptions | null, callback?: (urls: SitemapUrl[]) => void | Promise<void>): this;
-    /**
-     * Writes the Markdown copy of every written page that should have one and
-     * has none: pages that rendered before the build called `.llms()`. A copy
-     * that cannot be made fails its page, as it would have at render.
-     *
-     * @private
-     * @returns {Promise<void>}
-     */
-    private _writeMissingCopies;
     /**
      * Writes `llms.txt` into the build folder — the llmstxt.org index an answer
      * engine reads first — from the same registry, titles and URLs the sitemap is
@@ -1053,22 +666,6 @@ declare class Kiss {
      * @returns {any} the resolved model, or `{ error }` if there is no such id
      */
     getModelByID(id: string, data: BuildData): any;
-    /** @private */
-    private _replay;
-    /** @private */
-    private _requestReplay;
-    /** @private */
-    private _requestRebuild;
-    /** @private */
-    private _runRebuildQueue;
-    /** @private */
-    private _rebuild;
-    /** @private */
-    private _handleChange;
-    /** @private */
-    private _builtAssetPath;
-    /** @private */
-    private _reload;
     /**
      * Starts the file watcher (once). Only meaningful with `dev: true`, which
      * also starts the dev server. Started for you in dev mode.

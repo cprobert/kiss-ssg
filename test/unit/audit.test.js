@@ -379,7 +379,7 @@ afterEach(() => {
 })
 
 // A real build folder on disk, returned with forward slashes the way the
-// engine hands `_writeRoot` over.
+// engine hands `writeRoot(state)` over.
 function buildFolder(files = { '404.html': '<html></html>' }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kiss-audit-'))
   temps.push(dir)
@@ -1042,7 +1042,7 @@ describe('auditBuild — site-level checks', () => {
     for (const f of walked) expect(f.page).not.toContain('\\')
   })
 
-  // `_writeRoot` is the author's `folders.build` (plus a staging suffix), in
+  // `writeRoot(state)` is the author's `folders.build` (plus a staging suffix), in
   // whatever separators they wrote, and `reportedPath` strips the staging
   // prefix only when it matches that string exactly and is followed by `/`.
   // Rewriting the root's separators would break the match and leak the

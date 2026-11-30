@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+import { requestReplay } from '../../lib/rebuild.js'
 
 let site, kiss
 afterEach(async () => {
@@ -135,7 +137,7 @@ describe('generate: false', () => {
     kiss.watch({ entry: null })
 
     calls.length = 0
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
 
     expect(await site.exists('public/real.html')).toBe(true)
     expect(

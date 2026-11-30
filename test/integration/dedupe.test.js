@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 let site
 afterEach(async () => {
@@ -26,7 +27,7 @@ describe('duplicate pages', () => {
     await expect(kiss.complete()).rejects.toThrow(
       new RegExp(`${site.build}/about/index.html`),
     )
-    expect(kiss._stack).toHaveLength(2)
+    expect(stateOf(kiss).build.stack).toHaveLength(2)
   })
 
   it('reports the collision when two titles slugify to the same file', async () => {

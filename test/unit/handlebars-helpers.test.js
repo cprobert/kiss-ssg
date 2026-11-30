@@ -740,7 +740,7 @@ describe('asset', () => {
 })
 
 describe('link', () => {
-  // The registry as `Kiss._lookupPage` answers it, stubbed: a page is whatever
+  // The registry as `lookupPage` answers it, stubbed: a page is whatever
   // carries a `pageURL()`, which is the one thing the helper reads off it.
   const registry = (pages) => {
     const asked = []

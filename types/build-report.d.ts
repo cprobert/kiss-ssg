@@ -218,7 +218,7 @@ export function reportedView(view: string): string;
  * @param {number} [input.startedAt] `Date.now()` at construction
  * @param {number} [input.finishedAt] when the build settled. Defaults to now,
  * which is right for the settle itself and wrong for anything that re-derives
- * the report afterwards: `Kiss._refreshReport()` re-runs this when a watch
+ * the report afterwards: `refreshReport(state)` re-runs this when a watch
  * asset copy or a helpers reload changes the verdict, and without a fixed end
  * the duration would grow with the idle time of the session. Measured: a
  * seven-millisecond build reported as 1226ms after a 1.2s pause.
@@ -283,7 +283,7 @@ export function buildReport({ stack, failures, manifest, buildDir, stagingDir, m
  * The audit's summary lines, unindented: one per check that fired, naming up
  * to three of the paths it fired on, plus one for any checks the build did not
  * own its folder to run. Shared by `formatReport` and the build log
- * (`Kiss._runAudit`), so the two cannot word a finding differently.
+ * (`runAudit`), so the two cannot word a finding differently.
  *
  * @param {BuildAudit|null|undefined} audit with its paths already as they are to be shown
  * @returns {string[]} empty when no audit ran and when it found nothing

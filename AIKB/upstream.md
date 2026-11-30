@@ -184,8 +184,8 @@ Server, an editor, antivirus — waits silently for a minute before failing. An
 (measured 2026-09-28) and then failed with a bare `EPERM`. **What kiss does:**
 a cheap local guard, not a mechanism — the promotion's renames call
 `node:fs/promises` directly and retry for about 1.5 s themselves, then fail
-naming the folder and the likely holder (`Kiss._renameForPromote`,
-`AIKB/kiss.md`). Every other fs-extra call keeps graceful-fs's behaviour.
+naming the folder and the likely holder (`renameForPromote` in `lib/staging.js`,
+`AIKB/staging.md`). Every other fs-extra call keeps graceful-fs's behaviour.
 **Re-check:** read the `rename` wrapper in `node_modules/graceful-fs/polyfills.js`
 for the 60000 ms window; and on Windows, hold a file open inside a folder with
 `fs.openSync` and time `fs-extra`'s `rename` of it (`fs.watch` on the folder

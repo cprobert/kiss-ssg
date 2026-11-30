@@ -12,37 +12,40 @@ export function stagingSiblings(target: string): {
 };
 /**
  * The folder this build WRITES into: the staging sibling while one is active,
- * the author's folder otherwise.
+ * the author's folder otherwise. Config is never repointed at staging: what
+ * reads it (a `complete()` callback under check, a template rendering
+ * `{{config.folders.build}}`) saw the staging path when it was.
  *
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'>} state
  * @returns {string}
  */
-export function writeRoot(kiss: any): string;
+export function writeRoot(state: Pick<BuildState, "site" | "staging">): string;
 /**
  * `config` as a writer module (sitemap, llms, feed, redirects, robots) should
  * see it: `folders.build` is the write root. The same object as `config` when
  * nothing is staged, so the ordinary build allocates nothing.
  *
- * @param {any} kiss
- * @returns {any}
+ * @param {Pick<BuildState, 'site'|'staging'>} state
+ * @returns {import('./config.js').KissConfig}
  */
-export function writeConfig(kiss: any): any;
+export function writeConfig(state: Pick<BuildState, "site" | "staging">): import("./config.js").KissConfig;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'>} state
  */
-export function sweepStaleSiblings(kiss: any): void;
+export function sweepStaleSiblings(state: Pick<BuildState, "site" | "staging">): void;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'staging'>} state
+ * @param {string} target
+ * @param {string} [directory] what every path resolves against; then absolute
+ * @returns {string}
+ */
+export function stagedPath(state: Pick<BuildState, "staging">, target: string, directory?: string): string;
+/**
+ * @param {Pick<BuildState, 'staging'>} state
  * @param {string} target
  * @returns {string}
  */
-export function stagedPath(kiss: any, target: string): string;
-/**
- * @param {any} kiss
- * @param {any} target
- * @returns {any}
- */
-export function toReportedPath(kiss: any, target: any): any;
+export function toReportedPath(state: Pick<BuildState, "staging">, target: string): string;
 /**
  * A log message with every file under the staging folder written as the
  * report writes it: each path is found in any spelling a writer can produce
@@ -76,10 +79,10 @@ export function unstageText(text: string, stagingDir: string, buildDir: string):
  *
  * @template {object} L
  * @param {L} logger
- * @param {any} kiss
+ * @param {Pick<BuildState, 'staging'>} state
  * @returns {L}
  */
-export function stagingLogger<L extends unknown>(logger: L, kiss: any): L;
+export function stagingLogger<L extends unknown>(logger: L, state: Pick<BuildState, "staging">): L;
 /**
  * @param {string} from
  * @param {string} to
@@ -87,33 +90,34 @@ export function stagingLogger<L extends unknown>(logger: L, kiss: any): L;
  */
 export function renameForPromote(from: string, to: string, folder: string): Promise<void>;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'>} state
  * @param {string} old
  * @param {string} target
  */
-export function restorePrevious(kiss: any, old: string, target: string): Promise<void>;
+export function restorePrevious(state: Pick<BuildState, "site" | "staging">, old: string, target: string): Promise<void>;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'|'assets'|'build'>} state
  */
-export function promote(kiss: any): Promise<void>;
+export function promote(state: Pick<BuildState, "site" | "staging" | "assets" | "build">): Promise<void>;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'>} state
  * @param {string} staging
  * @param {string} target
  */
-export function swapIn(kiss: any, staging: string, target: string): Promise<void>;
+export function swapIn(state: Pick<BuildState, "site" | "staging">, staging: string, target: string): Promise<void>;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'staging'|'assets'>} state
  */
-export function discardStaging(kiss: any): Promise<void>;
+export function discardStaging(state: Pick<BuildState, "site" | "staging" | "assets">): Promise<void>;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'|'assets'>} state
  * @param {string} staging
  */
-export function abandonStaging(kiss: any, staging: string): Promise<void>;
+export function abandonStaging(state: Pick<BuildState, "site" | "assets">, staging: string): Promise<void>;
 /**
- * @param {any} kiss
+ * @param {Pick<BuildState, 'site'>} state
  * @param {string} staging
  * @param {string} which the adjective the warning uses for the folder
  */
-export function removeStaging(kiss: any, staging: string, which: string): Promise<void>;
+export function removeStaging(state: Pick<BuildState, "site">, staging: string, which: string): Promise<void>;
+export type BuildState = import("./build-state.js").BuildState;

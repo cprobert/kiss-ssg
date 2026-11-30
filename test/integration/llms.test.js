@@ -3,6 +3,7 @@ import fs from 'fs-extra'
 import Kiss, { utils } from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { watcherReady } from '../helpers/state.js'
 
 let site
 let kiss
@@ -180,7 +181,7 @@ describe('.llms()', () => {
     expect(await site.read('public/llms.txt')).toContain('/s1')
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/about.mjs',
       "export default () => ({ slug: 's2' })",

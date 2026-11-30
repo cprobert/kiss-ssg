@@ -6,6 +6,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   KEYS,
+  WATCHED,
+  aikbBytes,
+  sessionLogs,
   anyAnnotations,
   claudeMdBytes,
   compareBudgets,
@@ -129,6 +132,16 @@ describe('failureBoilerplate', () => {
   })
 })
 
+describe('aikbBytes and sessionLogs', () => {
+  it('sums the bytes of every file given', () => {
+    expect(aikbBytes([Buffer.from('é'), Buffer.from('ab')])).toBe(4)
+  })
+
+  it('counts the Markdown files among the names, nothing else', () => {
+    expect(sessionLogs(['a.md', 'b.md', 'notes.txt', 'c.md.bak'])).toBe(2)
+  })
+})
+
 describe('msPerPage', () => {
   const bench = {
     scenarios: {
@@ -166,9 +179,18 @@ describe('compareBudgets', () => {
       { coreLines: 10 },
       { coreLines: 10, msPerPage: null },
     )
-    expect(rows.map((r) => r.key)).toEqual(KEYS)
+    expect(rows.map((r) => r.key)).toEqual([...KEYS, ...WATCHED])
     expect(rows.find((r) => r.key === 'msPerPage').verdict).toBe('absent')
     expect(rows.find((r) => r.key === 'llmsTxtChars').verdict).toBe('absent')
+  })
+
+  it('gates the budgets and only watches the two documentation numbers', () => {
+    const rows = compareBudgets({ aikbBytes: 1 }, { aikbBytes: 2 })
+    const gated = Object.fromEntries(rows.map((r) => [r.key, r.gated]))
+    expect(WATCHED).toEqual(['aikbBytes', 'sessionLogs'])
+    for (const key of KEYS) expect(gated[key]).toBe(true)
+    for (const key of WATCHED) expect(gated[key]).toBe(false)
+    expect(rows.find((r) => r.key === 'aikbBytes').verdict).toBe('worse')
   })
 })
 
@@ -196,6 +218,11 @@ describe('measure and the command line, over a small repository', () => {
     put('examples/1/public/x.js', 'function reportBuildFailure() {}\n')
     put('starter/router.js', 'function reportBuildFailure() {}\n')
     put('planning/note.md', 'function reportBuildFailure')
+    put('AIKB/a.md', 'abcde')
+    put('AIKB/sub/b.md', 'é')
+    put('planning/sessions/2026-01-01-a.md', 'x')
+    put('planning/sessions/2026-01-02-b.md', 'y')
+    put('planning/sessions/README.txt', 'z')
     return dir
   }
 
@@ -211,6 +238,8 @@ describe('measure and the command line, over a small repository', () => {
       llmsTxtChars: 4,
       msPerPage: null,
       failureBoilerplate: 2,
+      aikbBytes: 7,
+      sessionLogs: 2,
     })
   })
 
@@ -263,6 +292,21 @@ describe('measure and the command line, over a small repository', () => {
     expect(worse.status).toBe(1)
     expect(worse.stdout).toMatch(/coreLines\s.*worse/)
     expect(run([]).status).toBe(0)
+  })
+
+  it('records the watched numbers, prints their growth, and never fails --check on it', () => {
+    repo()
+    run(['--record'])
+    const file = path.join(dir, 'planning', 'budgets.json')
+    const recorded = JSON.parse(fs.readFileSync(file, 'utf8'))
+    expect(recorded.aikbBytes).toBe(7)
+    expect(recorded.sessionLogs).toBe(2)
+    fs.writeFileSync(path.join(dir, 'AIKB', 'c.md'), 'more')
+    fs.writeFileSync(path.join(dir, 'planning', 'sessions', 'c.md'), 'more')
+    const grown = run(['--check'])
+    expect(grown.status).toBe(0)
+    expect(grown.stdout).toMatch(/aikbBytes\s+7\s+11\s+worse, not gated/)
+    expect(grown.stdout).toMatch(/sessionLogs\s+2\s+3\s+worse, not gated/)
   })
 
   it("reads msPerPage from --bench: the roadmap's 4,000-page scan, build phase", () => {

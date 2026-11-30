@@ -15,6 +15,8 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { rebuildSettled, stateOf } from '../helpers/state.js'
+import { replaySession, runRebuildQueue } from '../../lib/rebuild.js'
 import { readZipEntries } from '../helpers/zip.js'
 
 sharp.cache(false)
@@ -93,7 +95,9 @@ describe('{{image}} in a build', () => {
     expect(new Set(named).size).toBe(12)
     for (const file of new Set(named)) {
       expect(await site.exists(`public/${file}`)).toBe(true)
-      expect(kiss._outputs.kind(`${site.build}/${file}`)).toBe('generated')
+      expect(stateOf(kiss).assets.outputs.kind(`${site.build}/${file}`)).toBe(
+        'generated',
+      )
     }
     expect(variantsOnDisk()).toEqual(
       [...new Set(named)].map((f) => f.slice(4)).sort(),
@@ -180,10 +184,12 @@ describe('{{image}} in a build', () => {
     const before = variantsOnDisk()
     expect(before).toHaveLength(12)
     await site.touch('src/pages/index.hbs', PAGE('<p>no image</p>'))
-    await kiss._replay()
+    await replaySession(stateOf(kiss))
     expect(variantsOnDisk()).toEqual([])
     for (const file of before)
-      expect(kiss._outputs.kind(`${site.build}/img/${file}`)).toBeNull()
+      expect(
+        stateOf(kiss).assets.outputs.kind(`${site.build}/img/${file}`),
+      ).toBeNull()
   })
 
   it('fails the build naming the source and the pages when it cannot encode', async () => {
@@ -391,9 +397,12 @@ describe('{{image}} in dev', () => {
     await build({ dev: true })
     const other = await site.read('public/other.html')
     await photo('src/assets/img/hero.jpg', 600, 900)
-    kiss._pendingAssets.set(`${site.src}/assets/img/hero.jpg`, 'change')
-    await kiss._runRebuildQueue()
-    while (kiss._rebuildInFlight) await kiss._rebuildInFlight
+    stateOf(kiss).watch.pendingAssets.set(
+      `${site.src}/assets/img/hero.jpg`,
+      'change',
+    )
+    await runRebuildQueue(stateOf(kiss))
+    await rebuildSettled(kiss)
     expect(await site.read('public/index.html')).toContain(
       'width="600" height="900"',
     )

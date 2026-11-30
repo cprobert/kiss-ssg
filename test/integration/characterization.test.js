@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import Kiss from '../helpers/kiss.js'
 import fs from 'fs-extra'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 
 let site
 afterEach(async () => {
@@ -173,7 +174,7 @@ describe('pages()', () => {
       })
       .generate()
     await expect(kiss.complete()).resolves.toBeDefined()
-    const built = kiss._stack.map((entry) => entry.buildTo)
+    const built = stateOf(kiss).build.stack.map((entry) => entry.buildTo)
     expect(new Set(built).size).toBe(4)
     expect(built).toContain(`${site.build}/uber-uns.html`)
     expect(built).toContain(`${site.build}/notre-equipe.html`)

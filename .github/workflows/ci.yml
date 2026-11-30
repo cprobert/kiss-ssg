@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   gates:
-    name: gates (${{ matrix.os }})
+    name: gates (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     strategy:
       # Both legs always report. A Windows-only failure is the entire reason
@@ -27,6 +27,10 @@ jobs:
         # separators or file locking is platform-divergent by default, so the
         # gates run on both rather than on whichever machine closed the branch.
         os: [ubuntu-latest, windows-latest]
+        # The floor (.nvmrc, which `engines.node` states) and Node 24: sites
+        # run kiss on newer Node too, and the floor alone proves nothing about
+        # them (the operator's decision, 2026-11-29).
+        node: [floor, '24']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,7 +38,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .nvmrc
+          # An empty node-version falls back to the file; a set one wins.
+          node-version: ${{ matrix.node != 'floor' && matrix.node || '' }}
+          node-version-file: ${{ matrix.node == 'floor' && '.nvmrc' || '' }}
           cache: npm
       - run: npm ci
       # Chromium for the browser suite (test/browser/): the consent manager's

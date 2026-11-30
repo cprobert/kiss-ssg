@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
 import { rebuildEntries } from '../../lib/rebuild.js'
 
 let site
@@ -201,13 +202,13 @@ describe('config.transforms', () => {
         },
       },
     }).scan()
-    await Promise.all(kiss._promises)
-    const rebuilt = rebuildEntries(kiss, kiss._stack)
+    await Promise.all(stateOf(kiss).build.promises)
+    const rebuilt = rebuildEntries(stateOf(kiss), stateOf(kiss).build.stack)
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await site.exists('public/index.html')).toBe(false)
     open()
     await rebuilt
-    expect(kiss._failures).toEqual([])
+    expect(stateOf(kiss).failures.list).toEqual([])
     expect(await site.read('public/index.html')).toContain('<adoc>text</adoc>')
   })
 

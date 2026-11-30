@@ -16,6 +16,9 @@ import os from 'node:os'
 import Kiss from '../../lib/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+import { drain } from '../../lib/build-state.js'
+import { discardStaging } from '../../lib/staging.js'
 
 let site
 let kiss
@@ -153,8 +156,8 @@ describe('discarding a staging folder that will not go', () => {
   async function staged(logger = silentLogger) {
     site = await makeSite({ 'src/assets/file.txt': 'A' })
     kiss = new Kiss({ folders: site.folders, cleanBuild: 'atomic', logger })
-    await kiss._drain()
-    return kiss._stagingDir
+    await drain(stateOf(kiss))
+    return stateOf(kiss).staging.stagingDir
   }
   // Both spellings: the discard used to call fs.remove, and a test that
   // mocked only the new call would pass against the old code for nothing.
@@ -173,7 +176,7 @@ describe('discarding a staging folder that will not go', () => {
   it('removes with Node’s own retries for transient Windows errors', async () => {
     const staging = await staged()
     const rm = vi.spyOn(fs, 'rm')
-    await kiss._discardStaging()
+    await discardStaging(stateOf(kiss))
     expect(rm).toHaveBeenCalledWith(
       staging,
       expect.objectContaining({ recursive: true, force: true }),
@@ -185,16 +188,18 @@ describe('discarding a staging folder that will not go', () => {
   it('clears the output claims even when the folder cannot be removed', async () => {
     const staging = await staged()
     lockEverything()
-    expect(kiss._outputs.owner(`${staging}/file.txt`)).not.toBeNull()
-    await kiss._discardStaging()
-    expect(kiss._outputs.owner(`${staging}/file.txt`)).toBeNull()
+    expect(
+      stateOf(kiss).assets.outputs.owner(`${staging}/file.txt`),
+    ).not.toBeNull()
+    await discardStaging(stateOf(kiss))
+    expect(stateOf(kiss).assets.outputs.owner(`${staging}/file.txt`)).toBeNull()
   })
 
   it('warns once, naming the folder and what to do about it', async () => {
     const warn = vi.fn()
     const staging = await staged({ ...silentLogger, warn })
     lockEverything()
-    await kiss._discardStaging()
+    await discardStaging(stateOf(kiss))
     expect(warn).toHaveBeenCalledTimes(1)
     const [message] = warn.mock.calls[0]
     expect(message).toContain(staging)
@@ -219,7 +224,7 @@ describe('discarding a staging folder that will not go', () => {
   it('says nothing when the removal succeeds', async () => {
     const warn = vi.fn()
     await staged({ ...silentLogger, warn })
-    await kiss._discardStaging()
+    await discardStaging(stateOf(kiss))
     expect(warn).not.toHaveBeenCalled()
   })
 })

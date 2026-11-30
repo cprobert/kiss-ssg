@@ -6,6 +6,10 @@ import fs from 'fs-extra'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { makeSite } from '../helpers/site.js'
+import { extractReferences as extractLinks } from '../../lib/links.js'
+import { extractPageFacts } from '../../lib/audit.js'
+import { extractReferences as extractPackageReferences } from '../../lib/packages.js'
+import { extractIntegrity } from '../../lib/integrity.js'
 
 const make = (view, opts = {}) => {
   const page = new KissPage(view, {
@@ -350,6 +354,123 @@ describe('generate', () => {
     })
     await p.generate()
     expect(await site.read('public/t.html')).toBe('<i>T</i>')
+  })
+})
+
+// `describeOutput`: what the packager and the integrity check used to read
+// back from disk is parked on the page at the write, each with its own null
+// rule (lib/kiss-page.js, the `references` and `integrity` fields).
+describe('the facts parked at the write', () => {
+  let site
+  afterEach(async () => {
+    if (site) await site.cleanup()
+  })
+  const body =
+    '<a href="/next.html">n</a><img src="/i.png"><script src="/s.js" integrity="sha384-X"></script>'
+
+  it('parks references only for an .html page in a package', async () => {
+    site = await makeSite({})
+    const member = make(body, {
+      buildDir: site.build,
+      slug: 'm',
+      options: { package: 'a' },
+    })
+    await member.generate()
+    expect(member.references).toEqual({
+      needs: ['/i.png', '/s.js'],
+      anchors: ['/next.html'],
+      base: null,
+    })
+    const loose = make(body, { buildDir: site.build, slug: 'l' })
+    await loose.generate()
+    expect(loose.hash).not.toBeNull()
+    expect(loose.references).toBeNull()
+    const data = make(body, {
+      buildDir: site.build,
+      slug: 'd',
+      ext: 'json',
+      options: { package: 'a' },
+    })
+    await data.generate()
+    expect(data.hash).not.toBeNull()
+    expect(data.references).toBeNull()
+    expect(data.integrity).toBeNull()
+  })
+
+  it('parks integrity for every written .html page but not in dev', async () => {
+    site = await makeSite({})
+    const built = make(body, { buildDir: site.build, slug: 'b' })
+    await built.generate()
+    expect(built.integrity).toEqual([{ ref: '/s.js', integrity: 'sha384-X' }])
+    const dev = make(`<body>${body}</body>`, {
+      buildDir: site.build,
+      slug: 'v',
+      dev: true,
+      options: { package: 'a' },
+    })
+    await dev.generate()
+    expect(dev.hash).not.toBeNull()
+    expect(dev.integrity).toBeNull()
+    // Nor references: the packager does not run in dev either.
+    expect(dev.references).toBeNull()
+  })
+
+  it('clears both with the hash when a re-render fails', async () => {
+    site = await makeSite({})
+    const p = make(body, {
+      buildDir: site.build,
+      slug: 's',
+      options: { package: 'a' },
+    })
+    await p.generate()
+    expect(p.references).not.toBeNull()
+    expect(p.integrity).not.toBeNull()
+    p._path = '../../escaped'
+    await expect(p.generate()).rejects.toThrow(/build folder/)
+    expect(p.references).toBeNull()
+    expect(p.integrity).toBeNull()
+  })
+
+  it('describes the new bytes after replaceInOutput, all four facts', async () => {
+    site = await makeSite({})
+    // A document, so the audit reads it (`html: true`), and a title the
+    // replacement changes, so a stale audit fact cannot pass.
+    const p = make(
+      `<html><head><title>Old /s.js</title></head><body>${body}</body></html>`,
+      { buildDir: site.build, slug: 'r', options: { package: 'a' } },
+    )
+    await p.generate()
+    expect(p.audit.title).toBe('Old /s.js')
+    expect(await p.replaceInOutput('/s.js', '/t.js')).toBe(true)
+    const html = await fs.readFile(p.outputPath, 'utf8')
+    expect(html).toContain('/t.js')
+    expect(p.audit.title).toBe('Old /t.js')
+    expect(p.links).toEqual(extractLinks(html))
+    expect(p.audit).toEqual(extractPageFacts(html, p.outputPath))
+    expect(p.references).toEqual(extractPackageReferences(html))
+    expect(p.integrity).toEqual(extractIntegrity(html))
+    expect(p.integrity).toEqual([{ ref: '/t.js', integrity: 'sha384-X' }])
+  })
+
+  // The write encodes a lone surrogate as U+FFFD, and a read gives U+FFFD
+  // back, so the two facts that replace a read are taken from that round
+  // trip, not from the string as rendered.
+  it('matches what the extractors find in the file read back, with a lone surrogate', async () => {
+    site = await makeSite({})
+    const p = make(
+      '<a href="/x{{model.u}}.html">a</a><script src="/s{{model.u}}.js" integrity="sha384-{{model.u}}"></script>',
+      {
+        buildDir: site.build,
+        slug: 'u',
+        options: { package: 'a', model: { u: '\ud800' } },
+      },
+    )
+    await p.generate()
+    const read = await fs.readFile(p.outputPath, 'utf8')
+    expect(read).toContain('/x�.html')
+    expect(p.references).toEqual(extractPackageReferences(read))
+    expect(p.integrity).toEqual(extractIntegrity(read))
+    expect(p.integrity).toEqual([{ ref: '/s�.js', integrity: 'sha384-�' }])
   })
 })
 

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import crypto from 'node:crypto'
 import {
   checkIntegrity,
+  extractIntegrity,
   matchesIntegrity,
   parseIntegrity,
 } from '../../lib/integrity.js'
@@ -56,13 +57,35 @@ describe('matchesIntegrity', () => {
   })
 })
 
+describe('extractIntegrity', () => {
+  it('pairs each script src and link href with its integrity, in document order, duplicates kept', () => {
+    expect(
+      extractIntegrity(
+        [
+          '<link rel="stylesheet" href="/a.css" integrity="sha384-A">',
+          `<script src='/b.js?x=1&amp;y=2' integrity="sha256-B"></script>`,
+          '<script src="/no-integrity.js"></script>',
+          '<script integrity="sha256-C"></script>',
+          '<!-- <script src="/c.js" integrity="sha256-C"></script> -->',
+          '<link rel="stylesheet" href="/a.css" integrity="sha384-A">',
+        ].join(''),
+      ),
+    ).toEqual([
+      { ref: '/a.css', integrity: 'sha384-A' },
+      { ref: '/b.js?x=1&y=2', integrity: 'sha256-B' },
+      { ref: '/a.css', integrity: 'sha384-A' },
+    ])
+  })
+})
+
 describe('checkIntegrity', () => {
   const original = 'function hello () {\n  return 1\n}\n'
   const minified = 'function hello(){return 1}'
   const files = { 'js/vendor.js': minified, 'js/ok.js': original }
+  // The page's pairs as `KissPage` parks them at the write.
   const run = (html) =>
     checkIntegrity({
-      pages: [{ buildTo: 'public/index.html', html }],
+      pages: [{ buildTo: 'public/index.html', refs: extractIntegrity(html) }],
       buildDir: 'public',
       read: (file) => {
         const rel = file.replaceAll('\\', '/').replace(/^public\//, '')

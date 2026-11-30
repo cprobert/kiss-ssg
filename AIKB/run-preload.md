@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-The first module of a site's script when a command runs it. `kiss-ssg build` and its siblings start the script as `node --import <this file>?run=<encoded JSON> <script> [args…]`, so this runs before the script's first line and the engine knows its mode before `_setupFolders()` empties a folder. It stores the request and takes ownership of an uncaught build failure. Importing it does the work; the parts that decide are exported.
+The first module of a site's script when a command runs it. `kiss-ssg build` and its siblings start the script as `node --import <this file>?run=<encoded JSON> <script> [args…]`, so this runs before the script's first line and the engine knows its mode before `setupFolders()` empties a folder. It stores the request and takes ownership of an uncaught build failure. Importing it does the work; the parts that decide are exported.
 
 ## Public interface
 

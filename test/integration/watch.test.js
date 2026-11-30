@@ -17,6 +17,16 @@ vi.mock('../../lib/dev-server.js', () => ({
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
+import { stateOf, watcherReady } from '../helpers/state.js'
+import {
+  handleChange,
+  rebuildEntries,
+  requestRebuild,
+  requestReplay,
+  runRebuildQueue,
+} from '../../lib/rebuild.js'
+import { discardStaging } from '../../lib/staging.js'
+import { drain } from '../../lib/build-state.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -27,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // `close()` uses) — awaiting it once the sweep has visibly started puts every
 // later assertion after the whole replay.
 const rebuildSettled = async () => {
-  while (kiss._rebuildInFlight) await kiss._rebuildInFlight
+  while (stateOf(kiss).watch.inFlight) await stateOf(kiss).watch.inFlight
 }
 
 // A silent logger that records every call made once `afterClose.on` is set, so
@@ -82,19 +92,33 @@ describe('review regressions', () => {
     await kiss.complete()
   }
   const event = async (file, type = 'change') => {
-    kiss._pendingAssets.set(`${site.src}/assets/${file}`, type)
-    await kiss._runRebuildQueue()
+    stateOf(kiss).watch.pendingAssets.set(`${site.src}/assets/${file}`, type)
+    await runRebuildQueue(stateOf(kiss))
     await rebuildSettled()
   }
+  // `reload` passes its argument straight to the dev server's `refresh`, so a
+  // stand-in server records every live reload a rebuild asks for. These
+  // instances are not in dev mode, so nothing else sets the server.
+  const spyReload = () => {
+    const refresh = vi.fn()
+    stateOf(kiss).watch.devServer = { refresh, close: async () => {} }
+    return refresh
+  }
+  // A scoped re-render is each stack entry's `generate`, spied once the first
+  // build has settled.
+  const spyRender = () =>
+    stateOf(kiss).build.stack.map((entry) => vi.spyOn(entry.page, 'generate'))
+  const renders = (spies) =>
+    spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0)
 
   it('round five: links are rechecked after a restoration copies newly added assets', async () => {
     await start({ 'src/pages/old.hbs': 'PAGE', 'extra/old.html': 'ASSET' })
     kiss.copyAssets(`${site.root}/extra`, site.build)
-    await kiss._assetQueue
+    await stateOf(kiss).build.assetQueue
     await site.touch('extra/new.txt', 'NEW')
     await site.touch('src/pages/index.hbs', '<a href="/new.txt">New</a>')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await fs.unlink(`${site.src}/pages/old.hbs`)
     await waitFor(async () => await site.exists('public/new.txt'))
     await rebuildSettled()
@@ -119,7 +143,7 @@ describe('review regressions', () => {
     )
     expect(kiss.report().links.broken).toEqual([])
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     logger.info.mockClear()
     logger.notice.mockClear()
     await fs.unlink(`${site.src}/pages/old.hbs`)
@@ -145,7 +169,7 @@ describe('review regressions', () => {
     await fs.unlink(`${site.src}/pages/old.hbs`)
     await site.touch('src/pages/index.hbs', '{{missingHelper "value"}}')
     await site.touch('src/assets/old.html', 'ASSET')
-    kiss._pendingReplay = true
+    stateOf(kiss).watch.pendingReplay = true
     await event('old.html', 'add')
     expect(await site.read('public/old.html')).toBe('ASSET')
     expect(kiss.report().ok).toBe(false)
@@ -158,14 +182,14 @@ describe('review regressions', () => {
     async (broken) => {
       await start({ 'src/pages/old.hbs': 'PAGE', 'extra/old.html': 'ASSET' })
       kiss.copyAssets(`${site.root}/extra`, site.build)
-      await kiss._assetQueue
+      await stateOf(kiss).build.assetQueue
       expect(await site.read('public/old.html')).toBe('PAGE')
       await fs.unlink(`${site.src}/pages/old.hbs`)
       if (broken)
         await site.touch('src/pages/index.hbs', '{{missingHelper "value"}}')
-      await kiss._requestReplay()
+      await requestReplay(stateOf(kiss))
       expect(await site.read('public/old.html')).toBe('ASSET')
-      expect(kiss._assetManifest.lookup('old.html')).toBe('old.html')
+      expect(stateOf(kiss).assets.manifest.lookup('old.html')).toBe('old.html')
       expect(kiss.report().outputs.collisions).toEqual([])
       expect(kiss.report().ok).toBe(!broken)
     },
@@ -175,7 +199,7 @@ describe('review regressions', () => {
     await start({ 'src/assets/old.html': 'ASSET', 'src/pages/old.hbs': 'PAGE' })
     expect(await site.read('public/old.html')).toBe('PAGE')
     await fs.unlink(`${site.src}/pages/old.hbs`)
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
     expect(await site.read('public/old.html')).toBe('ASSET')
     expect(kiss.report().outputs.collisions).toEqual([])
   })
@@ -195,14 +219,16 @@ describe('review regressions', () => {
         .scan()
         .generate()
       await kiss.complete()
-      const owner = kiss._outputs.owner(`${site.build}/file.txt`)
-      const reload = vi.spyOn(kiss, '_reload')
+      const owner = stateOf(kiss).assets.outputs.owner(`${site.build}/file.txt`)
+      const reload = spyReload()
       await fs.ensureDir(`${site.root}/elsewhere`)
       process.chdir(`${site.root}/elsewhere`)
       await site.touch('src/assets/file.txt', 'SECOND')
       await event('file.txt')
       expect(await site.read('public/file.txt')).toBe('SECOND')
-      expect(kiss._outputs.owner(`${site.build}/file.txt`)).toBe(owner)
+      expect(stateOf(kiss).assets.outputs.owner(`${site.build}/file.txt`)).toBe(
+        owner,
+      )
       expect(reload.mock.calls.at(-1)[0]).toBe(
         path.resolve(site.build, 'file.txt'),
       )
@@ -231,33 +257,33 @@ describe('review regressions', () => {
       },
       { assets: { hash: true } },
     )
-    const old = kiss._assetManifest.lookup('main.css')
+    const old = stateOf(kiss).assets.manifest.lookup('main.css')
     const html = await site.read('public/index.html')
     await site.touch('src/assets/main.scss', 'body { color:')
     await event('main.scss')
-    expect(kiss._assetManifest.lookup('main.css')).toBe(old)
+    expect(stateOf(kiss).assets.manifest.lookup('main.css')).toBe(old)
     expect(await site.exists(`public/${old}`)).toBe(true)
     expect(await site.read('public/index.html')).toBe(html)
     expect(kiss.report().failures).toHaveLength(1)
     expect(kiss.report().failures[0].view).toMatch(/^<sass:/)
     await site.touch('src/assets/main.scss', 'body { color: blue; }')
     await event('main.scss')
-    const next = kiss._assetManifest.lookup('main.css')
+    const next = stateOf(kiss).assets.manifest.lookup('main.css')
     expect(next).not.toBe(old)
     expect(kiss.report().ok).toBe(true)
     expect(await site.exists(`public/${old}`)).toBe(false)
     await fs.unlink(`${site.src}/assets/main.scss`)
     await event('main.scss', 'unlink')
-    expect(kiss._assetManifest.lookup('main.css')).toBeNull()
+    expect(stateOf(kiss).assets.manifest.lookup('main.css')).toBeNull()
     expect(await site.exists(`public/${next}`)).toBe(false)
   })
 
   it('round three: standing collisions survive replay and disappear when the source is removed', async () => {
     await start({ 'src/assets/robots.txt': 'STATIC' }, {}, (k) => k.robots())
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
     expect(kiss.report().outputs.collisions).toHaveLength(1)
     await fs.unlink(`${site.src}/assets/robots.txt`)
-    kiss._pendingReplay = true
+    stateOf(kiss).watch.pendingReplay = true
     await event('robots.txt', 'unlink')
     expect(kiss.report().outputs.collisions).toEqual([])
     expect(await site.read('public/robots.txt')).toContain('User-agent:')
@@ -271,16 +297,16 @@ describe('review regressions', () => {
     })
     expect(await site.read('public/shared.html')).toContain('PAGE')
     await fs.move(`${site.src}/pages/a.hbs`, `${site.src}/pages/b.hbs`)
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
     expect(await site.read('public/shared.html')).toContain('PAGE')
     expect(kiss.report().outputs.collisions).toEqual([])
   })
 
   it('round three: repeated watch copies do not retain settled promises', async () => {
     await start({ 'src/assets/a.txt': 'A' })
-    const count = kiss._promises.length
+    const count = stateOf(kiss).build.promises.length
     for (let i = 0; i < 6; i++) await event('a.txt')
-    expect(kiss._promises).toHaveLength(count)
+    expect(stateOf(kiss).build.promises).toHaveLength(count)
   })
 
   it('round three: page writes and orphan cleanup keep their registered paths across chdir', async () => {
@@ -297,11 +323,15 @@ describe('review regressions', () => {
       kiss.generate()
       await kiss.complete()
       expect(await site.read('public/index.html')).toBe('PAGE')
-      expect(kiss._outputs.kind(`${site.build}/index.html`)).toBe('page')
+      expect(
+        stateOf(kiss).assets.outputs.kind(`${site.build}/index.html`),
+      ).toBe('page')
       await fs.unlink(`${site.src}/pages/index.hbs`)
-      await kiss._requestReplay()
+      await requestReplay(stateOf(kiss))
       expect(await site.exists('public/index.html')).toBe(false)
-      expect(kiss._outputs.owner(`${site.build}/index.html`)).toBeNull()
+      expect(
+        stateOf(kiss).assets.outputs.owner(`${site.build}/index.html`),
+      ).toBeNull()
     } finally {
       process.chdir(cwd)
     }
@@ -314,19 +344,24 @@ describe('review regressions', () => {
       cleanBuild: 'atomic',
       logger: tracing,
     })
-    await kiss._assetQueue
-    const staging = kiss._stagingDir
+    // One turn first: with no call after `new Kiss()`, the start (and so the
+    // default copy) is queued as a microtask, not run by the constructor.
+    await null
+    await stateOf(kiss).build.assetQueue
+    const staging = stateOf(kiss).staging.stagingDir
     // fs.rm, not fs.remove: the discard removes with Node's own retries now,
     // and a spy on the old call would let this test pass without running.
     const rm = fs.rm.bind(fs)
     const spy = vi.spyOn(fs, 'rm').mockImplementation(async (file, options) => {
       await rm(file, options)
-      if (file === staging) kiss._stagingDir = null
+      if (file === staging) stateOf(kiss).staging.stagingDir = null
     })
     try {
-      await kiss._discardStaging()
+      await discardStaging(stateOf(kiss))
       expect(spy).toHaveBeenCalledWith(staging, expect.anything())
-      expect(kiss._outputs.owner(`${staging}/file.txt`)).toBeNull()
+      expect(
+        stateOf(kiss).assets.outputs.owner(`${staging}/file.txt`),
+      ).toBeNull()
     } finally {
       spy.mockRestore()
     }
@@ -336,7 +371,7 @@ describe('review regressions', () => {
     await start({ 'src/assets/robots.txt': 'STATIC' }, {}, (k) => k.robots())
     const info = vi.fn()
     kiss.logger.info = info
-    kiss._pendingReplay = true
+    stateOf(kiss).watch.pendingReplay = true
     await event('robots.txt')
     expect(
       info.mock.calls.filter(([message]) =>
@@ -404,10 +439,10 @@ describe('review regressions', () => {
       },
       { assets: { hash: true } },
     )
-    const render = vi.spyOn(kiss, '_rebuild')
-    const reload = vi.spyOn(kiss, '_reload')
+    const render = spyRender()
+    const reload = spyReload()
     await event('a.scss')
-    expect(render).not.toHaveBeenCalled()
+    expect(renders(render)).toBe(0)
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -415,7 +450,7 @@ describe('review regressions', () => {
     await start({ 'src/pages/old.hbs': 'PAGE' })
     await fs.unlink(`${site.src}/pages/old.hbs`)
     await site.touch('src/assets/old.html', 'ASSET')
-    kiss._pendingReplay = true
+    stateOf(kiss).watch.pendingReplay = true
     await event('old.html', 'add')
     expect(await site.read('public/old.html')).toBe('ASSET')
   })
@@ -432,26 +467,26 @@ describe('review regressions', () => {
     })
       .scan()
       .generate()
-    // Wait the way the engine does before it discards: `_drain()`, not
-    // `_promises`. generate()'s renders are on `_generating`, so the old wait
+    // Wait the way the engine does before it discards: `drain()`, not
+    // `build.promises`. generate()'s renders are on `build.generating`, so the old wait
     // returned with the page write still in flight about one run in four on
     // Windows; the write landed in the folder mid-removal, fs.remove failed
-    // with ENOTEMPTY, and _discardStaging swallows that before clearing claims.
-    await kiss._drain()
-    const file = `${kiss._stagingDir}/file.txt`
-    expect(kiss._outputs.owner(file)).not.toBeNull()
-    await kiss._discardStaging()
-    expect(kiss._outputs.owner(file)).toBeNull()
+    // with ENOTEMPTY, and discardStaging swallows that before clearing claims.
+    await drain(stateOf(kiss))
+    const file = `${stateOf(kiss).staging.stagingDir}/file.txt`
+    expect(stateOf(kiss).assets.outputs.owner(file)).not.toBeNull()
+    await discardStaging(stateOf(kiss))
+    expect(stateOf(kiss).assets.outputs.owner(file)).toBeNull()
   })
 
   it('keeps image edits on the asset fast path with hashing enabled', async () => {
     await start({ 'src/assets/logo.png': 'image' }, { assets: { hash: true } })
-    const render = vi.spyOn(kiss, '_rebuild')
-    const reload = vi.spyOn(kiss, '_reload')
+    const render = spyRender()
+    const reload = spyReload()
     await site.touch('src/assets/logo.png', 'new image')
     await event('logo.png')
     expect(await site.read('public/logo.png')).toBe('new image')
-    expect(render).not.toHaveBeenCalled()
+    expect(renders(render)).toBe(0)
     expect(reload.mock.calls.at(-1)[0].replace(/\\/g, '/')).toBe(
       `${site.build}/logo.png`,
     )
@@ -459,7 +494,7 @@ describe('review regressions', () => {
 
   it('swaps a single changed Sass output without reloading the page', async () => {
     await start({ 'src/assets/main.scss': 'body { color: red; }' })
-    const reload = vi.spyOn(kiss, '_reload')
+    const reload = spyReload()
     await site.touch('src/assets/main.scss', 'body { color: blue; }')
     await event('main.scss')
     expect(await site.read('public/main.css')).toContain('blue')
@@ -553,13 +588,15 @@ describe('review regressions', () => {
       { 'src/assets/css/main.css': 'body { color: red; }' },
       { assets: { hash: true } },
     )
-    const render = vi.spyOn(kiss, '_rebuild')
+    const render = spyRender()
     await event('css/main.css')
-    expect(render).not.toHaveBeenCalled()
+    expect(renders(render)).toBe(0)
     await fs.remove(`${site.src}/assets/css`)
     await event('css', 'unlinkDir')
-    expect(render).toHaveBeenCalledTimes(1)
-    expect(kiss._assetManifest.lookup('css/main.css')).toBeNull()
+    // One re-render of the whole stack: each page once.
+    expect(renders(render)).toBe(render.length)
+    expect(render.length).toBeGreaterThan(0)
+    expect(stateOf(kiss).assets.manifest.lookup('css/main.css')).toBeNull()
   })
 
   it('uses a full refresh when a Sass partial changes multiple outputs', async () => {
@@ -568,7 +605,7 @@ describe('review regressions', () => {
       'src/assets/a.scss': '@use "theme"; a { color: theme.$color; }',
       'src/assets/b.scss': '@use "theme"; b { color: theme.$color; }',
     })
-    const reload = vi.spyOn(kiss, '_reload')
+    const reload = spyReload()
     await site.touch('src/assets/_theme.scss', '$color: blue;')
     await event('_theme.scss')
     expect(await site.read('public/a.css')).toContain('blue')
@@ -588,7 +625,7 @@ describe('review regressions', () => {
   it('releases removed page ownership so a later asset can use that path', async () => {
     await start({ 'src/pages/old.hbs': 'OLD' })
     await fs.unlink(`${site.src}/pages/old.hbs`)
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
     await rebuildSettled()
     await site.touch('src/assets/old.html', 'ASSET')
     await event('old.html', 'add')
@@ -609,10 +646,17 @@ describe('review regressions', () => {
 
   it('protects a build report written into the output folder', async () => {
     try {
-      await start({ 'src/assets/report.jsonl': '' }, {}, (k) => {
-        vi.stubEnv('KISS_REPORT', `${site.build}/report.jsonl`)
-        return k
+      // Stubbed before `new Kiss()`: a build answers to the run request it
+      // was made under (`site.run`), read once at construction.
+      site = await makeSite({
+        'src/pages/index.hbs': 'PAGE',
+        'src/assets/report.jsonl': '',
       })
+      vi.stubEnv('KISS_REPORT', `${site.build}/report.jsonl`)
+      kiss = new Kiss({ folders: site.folders, logger: tracing })
+        .scan()
+        .generate()
+      await kiss.complete()
       const report = await site.read('public/report.jsonl')
       expect(JSON.parse(report).ok).toBe(true)
       await fs.unlink(`${site.src}/assets/report.jsonl`)
@@ -631,7 +675,7 @@ describe('watch filesystem reconciliation', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
   }
 
   it('copies new assets, removes renamed/deleted outputs and preserves unrelated files', async () => {
@@ -753,7 +797,7 @@ describe('watch filesystem reconciliation', () => {
       site.touch('src/pages/index.hbs', 'two {{asset "style.css"}}'),
     ])
     await waitFor(async () => {
-      const name = kiss._assetManifest.lookup('style.css')
+      const name = stateOf(kiss).assets.manifest.lookup('style.css')
       return (
         (await site.read('public/index.html')) === `two ${name}` &&
         (await site.read(`public/${name}`)).includes('blue')
@@ -773,12 +817,14 @@ describe('watch filesystem reconciliation', () => {
     })
     await start({ dev: true, assets: { hash: true } })
     const before = await site.read('public/index.html')
-    const oldAsset = kiss._assetManifest.lookup('main.css')
+    const oldAsset = stateOf(kiss).assets.manifest.lookup('main.css')
     await site.touch('src/assets/_theme.scss', '$color: blue;')
     await waitFor(async () => (await site.read('public/index.html')) !== before)
     expect(await site.exists(`public/${oldAsset}`)).toBe(false)
     await fs.remove(`${site.src}/assets/main.scss`)
-    await waitFor(() => kiss._assetManifest.lookup('main.css') === null)
+    await waitFor(
+      () => stateOf(kiss).assets.manifest.lookup('main.css') === null,
+    )
     await rebuildSettled()
     expect(
       (await fs.readdir(site.build)).filter((p) => p.endsWith('.css')),
@@ -796,7 +842,7 @@ afterEach(async (context) => {
 })
 
 describe('watch()', () => {
-  // Every folder test in `_handleChange` resolves both sides but one, which
+  // Every folder test in `handleChange` resolves both sides but one, which
   // compared two path SPELLINGS. `folders` derives the six from `src` so they
   // normally share a form — but either can be given explicitly, and a site
   // naming `src` relatively and `pages` absolutely made the page test false
@@ -817,18 +863,15 @@ describe('watch()', () => {
         .generate()
       await kiss.complete()
 
-      const calls = []
-      kiss._requestRebuild = (entries) => {
-        calls.push(['scoped', entries.length])
-        return Promise.resolve()
-      }
-      kiss._requestReplay = () => {
-        calls.push(['replay'])
-        return Promise.resolve()
-      }
+      // Closing, so the queue starts nothing and the request stays in the
+      // pending slot to be read.
+      const state = stateOf(kiss)
+      state.lifecycle.closing = true
       // What the watcher emits for `folders.src`: a path in src's own form.
-      kiss._handleChange('change', 'src/pages/index.hbs')
-      expect(calls).toEqual([['scoped', 1]])
+      handleChange(state, 'change', 'src/pages/index.hbs')
+      expect(state.watch.pendingReplay).toBe(false)
+      expect([...state.watch.pendingTargets]).toEqual([state.build.stack[0]])
+      expect(state.build.stack).toHaveLength(1)
     } finally {
       process.chdir(cwd)
     }
@@ -841,7 +884,7 @@ describe('watch()', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/pages/index.hbs', 'v2')
     await waitFor(async () => (await site.read('public/index.html')) === 'v2')
   })
@@ -857,7 +900,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('one')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/index.js',
       "module.exports = () => ({ title: 'two' })",
@@ -876,7 +919,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/about.html')).toBe('a1')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/about.mjs',
       "export default () => ({ title: 'a2' })",
@@ -895,7 +938,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('m1')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/models/index.json', '{ "title": "m2" }')
     await waitFor(async () => (await site.read('public/index.html')) === 'm2')
   })
@@ -915,7 +958,7 @@ describe('watch()', () => {
     kiss = new Kiss({ folders: site.folders, logger }).scan().generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/helpers/greet.js', "export const WORD = 'two'")
     await waitFor(() =>
       logger.notice.mock.calls.some(([m]) => /restart/i.test(String(m))),
@@ -931,7 +974,7 @@ describe('watch()', () => {
     kiss = new Kiss({ folders: site.folders, logger }).scan().generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/models/index.json', '{ "title": "m2" }')
     await waitFor(async () => (await site.read('public/index.html')) === 'm2')
     expect(
@@ -958,7 +1001,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('ONE')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/data/business.json', '{ "tel": "TWO" }')
     await waitFor(async () => (await site.read('public/index.html')) === 'TWO')
     expect(
@@ -978,7 +1021,7 @@ describe('watch()', () => {
     kiss = new Kiss({ folders: site.folders, logger }).scan().generate()
     await kiss.complete()
     kiss.watch({ entry: `${site.root}/router.js` })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('router.js', '// the build script, edited')
     await waitFor(() =>
       logger.notice.mock.calls.some(([m]) => /restart/i.test(String(m))),
@@ -1005,7 +1048,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('ONE-hi')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'helpers/index.js',
       "export function registerHelpers(kiss) { kiss.handlebars.registerHelper('shout', (s) => 'TWO-' + s) }",
@@ -1030,7 +1073,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(kiss.handlebars.helpers.shout).toBeUndefined()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await site.touch(
       'helpers/index.js',
@@ -1057,13 +1100,13 @@ describe('watch()', () => {
     await kiss.complete()
     expect(typeof kiss.handlebars.helpers.shout).toBe('function')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await fs.remove(`${site.root}/helpers/index.js`)
     await waitFor(() => kiss.handlebars.helpers.shout === undefined)
   })
 
-  // `_failures` is cleared by `_replay()` and by nothing else, and a helpers
+  // `failures.list` is cleared by a replay and by nothing else, and a helpers
   // reload is a scoped rebuild rather than a replay — so a broken save left a
   // `<site helpers>` entry in `report()` for the rest of the session, long
   // after the file was fixed. A stale failure is worse than none: it is the
@@ -1082,17 +1125,19 @@ describe('watch()', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await site.touch('helpers/index.js', "throw new Error('broken save')")
-    await waitFor(() => kiss._failures.some((f) => f.view === '<site helpers>'))
+    await waitFor(() =>
+      kiss.report().failures.some((f) => f.view === '<site helpers>'),
+    )
     await site.touch(
       'helpers/index.js',
       "export function registerHelpers(kiss) { kiss.handlebars.registerHelper('shout', (s) => 'TWO-' + s) }",
     )
     await waitFor(async () => (await site.read('public/index.html')) === 'ok')
     await waitFor(
-      () => !kiss._failures.some((f) => f.view === '<site helpers>'),
+      () => !kiss.report().failures.some((f) => f.view === '<site helpers>'),
     )
   })
 
@@ -1114,7 +1159,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(typeof kiss.handlebars.helpers.gone).toBe('function')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await site.touch(
       'helpers/index.js',
@@ -1146,11 +1191,13 @@ describe('watch()', () => {
     await kiss.complete()
 
     let release
-    kiss._helpersReady = new Promise((r) => {
+    stateOf(kiss).render.helpersReady = new Promise((r) => {
       release = r
     })
     let rendered = false
-    const run = kiss._rebuild([...kiss._stack]).then(() => {
+    const run = rebuildEntries(stateOf(kiss), [
+      ...stateOf(kiss).build.stack,
+    ]).then(() => {
       rendered = true
     })
     await sleep(60)
@@ -1163,7 +1210,7 @@ describe('watch()', () => {
   // A data file beside the helpers is not a stuck module: whatever helper
   // reads it reads it at RENDER time, so re-rendering picks the edit up. The
   // restart notice fired for it anyway — the same lie in reverse that this
-  // branch already had to correct once in `_handleChange`, made again one
+  // branch already had to correct once in `handleChange`, made again one
   // dispatch over.
   it('re-renders for a data file beside the helpers instead of asking for a restart', async () => {
     const notices = []
@@ -1200,7 +1247,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('ONE')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await site.touch('helpers/labels.json', JSON.stringify({ label: 'TWO' }))
     await waitFor(async () => (await site.read('public/index.html')) === 'TWO')
@@ -1235,7 +1282,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('ONE-hi')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await site.touch('helpers/index.mjs', "export const WORD = 'TWO'")
     await waitFor(() => notices.some((n) => /restart/i.test(n)))
@@ -1263,7 +1310,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('JS-hi')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await fs.remove(`${site.root}/helpers/index.js`)
     await waitFor(
@@ -1313,7 +1360,7 @@ describe('watch()', () => {
       await kiss.complete()
       expect(await site.read('public/index.html')).toBe('P1|M1|C1')
       kiss.watch({ entry: null })
-      await kiss._watcher.ready
+      await watcherReady(kiss)
 
       // A page edit is the scoped path; a partial edit is the graph path; a
       // model and a controller edit each force a replay. All four have to
@@ -1395,7 +1442,7 @@ describe('watch()', () => {
       await kiss.complete()
       expect(await site.read('public/index.html')).toBe('ONE-hi')
       kiss.watch({ entry: null })
-      await kiss._watcher.ready
+      await watcherReady(kiss)
 
       await site.touch(
         'helpers/index.js',
@@ -1434,7 +1481,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('ONE-hi')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await site.touch('helpers/format.js', "export const PREFIX = 'TWO-'")
     await waitFor(() =>
@@ -1463,7 +1510,7 @@ describe('watch()', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/helpers/index.js',
       "export function registerHelpers(kiss) { kiss.handlebars.registerHelper('shout', (s) => 'TWO-' + s) }",
@@ -1478,7 +1525,7 @@ describe('watch()', () => {
 
   it('coalesces overlapping rebuild requests onto the newest edit', async () => {
     // A slow model keeps the first replay in flight while the second is
-    // requested: without coalescing the second resets _stack under the first,
+    // requested: without coalescing the second resets build.stack under the first,
     // whose pending page then wins the buildTo dedupe and strands stale output.
     let payload = { title: 'm1' }
     vi.stubGlobal('fetch', async () => {
@@ -1494,18 +1541,18 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('m1')
 
-    const a = kiss._requestReplay()
+    const a = requestReplay(stateOf(kiss))
     await sleep(50) // the first replay is now mid-fetch
     payload = { title: 'm2' }
-    const b = kiss._requestReplay()
+    const b = requestReplay(stateOf(kiss))
     expect(b).toBe(a) // the second request collapsed onto the in-flight one
     await Promise.all([a, b])
     // The queued follow-up replay is not chained into the returned promise.
     await waitFor(async () => (await site.read('public/index.html')) === 'm2')
     await sleep(50)
 
-    expect(kiss._stack).toHaveLength(1)
-    expect(kiss._stack[0].runCount).toBe(1)
+    expect(stateOf(kiss).build.stack).toHaveLength(1)
+    expect(stateOf(kiss).build.stack[0].runCount).toBe(1)
     expect(logger.error).not.toHaveBeenCalledWith(
       'Page already processed',
       expect.anything(),
@@ -1513,7 +1560,7 @@ describe('watch()', () => {
   })
 
   it('waits for an in-flight build before replaying', async () => {
-    // A replay that resets _stack while the first build's page chain is still
+    // A replay that resets build.stack while the first build's page chain is still
     // pending lets that stale chain fill the new stack, so the replay's own
     // page loses the buildTo dedupe and the old model's output survives.
     let version = 'v1'
@@ -1529,14 +1576,14 @@ describe('watch()', () => {
       .generate() // deliberately not awaited: the first build is still running
 
     version = 'v2'
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
 
     await waitFor(
       async () =>
         (await site.exists('public/index.html')) &&
         (await site.read('public/index.html')) === 'v2',
     )
-    expect(kiss._stack).toHaveLength(1)
+    expect(stateOf(kiss).build.stack).toHaveLength(1)
     expect(logger.error).not.toHaveBeenCalledWith(
       'Page already processed',
       expect.anything(),
@@ -1557,7 +1604,7 @@ describe('watch()', () => {
     expect(await site.exists('public/item-2.html')).toBe(true)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await fs.remove(`${site.src}/models/team/b.json`)
 
     await waitFor(async () => !(await site.exists('public/item-2.html')))
@@ -1584,7 +1631,7 @@ describe('watch()', () => {
     expect(await site.exists('public/item-2.json')).toBe(true)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await fs.remove(`${site.src}/models/team/b.json`)
 
     await waitFor(async () => !(await site.exists('public/item-2.html')))
@@ -1611,7 +1658,7 @@ describe('watch()', () => {
     expect(await site.read('public/sitemap.xml')).toContain('/s1')
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch(
       'src/controllers/about.mjs',
       "export default () => ({ slug: 's2' })",
@@ -1635,11 +1682,11 @@ describe('watch()', () => {
       .scan()
       .generate()
     await kiss.complete()
-    expect(kiss._devServer).toBeTruthy()
-    expect(kiss._watcher).toBeTruthy()
+    expect(stateOf(kiss).watch.devServer).toBeTruthy()
+    expect(stateOf(kiss).watch.watcher).toBeTruthy()
     await kiss.close()
-    expect(kiss._watcher).toBeNull()
-    expect(kiss._devServer).toBeNull()
+    expect(stateOf(kiss).watch.watcher).toBeNull()
+    expect(stateOf(kiss).watch.devServer).toBeNull()
   })
 
   it('edit of an .hbs partial re-renders pages that use it', async () => {
@@ -1653,7 +1700,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('[V1]')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/partials/foo.hbs', 'V2')
     await waitFor(async () => (await site.read('public/index.html')) === '[V2]')
   })
@@ -1669,7 +1716,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('[<p>V1</p>]')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/partials/foo.md', 'V2')
     await waitFor(
       async () => (await site.read('public/index.html')) === '[<p>V2</p>]',
@@ -1696,7 +1743,7 @@ describe('watch()', () => {
     expect(await site.read('public/index.html')).toBe('[<adoc>V1</adoc>]')
     const before = (await fs.stat(`${site.build}/other.html`)).mtimeMs
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/partials/foo.adoc', 'V2')
     await waitFor(
       async () =>
@@ -1704,9 +1751,9 @@ describe('watch()', () => {
     )
     await waitFor(
       () =>
-        !kiss._rebuildInFlight &&
-        !kiss._pendingReplay &&
-        kiss._pendingTargets.size === 0,
+        !stateOf(kiss).watch.inFlight &&
+        !stateOf(kiss).watch.pendingReplay &&
+        stateOf(kiss).watch.pendingTargets.size === 0,
     )
     await sleep(300)
     expect((await fs.stat(`${site.build}/other.html`)).mtimeMs).toBe(before)
@@ -1724,7 +1771,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('L1X')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/layouts/base.hbs', 'L2{{#block "c"}}{{/block}}')
     await waitFor(async () => (await site.read('public/index.html')) === 'L2X')
   })
@@ -1745,7 +1792,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('PAGE[FOO-V1]')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await fs.remove(`${site.src}/partials/foo.hbs`)
     await waitFor(() =>
       logger.error.mock.calls.some(
@@ -1768,7 +1815,7 @@ describe('watch()', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/partials/nav.hbs', 'NAV')
     await waitFor(() => Object.keys(kiss.handlebars.partials).includes('nav'))
     await site.touch('src/pages/index.hbs', 'home[{{> nav}}]')
@@ -1793,7 +1840,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.exists('public/gone.html')).toBe(true)
     expect(await site.exists('public/gone.json')).toBe(true)
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await fs.remove(`${site.src}/pages/gone.hbs`)
     await waitFor(async () => !(await site.exists('public/gone.html')))
     await rebuildSettled()
@@ -1825,7 +1872,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/gone.html')).toBe('SECRET DRAFT')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await fs.remove(`${site.src}/pages/gone.hbs`)
     await waitFor(() =>
       logger.error.mock.calls.some(
@@ -1853,7 +1900,7 @@ describe('watch()', () => {
       .scan()
       .generate()
     await kiss.complete()
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     vi.spyOn(kiss, 'registerPartials').mockImplementationOnce(() => {
       throw new Error('boom')
@@ -1869,7 +1916,7 @@ describe('watch()', () => {
     expect(await site.exists('public/index.html')).toBe(true)
     expect(await site.exists('public/gone.html')).toBe(true)
 
-    await kiss._requestReplay()
+    await requestReplay(stateOf(kiss))
     await rebuildSettled()
 
     expect(await site.exists('public/gone.html')).toBe(false)
@@ -1879,7 +1926,7 @@ describe('watch()', () => {
 
   it('a replay that fails while rendering still sweeps the pages it dropped', async () => {
     // The other side of the gate above: once the pages are re-queued, every
-    // one of them has a buildTo in the stack (`_preparePage` runs before the
+    // one of them has a buildTo in the stack (`preparePage` runs before the
     // render), so `previous` minus the stack is genuinely stale even though
     // the rebuild went on to fail. Deleting the partial fails index's render;
     // deleting the view drops gone from the registrations entirely.
@@ -1893,7 +1940,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('PAGE[FOO]')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await fs.remove(`${site.src}/partials/foo.hbs`)
     await fs.remove(`${site.src}/pages/gone.hbs`)
@@ -1909,7 +1956,7 @@ describe('watch()', () => {
   })
 
   it('adding a page view to a scanned site builds it on the next rebuild', async () => {
-    // Flipped by W1-2b: a replay used to re-run only `_registrations` — the
+    // Flipped by W1-2b: a replay used to re-run only `registry.registrations` — the
     // page list `.scan()` produced when it ran — so a view created while
     // watching was in no registration and never built. `.scan()` is now
     // remembered and re-run at the start of every replay.
@@ -1919,7 +1966,7 @@ describe('watch()', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/pages/new.hbs', 'new page')
     // The content, not the existence: `fs.outputFile` creates the file before
     // it writes, so waiting on existence alone can read it back empty.
@@ -1933,11 +1980,11 @@ describe('watch()', () => {
   })
 
   it('does not double-register a view that .page() already took when .scan() follows it', async () => {
-    // `.scan()`'s dedupe used to filter against `_stack`, which is still empty
+    // `.scan()`'s dedupe used to filter against `build.stack`, which is still empty
     // during a synchronous `.page(…).scan()` chain (pages are queued, not
     // prepared), so the same view was registered twice and the second one was
-    // rejected by `_preparePage`'s buildTo dedupe with an error. It now checks
-    // `_registrations`, which is written synchronously by `page()`.
+    // rejected by `preparePage`'s buildTo dedupe with an error. It now checks
+    // `registry.registrations`, which is written synchronously by `page()`.
     site = await makeSite({ 'src/pages/index.hbs': 'home' })
     const logger = { ...silentLogger, error: vi.fn() }
     kiss = new Kiss({ folders: site.folders, logger })
@@ -1949,8 +1996,8 @@ describe('watch()', () => {
       'Page already processed',
       expect.anything(),
     )
-    expect(kiss._stack).toHaveLength(1)
-    expect(kiss._registrations).toHaveLength(1)
+    expect(stateOf(kiss).build.stack).toHaveLength(1)
+    expect(stateOf(kiss).registry.registrations).toHaveLength(1)
     expect(await site.read('public/index.html')).toBe('home')
   })
 
@@ -1965,7 +2012,7 @@ describe('watch()', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/pages/new.hbs', 'new page')
     await sleep(1200)
     expect(await site.exists('public/new.html')).toBe(false)
@@ -1985,7 +2032,7 @@ describe('watch()', () => {
     await kiss.complete()
     expect(await site.read('public/index.html')).toBe('v1')
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     const target = `${site.src}/pages/index.hbs`
     const tmp = `${site.src}/pages/.index.hbs.tmp`
@@ -2012,7 +2059,7 @@ describe('watch()', () => {
       .generate()
     await kiss.complete()
 
-    kiss._requestReplay() // fire-and-forget, exactly as rebuildSite does
+    requestReplay(stateOf(kiss)) // fire-and-forget, exactly as rebuildSite does
     await sleep(50) // replay is now mid-fetch
     await kiss.close()
 
@@ -2039,27 +2086,27 @@ describe('rebuild queue', () => {
       .page({ view: 'index.hbs', model: 'http://models.test/index.json' })
       .generate()
     await kiss.complete()
-    const entry = kiss._stack[0]
+    const entry = stateOf(kiss).build.stack[0]
     return { entry, rendered: vi.spyOn(entry.page, 'generate') }
   }
   const drained = () =>
     waitFor(
       () =>
-        !kiss._rebuildInFlight &&
-        !kiss._pendingReplay &&
-        kiss._pendingTargets.size === 0,
+        !stateOf(kiss).watch.inFlight &&
+        !stateOf(kiss).watch.pendingReplay &&
+        stateOf(kiss).watch.pendingTargets.size === 0,
     )
 
   it('a replay supersedes a scoped rebuild waiting in the queue', async () => {
     const { entry, rendered } = await slowModelSite()
 
-    const a = kiss._requestReplay() // occupies the in-flight slot
+    const a = requestReplay(stateOf(kiss)) // occupies the in-flight slot
     await sleep(20)
-    kiss._requestRebuild([entry])
-    expect(kiss._pendingTargets.size).toBe(1)
-    kiss._requestReplay()
-    expect(kiss._pendingTargets.size).toBe(0)
-    expect(kiss._pendingReplay).toBe(true)
+    requestRebuild(stateOf(kiss), [entry])
+    expect(stateOf(kiss).watch.pendingTargets.size).toBe(1)
+    requestReplay(stateOf(kiss))
+    expect(stateOf(kiss).watch.pendingTargets.size).toBe(0)
+    expect(stateOf(kiss).watch.pendingReplay).toBe(true)
 
     await a
     await drained()
@@ -2069,15 +2116,15 @@ describe('rebuild queue', () => {
 
   it('coalesces two scoped rebuilds of the same entry into one re-render', async () => {
     // The in-flight slot is filled by a scoped rebuild rather than a replay:
-    // a replay would discard the stack this entry belongs to, and `_rebuild`
+    // a replay would discard the stack this entry belongs to, and `rebuildEntries`
     // then skips it as a stale target — correct, but it would leave nothing
     // for the coalescing this test is about to be visible in.
     const { entry, rendered } = await slowModelSite()
 
-    const a = kiss._requestRebuild([entry]) // occupies the in-flight slot
-    kiss._requestRebuild([entry])
-    kiss._requestRebuild([entry])
-    expect(kiss._pendingTargets.size).toBe(1)
+    const a = requestRebuild(stateOf(kiss), [entry]) // occupies the in-flight slot
+    requestRebuild(stateOf(kiss), [entry])
+    requestRebuild(stateOf(kiss), [entry])
+    expect(stateOf(kiss).watch.pendingTargets.size).toBe(1)
 
     await a
     await drained()
@@ -2087,12 +2134,12 @@ describe('rebuild queue', () => {
   it('ignores a scoped rebuild requested while a replay is pending', async () => {
     const { entry, rendered } = await slowModelSite()
 
-    const a = kiss._requestReplay() // occupies the in-flight slot
+    const a = requestReplay(stateOf(kiss)) // occupies the in-flight slot
     await sleep(20)
-    const b = kiss._requestReplay() // fills the pending slot
+    const b = requestReplay(stateOf(kiss)) // fills the pending slot
     expect(b).toBe(a)
-    kiss._requestRebuild([entry])
-    expect(kiss._pendingTargets.size).toBe(0)
+    requestRebuild(stateOf(kiss), [entry])
+    expect(stateOf(kiss).watch.pendingTargets.size).toBe(0)
 
     await a
     await drained()
@@ -2103,9 +2150,9 @@ describe('rebuild queue', () => {
     const { entry, rendered } = await slowModelSite()
     await kiss.close()
 
-    kiss._requestReplay()
-    kiss._requestRebuild([entry])
-    expect(kiss._rebuildInFlight).toBeNull()
+    requestReplay(stateOf(kiss))
+    requestRebuild(stateOf(kiss), [entry])
+    expect(stateOf(kiss).watch.inFlight).toBeNull()
     await sleep(100)
     expect(rendered).not.toHaveBeenCalled()
   })
@@ -2115,9 +2162,9 @@ describe('partial and layout fast path', () => {
   const drained = () =>
     waitFor(
       () =>
-        !kiss._rebuildInFlight &&
-        !kiss._pendingReplay &&
-        kiss._pendingTargets.size === 0,
+        !stateOf(kiss).watch.inFlight &&
+        !stateOf(kiss).watch.pendingReplay &&
+        stateOf(kiss).watch.pendingTargets.size === 0,
     )
 
   it('re-renders the whole stack on a partial edit without re-resolving models', async () => {
@@ -2141,7 +2188,7 @@ describe('partial and layout fast path', () => {
     expect(fetches).toBe(1)
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/partials/foo.hbs', 'V2')
     await waitFor(
       async () => (await site.read('public/index.html')) === '[V2]remote',
@@ -2169,12 +2216,12 @@ describe('partial and layout fast path', () => {
     await kiss.complete()
     expect(fetches).toBe(1)
 
-    const a = kiss._requestReplay() // occupies the in-flight slot
+    const a = requestReplay(stateOf(kiss)) // occupies the in-flight slot
     await sleep(20)
     await site.touch('src/partials/foo.hbs', 'V2')
-    kiss._handleChange('change', `${site.src}/partials/foo.hbs`)
-    expect(kiss._pendingReplay).toBe(true)
-    expect(kiss._pendingTargets.size).toBe(0)
+    handleChange(stateOf(kiss), 'change', `${site.src}/partials/foo.hbs`)
+    expect(stateOf(kiss).watch.pendingReplay).toBe(true)
+    expect(stateOf(kiss).watch.pendingTargets.size).toBe(0)
 
     await a
     await drained()
@@ -2195,7 +2242,7 @@ describe('partial and layout fast path', () => {
     const before = (await fs.stat(`${site.build}/other.html`)).mtimeMs
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/partials/foo.hbs', 'V2')
     await waitFor(async () => (await site.read('public/uses.html')) === '[V2]')
     await drained()
@@ -2223,7 +2270,7 @@ describe('partial and layout fast path', () => {
     const b = (await fs.stat(`${site.build}/b.html`)).mtimeMs
 
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await site.touch('src/partials/unused.hbs', 'U2')
     await waitFor(
       async () => (await fs.stat(`${site.build}/b.html`)).mtimeMs > b,
@@ -2243,7 +2290,7 @@ describe('partial and layout fast path', () => {
       .generate()
     await kiss.complete()
     kiss.watch({ entry: null })
-    await kiss._watcher.ready
+    await watcherReady(kiss)
 
     await site.touch('src/pages/p.hbs', 'plain')
     await waitFor(async () => (await site.read('public/p.html')) === 'plain')
@@ -2262,14 +2309,14 @@ describe('partial and layout fast path', () => {
       .page({ view: 'index.hbs' })
       .generate()
     await kiss.complete()
-    const stale = kiss._stack[0]
+    const stale = stateOf(kiss).build.stack[0]
     const rendered = vi.spyOn(stale.page, 'generate')
 
-    await kiss._requestReplay() // the replay discards the stack `stale` is from
+    await requestReplay(stateOf(kiss)) // the replay discards the stack `stale` is from
     await drained()
-    expect(kiss._stack[0]).not.toBe(stale)
+    expect(stateOf(kiss).build.stack[0]).not.toBe(stale)
 
-    await kiss._requestRebuild([stale])
+    await requestRebuild(stateOf(kiss), [stale])
     await drained()
     expect(rendered).not.toHaveBeenCalled()
   })
@@ -2311,7 +2358,7 @@ describe('live reload', () => {
       .scan()
       .generate()
     await kiss.complete()
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await afterInitialReload()
 
     // Read inside the spy: the point of the fix is that no reload is sent
@@ -2337,7 +2384,7 @@ describe('live reload', () => {
       .scan()
       .generate()
     await kiss.complete()
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await afterInitialReload()
 
     await site.touch('src/pages/index.hbs', 'v2')
@@ -2355,7 +2402,7 @@ describe('live reload', () => {
       .scan()
       .generate()
     await kiss.complete()
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await afterInitialReload()
 
     await site.touch('src/models/index.json', '{ "title": "m2" }')
@@ -2373,7 +2420,7 @@ describe('live reload', () => {
       .scan()
       .generate()
     await kiss.complete()
-    await kiss._watcher.ready
+    await watcherReady(kiss)
     await afterInitialReload()
 
     await site.touch('src/assets/css/main.css', 'body { color: blue }')

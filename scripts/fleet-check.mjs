@@ -152,15 +152,25 @@ export function buildArgs(via, bin, entry) {
 
 /**
  * The site's build script and its arguments, from `--entry` or from
- * package.json's `build` script by bench's rules (a bare `node <script>` only;
- * `node router`, with no extension, is read as `router`, which node resolves).
+ * package.json's `build` script: bench's rules (a bare `node <script>` only;
+ * `node router`, with no extension, is read as `router`, which node resolves),
+ * or a bare `[npx] kiss-ssg build [script] [args…]`, whose script defaults to
+ * `router.js` as the command's does.
  *
  * @param {any} pkg the site's package.json, or null
  * @param {string|null} [explicit] `--entry`
  * @returns {string[]|null} `[script, ...args]`, or null when it cannot tell
  */
 export function siteEntry(pkg, explicit = null) {
-  const entry = resolveSiteEntry(pkg, explicit)
+  // No quotes or backslashes: the words are split on whitespace only, so a
+  // quoted or escaped argument would reach the build as different words.
+  const command =
+    /^(?:npx\s+)?kiss-ssg\s+build((?:\s+[^\s&|<>;"'\\]+)*)\s*$/.exec(
+      String(pkg?.scripts?.build ?? '').trim(),
+    )
+  const entry =
+    resolveSiteEntry(pkg, explicit) ??
+    (command ? command[1].trim() || 'router.js' : null)
   if (!entry) return null
   const words = splitEntry(entry)
   return words.length > 0 ? words : null
@@ -571,6 +581,11 @@ function buildWith(engine, label, siteDir, entry, out, via = 'node') {
     fs.cpSync(from, kept, { recursive: true })
     for (const [file, bytes] of walk(from)) files.set(`${rel}/${file}`, bytes)
   }
+  // Leave the copy as this side found it: the other side's `check` runs in
+  // the same folder, and a build folder left here is something its report
+  // sees (a note citing `docs/sitemap.xml` resolved on the second side only).
+  for (const folder of folders)
+    fs.rmSync(path.resolve(siteDir, folder), { recursive: true, force: true })
   return {
     reports,
     files,
