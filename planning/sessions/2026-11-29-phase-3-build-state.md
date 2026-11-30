@@ -1,7 +1,7 @@
 ---
 branch: refactor/phase-3-build-state
 base: main
-status: open
+status: closed
 opened: 2026-11-29
 scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml, GUIDE.md, scripts/fleet-check.mjs, scripts/bench.mjs
 ---
@@ -390,3 +390,102 @@ Codex round 2 on `f99966c`: no P1/P2. Below the bar, for the operator: `globFile
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-11-30: Phase 3, the build state, run overnight and finished by day
+
+_A Claude Code session is supervised collaboration: Claude generates, the human directs and judges. The session's quality is set by how actively the human supervised it. This reflection reads that supervision, as CPD for both._
+
+**What we shipped:** Phase 3 of the roadmap on `refactor/phase-3-build-state`, version 2.19.0 (`91a40d0`). Every private member of `Kiss` now lives in a typed build state (`lib/build-state.js`), and six satellites take `state` as a `Pick`. The settle sequence is `SETTLE_STEPS`, the replay's hand-written reset list is `resetBuild`, the start left the constructor, and each written page is described once (`describeOutput`). Coupling went from 116 / 97 / 295 to 0 / 68 / 0. Six fleet sites are byte-identical, with whole `kiss-ssg check` reports deep-equal. Also: a Windows drive-letter fix, Node 24 in CI, and a `/branch-close` Step 4a that a fresh agent runs.
+
+## Reflect — what the session was
+
+**Planned, and the plan held.** Fable wrote a ten-work-order contract. It was critiqued adversarially, reviewed by Codex and approved with twelve decisions (D1–D12) before any `lib/` edit. Work orders 0 to 9 then ran in order, and none was re-planned. The emergent part came from outside the plan, three times:
+
+- **The Windows drive-letter bug** (`b70b2db`, `c09f24b`, `162a987`) was found while setting up the fleet and absorbed as an Amendment.
+- **The `coreLines` budget** stopped the unattended night run at work order 3. The plan's line table had run 135 lines low over three orders, because it counted lines added and missed field declarations leaving `lib/kiss.js`.
+- **Codex's work-order 8 review** turned an implementation detail into a product rule: a page is checked as kiss wrote it.
+
+The shape served the work. Because the contract was fixed, each implementer subagent could be briefed in one message and judged against a written step list, and each departure was visible as a departure.
+
+## Evaluate — how the human supervised the AI
+
+**Problem framing — strong.** The operator decided before the work, not during it:
+
+- design first, by Fable;
+- the whole phase on one branch, sliced;
+- the threat model for reviews;
+- "Codex as proposed";
+- whether to check the six sites first.
+
+The `/goal` for the night run ("complete phase 3. Use the advisor… Use codex…") came with bars the session could not cross alone, and the session stopped at one rather than crossing it. That stop is framing working. The operator had set the 35,803 ceiling, and the session parked work order 3 at 35,896 instead of committing over it.
+
+**Pushback & steering — decisive at three points, and absent where it could not be present.** The operator:
+
+- signed `coreLines` at 37,000 in one line;
+- chose at the pulse that 37,000 was this branch's headroom only;
+- chose "as kiss wrote them" over reverting work order 8, after a question that gave the measured fleet evidence and the loss in plain words.
+
+Each answer changed what happened next. Where the operator chose against nothing, the session did not invent pushback. Overnight there was none to give: steering came from the advisor and Codex instead. That is the design of an unattended run, not a lapse, but it means the night's quality rests on those two readers.
+
+**Verification & ownership — strong in mechanism, thin in the operator's own eyes.** Every work order ran the same set of checks:
+
+- `npm run gates`;
+- a six-site fleet check against `main`;
+- a read-only Codex review;
+- each test fix seen to fail on a planted break: nine plants across the branch, all reverted;
+- at the close, whole-report comparison, the lowercase-drive dev probe and the port-taken probe.
+
+The thin part: **every one of the six pulse eyeballs is "looked, by the advisor"**. Each time that was the operator's own choice, offered by the pulse, and the advisor's reads found real faults: wrong "written by" lines, three disagreeing upgrade drafts, two false upgrade lines. But no human read `lib/build-state.js`, the GUIDE sentences or the changelog before they shipped. The operator intended to supervise the plan's decisions and did. The look at the artefacts was delegated wholesale, and the advisor is the same model family. CLAUDE.md is plain that agreement from the same family is not confirmation. Codex, a different family, read the code, not the prose. The changelog's fresh-agent check (Step 4a, its first use) found 8 of 15 sentences wider than the code or false, after the advisor had already read the drafts. That is the measure of what an independent reader adds.
+
+**Iteration discipline — the strongest dimension.** The run was long: 53 commits, 9 work orders, about a day. It was never one-shot. There was a gate, a fleet check and a review after each order, a pulse after each slice, and the Codex loop capped at two fix rounds. The findings caught mid-run, each in the order it belonged to:
+
+- the `results.aikb = await …` hazard that `resetBuild` created (`25f984f`);
+- the weakened `handleChange` assertion;
+- the borrowed-JSDoc gap in `boundary.test.js`;
+- the fleet-check run-order artefact that whole-report comparison exposed (`a547110`).
+
+**Harness leverage — heavy, and mostly well judged.** Fable designed, implementer subagents built, Codex reviewed, the advisor checked direction, and fresh agents reviewed security and the changelog. Two misjudgments:
+
+- The work order 5 implementer ran in parallel with work order 4's Codex review. It saved time, but two work order 4 P3s then had to wait for work order 5's handback.
+- One "mid-run" Codex invocation passed `--help` as a task prompt. It was harmless, but it was a wasted call made by guessing an interface instead of reading the transcript first.
+
+**Competency level: Active supervisor.** The operator framed the work, set the bars, made every product call at the moment it arose, and chose the readers. They did not personally verify an artefact, and they did not ask for an explanation beyond the one offered (the work order 1 `await null`, kept). The session is not an agentic engineering lead's: the operator did not direct the agent topology or challenge a design choice before Codex did.
+
+## Feedback — recommendations for next session
+
+- **Operator — read one artefact yourself per branch, chosen at the open.** Six advisor reads in a row is a pattern, not a choice per pulse. Pick at `/branch-open` the one thing only you can judge, such as the changelog's Upgrading section or a GUIDE paragraph, and read it before the close. Step 4a found 8 of 15 changelog sentences not held after the same-family read had passed them.
+- **Claude — cost a budget with deletions, not only additions.** The plan's line table missed every field declaration leaving `lib/kiss.js`, and ran 135 lines low over three orders. That stopped a night run. Next time, measure a work order's net from a prototype diff (`git diff --numstat`) before the table is signed.
+- **Claude — when an answer you gave the operator turns out wrong, correct it in the record at once.** "Post-process HTML in a pipeline step" was wrong, because the pipeline runs before rendering. It was corrected in the docs and the session file the same hour; keep that habit. Better still, check each option's wording against `lib/` before it goes into `AskUserQuestion`.
+- **Process — compare whole reports, not only `diffReports`, whenever the fleet runs.** `scratchpad/report-compare.mjs` found what the fleet check's verdict could not: a report difference caused by fleet-check's own run order. It is a scratch tool. Promote it into `scripts/fleet-check.mjs` as a second reading, with a test, on the next branch that touches the fleet check.
+- **Process — `/branch-pulse` should ask whose eyes when the advisor has read every eyeball.** A pulse can see the pattern from the log. Two "looked, by the advisor" in a row could prompt "is there one you want to read yourself?"
+- **Both — treat the captured-at-construction rule as a candidate for Phase 4's API.** It holds across the build, with two exceptions by design. A getter-only public surface would make reassignment fail loudly instead of silently. That is a breaking change for the operator to weigh, not a fix.
+
+## Verdict — did we achieve the objective?
+
+**Brief:** Phase 3 of the roadmap: a typed build state, named stages, no I/O in the constructor, one pass per written page, and tests off private fields. The coupling numbers fall, and no site changes.
+
+**Met.** The objective moved twice: the drive-letter fix and the "as written" rule. Both are good drift, in theme, and recorded as Amendments.
+
+- [x] **Design first, approved.** Fable's plan was critiqued, Codex-reviewed and approved as D1–D12 (`9037341`) before any `lib/` edit.
+- [x] **The coupling numbers fall to the design's bar.** `privateReach` 0, `anyAnnotations` 68 and `testPrivateReach` 0 against a bar of 0 / 70 / 0 and opening values of 116 / 97 / 295, re-recorded downward at the close (`cc10339`).
+- [x] **No other budget grows unsigned.** `coreLines` rose from 35,704 to 35,894 under the operator's signature (`b32e8cf`), and was recorded at the actual figure at the close. `msPerPage` is 1.8 against 2.5.
+- [x] **The new numbers are measured.** `aikbBytes` and `sessionLogs` are watched and never gate (`45dc4c2`).
+- [x] **Fleet identical.** Six of six, 0 pages changed and 0 files differ, after every engine slice and at the closing HEAD `4ebbb15`. Whole reports are deep-equal.
+- [x] **The two CMS sites' gate was closed first.** learna-kiss and medulla passed `check` on 2.18.1 (`0680014`).
+- [x] **The multi-build guard stays green, and the tests are off private fields.** `atomic-build.test.js` passed at every order; `testPrivateReach` is 0, and `boundary.test.js` holds it.
+- [x] **The gates pass:** six of six at `cc10339`.
+- [x] **The changelog check.** `/branch-close` Step 4a (`ae86f68`) ran its first fresh-agent check on this branch's 2.19.0 entry and rewrote 8 sentences.
+
+**Measurably better:**
+
+- The `Kiss` instance has no private surface, and a rename cannot bring one back, because `boundary.test.js` was seen to fail on two planted breaks.
+- A replay's reset is one function: a field added to `BuildPart` is reset by construction.
+- The integrity check and the packager no longer read every page back from disk.
+- Windows users who open a lowercase-drive terminal get working builds.
+
+**Still open, each out with a reason:**
+
+- the `watch.test.js` flake, at the same rate on `main` (1 in 15);
+- `report-compare.mjs` living in a scratchpad;
+- the § 1 table's two never-created fields, kept as the plan wrote them;
+- DML-567 and the Orchard token rotation, both outside this repository.
