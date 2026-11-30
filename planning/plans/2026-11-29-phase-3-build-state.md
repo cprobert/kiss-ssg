@@ -539,6 +539,10 @@ Sum: about −85 (I). After work order 2: +65. After 3: +60. After 4: +20. After
 order runs `--record`; the one re-record of D8 is the session's,
 after the operator signs it.
 
+_Superseded 2026-11-30:_ the first three rows measured +48, +52 and +95. The table is re-derived
+in "Re-derived 2026-11-30: the `coreLines` budget, after work orders 1–3", which projects a close
+near 35,880, not 35,620.
+
 **`claudeMdBytes` stays at or under 37,037, without a re-record.** One new module costs one
 table row of 122 bytes (M: the `run-state.js` row is 121 characters plus a newline). Work order
 2 pays for it in the same commit by replacing the first sentence of "Pipeline in one paragraph",
@@ -820,6 +824,22 @@ the four ledger functions in `lib/build-state.js`.
 - **Stop and ask:** an assertion on `kiss.report().failures` passes only after changing what it
   matches.
 - **Single test:** `npx vitest run test/unit/build-state.test.js test/integration/watch-failure-lifecycle.test.js`
+- **Corrected 2026-11-30, after the implementation (parked in `stash@{0}`, `5706ffc`, not committed; the session's measurements):**
+  - **Three ledger functions, not four.** § 1 and this order's objective say four; step 2 moves three (`carry`, `recordPageFailure`, `clearPageFailure`). `recordOutputFailure` stays in `lib/kiss.js` as a module-level function.
+  - **`recordOutputFailure` calls `refreshReport(kiss)` directly,** not `kiss._refreshReport()`: a module-level function reaching a `@private` method is TS2341.
+  - **Four satellites read the moved members, not five:** `asset-copy.js`, `build-finish.js`, `page-registry.js` and `rebuild.js`. `staging.js` reads none.
+  - **§ 6's "refreshed whenever a failure lands" is false.** A push from `page-registry.js` or from a settle step refreshes nothing, and a replay sets the report to `null`. The 13 reads moved to `kiss.report().failures` hold only because a producer that does refresh (an asset copy, a helpers reload, an output or callback failure, a scoped rebuild) runs before each read. A test added later must check that for itself.
+  - **Stale mentions for work order 9, outside this order's scope:**
+    - `lib/site-helpers.js:47`, `types/site-helpers.d.ts:8`;
+    - `test/unit/site-helpers.test.js:59`, `test/unit/redirects.test.js:1059`;
+    - the AIKB docs `assets.md`, `build-report.md`, `controller-resolver.md`, `feed.md`, `image-encode.md`, `integrity.md`, `kiss-page.md`, `llms.md`, `model-resolver.md`, `redirects.md`, `robots.md`, `site-helpers.md` and `sitemap.md`.
+  - **The coupling numbers landed exactly on § 7:** 89 / 80 / 232.
+  - **`coreLines`** was +95, not the −5 inferred: 35,896, above D8's ceiling of 35,803. That is the stop. See "Re-derived 2026-11-30".
+  - **Codex on the parked diff (`git diff HEAD 5706ffc`): no P1/P2.** It checked every moved reader and writer, the unsettled closure, the page-identity map, carry and reset, the five list replacements and the direct refresh. Two test-precision P3s are to be fixed when this order lands:
+    - the three "report() between settles" tests (`watch-failure-lifecycle.test.js` `:649`, `:657`, `:686`, `:719` in the stash) should poll `stateOf(kiss).failures.list` again and keep their report assertions, or a producer that refreshes late can pass;
+    - the stylesheet-label test (`:439`) should compare the ledger's full labels, because the report truncates a view at 120 characters (`lib/build-report.js:263`).
+
+    A pre-existing race in the repeat-render test (`:525`; the same on `main`) needs a spy on the render starting, not a different predicate.
 
 ### Work order 4: the registry and the build's queues
 
@@ -1141,6 +1161,214 @@ else was rejected.
 `kiss._stack` gets `undefined`. `GUIDE.md` calls that use unsupported, and no fleet build
 script, example or `docs.js` does it (M, D12), but it is a site-visible change and the plan had
 not said so. It is now D12 and a line of the upgrade note.
+
+## Re-derived 2026-11-30: the `coreLines` budget, after work orders 1–3
+
+Phase 3 has stopped on `coreLines`. This section costs the ways on. It does not choose: the
+choice is the operator's. Every number is marked **M** (measured, with its source), **D**
+(arithmetic over measured numbers) or **I** (inferred).
+
+### Where it stands
+
+- Committed: work orders 0, 1 and 2 (`c1f3098`, `96f3a26`, `ac19ef1`). At HEAD `coreLines` is
+  35,801 against a baseline of 35,704; `privateReach` 95, `anyAnnotations` 82,
+  `testPrivateReach` 256 (M: `node scripts/budgets.mjs --check`, the session).
+- Work order 3 is implemented and verified, and parked uncommitted in `stash@{0}` (`5706ffc`)
+  at 35,896 (M, the session). Its coupling numbers are exactly § 7's: 89 / 80 / 232.
+- The bars: 35,803 or fewer at every commit, and 35,703 or fewer at the close (D8, approved).
+- Measured against § 7: work order 1 was +48 (plan +30), work order 2 +52 (plan +35), work
+  order 3 +95 (plan −5). The three together are +195 against a planned +60 (D).
+
+### Why the estimates ran low
+
+The plan treated a moved field as free: a declaration leaves `lib/kiss.js` and a property
+arrives in `lib/build-state.js`. Four costs were missing or too small.
+
+1. **Each part has a frame.** A typedef header and footer, the part's literal in
+   `createBuildState`, and an import line where one did not exist. Work order 3 paid 7 lines
+   for the `FailuresPart` typedef, 6 for the literal and 6 for a multi-line import, for four
+   fields (M, the session). Five parts or sub-parts are still to come.
+2. **Types the code never had.** `StackEntry` was 13 lines (M). It is the state being typed,
+   which is the point, and it is new text.
+3. **Prettier wraps the longer names.** `stateOf(kiss).failures.list` is 16 characters longer
+   than `kiss._failures`, and a one-line `push({ view, buildTo, error })` near the margin
+   becomes five lines. Work order 3 took about +54 this way (M, the session). Only 17 come back
+   when the satellites take `state` directly (M, the session's in-memory format), so 37 are
+   permanent (D): `state.failures.list` is still 5 characters longer.
+4. **`@param` blocks for functions that have none.** § 7 counted these after the critique, and
+   they are still to come: `lib/rebuild.js` has no `@param` for ten exports, `build-finish.js`
+   five for sixteen (M: `grep -c "@param"`).
+
+One thing was measured for this section. A script read the five orchestrator files from the
+stash, renamed every member still to move to its § 1 path, and formatted the result in memory
+with the repository's Prettier config (it wrote nothing):
+
+| File               | Lines in the stash | Mid-branch idiom (`stateOf(kiss).`) | End state (`state.`, direct calls) |
+| ------------------ | ------------------ | ----------------------------------- | ---------------------------------- |
+| `rebuild.js`       | 685                | +44                                 | +22                                |
+| `build-finish.js`  | 1,161              | +18                                 | −7                                 |
+| `page-registry.js` | 771                | +3                                  | −1                                 |
+| `asset-copy.js`    | 261                | +3                                  | −2                                 |
+| `kiss.js`          | 2,170              | +7                                  | +7                                 |
+| Total              |                    | **+75**                             | **+19**                            |
+
+All M. The end-state column already includes the 17 lines that come back from work order 3.
+So the renames still to do cost 36 lines of wrapping for good (D: 19 + 17), on top of work
+order 3's 37, about 73 in all (D). Wrapping is a real cost, and it is not most of the overrun.
+
+### The line table, re-derived for work orders 3 to 9
+
+Removals are measured spans in the stash's `lib/kiss.js` and `lib/rebuild.js`. Additions are
+inferred from what work orders 1 to 3 actually cost.
+
+| Work order | Adds (I unless marked)                                                                                          | Removes                                                                                                    | Net              | Running total |
+| ---------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------- | ------------- |
+| 3          |                                                                                                                 |                                                                                                            | +95 (M)          | 35,896 (M)    |
+| 4          | `registry` and `build` frames and `freshBuild` +25; mid-branch wrapping +25; state locals +5                    | the page-registry forwarders: a 43-line span (M), 3 lines of calls stay                                    | +15 (−5 to +35)  | 35,911 (I)    |
+| 5          | `paths`, `results`, `runs` frames +20; `@param` blocks +12; `SETTLE_STEPS` and its typedef +18; state locals +5 | the build-finish forwarders: a 74-line span (M), 3 lines move into `runLinkCheck`                          | −16 (−35 to +10) | 35,895 (I)    |
+| 6          | `assets` and `render` fields +10; imports for the two moved functions +6; wrapping +3                           | nothing                                                                                                    | +19 (+5 to +30)  | 35,914 (I)    |
+| 7          | `watch` frame and `resetBuild` +13; `@param` blocks for `rebuild.js` +12; `rebuild.js`'s end-state wrapping +12 | the rebuild forwarders, a 38-line span (M), `_copyAssets` 4, the reset list 63 (M), eight `@private` lines | −76 (−95 to −50) | 35,838 (I)    |
+| 8          | `describeOutput`, two fields with their comments, `extractIntegrity`, the references map: +58                   | the page re-read in `checkPageIntegrity`, about 8                                                          | +50 (+35 to +70) | 35,888 (I)    |
+| 9          | comments only                                                                                                   |                                                                                                            | 0 (−5 to +5)     | 35,888 (I)    |
+
+**Projected close: about 35,880, in a range of 35,810 to 35,980** (I, from the M anchors
+35,896, the three forwarder spans, the reset list and the +19 of wrapping). That is 177 lines
+over the baseline of 35,704, or 0.5% (D), in a range of 106 to 276. The peak on the way is
+about 35,915 after work order 6, and could reach 35,960 (I).
+
+So neither bar holds on the approved route. The interim ceiling is passed now, and the close
+bar is missed by more than any trimming in this plan recovers.
+
+### The choices
+
+**(a) A higher interim ceiling, with the 35,703 close kept.**
+
+- Lines: the ceiling would need to be about 35,960 (I). The close is projected 177 over the
+  bar it keeps (D), and 106 over at the bottom of the range.
+- Risk: it moves the stop to the close, when all the work is done and the only ways out are
+  (b) or deleting lines unrelated to the phase.
+- Scope: none now.
+- What the operator would sign: a re-record at about 35,960, knowing the close bar is not
+  expected to be met. This section's arithmetic says (a) alone is not a way on.
+
+**(b) A signed higher close.**
+
+- Lines: one number for the interim ceiling and the close, **35,980**, the top of the range.
+  Expected at the close: about 35,880 (I). The close then records the actual number, so the
+  baseline falls back to what the code is.
+- Risk: the range is inferred. If a work order pushes past 35,980 the branch stops again, with
+  a measured reason. No behaviour risk: nothing about the work changes.
+- Scope: the plan as approved, unchanged. D2's 0 / 70 / 0 stays reachable.
+- What the operator would sign: "`coreLines` may stand at up to 35,980 on this branch and at
+  its close (+276, 0.8%). The growth is the typed build state: nine part typedefs, their
+  literals, `Pick` annotations on functions that had none, and the page facts of work order 8."
+  One re-record commit now at the stash's 35,896 would unpark work order 3; whether the session
+  re-records per work order or once more at the peak is part of the same signature.
+
+**(c) A line-negative piece first: the forwarders.**
+
+- It exists and it is independent in `lib/`. The 30 forwarding methods in three groups, and
+  `_copyAssets`, only pass `this` to a module function that still takes `kiss`. They can go
+  before any more fields move: each satellite calls its sibling directly (`refreshReport(kiss)`
+  for `kiss._refreshReport()`), and `lib/kiss.js` calls the module functions it already imports.
+- Lines: the three spans are 74, 43 and 38 lines, plus 4 (M, the stash's `lib/kiss.js`). About
+  6 lines of real calls stay. Net **about −150** (D from M, ±10 I).
+- What it buys: HEAD 35,801 − 150 = about 35,651 (D). Work order 3 then lands at about 35,746
+  (D), under the ceiling. Work order 4 no longer has its forwarders to remove, so it is about
+  +55 and lands near 35,801 (I), at the ceiling with no margin. Work order 5 passes it.
+- What it does not buy: the close. The same lines are removed either way, so the projection is
+  unchanged at about 35,880. (c) reorders the cost; it does not reduce it.
+- Risk: it is not independent in `test/`. Sixty-eight test reaches call or patch these methods,
+  and eight `vi.spyOn` sites (§ 6). Their replacements were written for work orders 2 to 7 and
+  would all land in one slice, the two watch suites included, before the state they are meant
+  to read exists for most of them. Mid-branch they would read private fields instead
+  (`kiss._pendingReplay`), then be rewritten again. That is the largest test diff of the phase,
+  done twice (I).
+- Scope: a work order the approved plan does not have, so an Amendment.
+- What the operator would sign: the Amendment, and still (a) or (b) from work order 5 on.
+
+**(d) D2's stop: end Phase 3 early and finish in a second branch.**
+
+- _After work order 5:_ about 35,895 (I). Above the ceiling and 191 above the close bar (D),
+  with the coupling numbers at 26 / 69 / 181 and `rebuild.js` still on the instance. It breaks
+  both bars and stops halfway, so it needs a signed number as (b) does, for less.
+- _After work order 3:_ 35,896 (M), 89 / 80 / 232. Same problem.
+- _Now, at work order 2, with work order 3 left in the stash:_ 35,801 (M). Under the ceiling,
+  but 98 over the close bar (D), so it too needs a signed close, at 35,801.
+- _(c) and then stop:_ about 35,651 (D), under both bars with no new signature. The branch
+  would close with the start split, the state's frame, staging on its parts and no forwarders.
+  The coupling numbers would be near 65 / 82 / 188 (I: about 30 forwarder names leave
+  `privateReach` and 68 reaches leave the tests). They fall, which is the amendment's exit;
+  they do not reach D2's 0 / 70 / 0, so D2 would be re-decided. Work orders 3 to 9 move to a
+  second branch, which opens with the same budget question and this section's numbers.
+- Risk: (c)'s test risk, and a boundary half-drawn across two releases. `boundary.test.js`
+  cannot land until the second branch.
+- What the operator would sign: a changed D2, and the split.
+
+**(e) Anything that keeps both bars on the approved route.** Honestly: no.
+
+- _A shorter idiom._ Destructuring a part at the top of a function (`const { failures } =
+state`, then `failures.list`) removes most of the permanent wrapping, about 73 lines (D), and
+  is safe because parts keep their identity (§ 1). It costs a line in each function that uses
+  it, and a function that calls a sibling still needs the whole `state`. Net saving perhaps 40
+  to 60 lines (I), and it changes the idiom work orders 2 and 3 already use.
+- _Leave work order 8 for another branch._ Saves about 50 (I), and drops the roadmap's
+  one-pass bullet from this phase.
+- _Shorten the satellites' header comments_, which describe the patching design and become
+  false: about 15 (I).
+- Together: about 115 (I), giving a close near 35,765 in a range of 35,695 to 35,865 (I). Only
+  the bottom of that range meets 35,703. It is not a plan to sign against.
+
+### Whether `coreLines` measures what Phase 3 is for
+
+This is an argument for the operator, not a decision.
+
+- The roadmap's `coreLines` target is 15,000 for 3.0, from 35,704. That fall comes from
+  Phase 5 moving feature modules out of the core package, and from Phase 4's comment clean-up.
+  No phase before the split was expected to move it by more than its own noise, and Phase 3's
+  exit line does not name it: "the private-field, `{any}` and test-reach budgets are met; fleet
+  check identical; bench within budget."
+- What Phase 3 adds is declaration. Ninety-one fields that were untyped members of a class
+  become nine typed parts, and functions the type checker could not read gain a `Pick` that
+  says what they touch. That text did not exist, and a boundary cannot be declared in fewer
+  lines than it takes to write down. The counter on those lines is `coreLines`.
+- The gate is still doing its job. It caught a plan whose line estimates were wrong by 135
+  lines over three work orders (D), before the fourth. The no-growth rule exists to make growth
+  a signed act with a reason, and this is that act: the reason is the typed state, the size is
+  about 0.5%, and the lines are typedefs and annotations, not behaviour.
+- The other reading is also fair: a refactor that claims to simplify and ends larger should
+  have to say why, and "types cost lines" is true of every future phase too. If the operator
+  wants the budget to keep biting, the place to recover lines is the comment narrative
+  (12,665 of the review's 33,569 lines were comments), which is Phase 4's work and out of this
+  branch's scope.
+
+### Recommendation (the designer's; not a decision)
+
+**(b):** sign a single ceiling of 35,980 for the rest of the branch and its close, unpark work
+order 3 with a re-record at 35,896, and carry on with the plan as approved. Reasons: it is the
+only choice under which D2's targets and the approved work orders stand; (a) defers the same
+signature to a worse moment; (c) costs the phase's riskiest test rewrite twice and leaves the
+close where it was; (d) trades a finished boundary for a number the roadmap did not ask this
+phase to move. If the operator will not raise the close, the choice that keeps both bars is
+(c) and then the stop in (d), at about 35,651, with D2 re-decided.
+
+Whichever is chosen, two cheap things are worth adding, and neither is needed for the
+signature: the destructuring idiom where a single wrap is avoided by it (I: 40 to 60 lines),
+and a measured line count in each work order's handback against this table, so the next wrong
+estimate shows after one work order, not three.
+
+### Numbers marked inferred in this section
+
+1. Every "Adds" figure in the re-derived table, and so each work order's net and range.
+2. The running totals after work orders 4 to 9: 35,911, 35,895, 35,914, 35,838, 35,888.
+3. The projected close, about 35,880, and its range of 35,810 to 35,980.
+4. The peak, about 35,915, possibly 35,960.
+5. The ±10 on the forwarders' net of −150 (the spans are measured; the lines that stay are
+   estimated).
+6. Work order 4 at about +55 and 35,801 if the forwarders have already gone.
+7. The coupling numbers after "(c) and then stop": near 65 / 82 / 188.
+8. The savings in (e): 40 to 60, 50 and 15 lines, and the close near 35,765 they give.
+9. That (c)'s test rewrites would be done twice.
 
 ## Approved 2026-11-29 (the operator)
 
