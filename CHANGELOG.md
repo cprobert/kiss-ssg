@@ -48,8 +48,9 @@ Most sites have nothing to change. Check your build script for each of these:
   starting inside `new Kiss()`.** They now start at your first call that does build work
   (`.page()`, `.scan()`, `.copyAssets()`, `.generate()`, `.complete()` and the like), or when
   the tick that made the instance ends. `.report()`, `.registerPartials()` and
-  `.getModelByID()` do not start them, and a `.close()` in the same tick as `new Kiss()`,
-  before any such call, means they never start. The build folder is still prepared inside `new Kiss()`, and `data[0]` is still the
+  `.getModelByID()` do not start them, and a `.close()` called synchronously after
+  `new Kiss()`, before any such call and before your script awaits anything, means they never
+  start. The build folder is still prepared inside `new Kiss()`, and `data[0]` is still the
   default copy's result.
 - **A `generate()` callback, or anything else, that rewrites a page's file after kiss writes
   it.** The integrity check, and the list
