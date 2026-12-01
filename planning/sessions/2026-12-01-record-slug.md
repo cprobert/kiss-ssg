@@ -1,7 +1,7 @@
 ---
 branch: feat/record-slug
 base: main
-status: open
+status: closed
 opened: 2026-12-01
 issue: 90
 scope: lib/page-registry.js, lib/kiss.js, test/unit/page-registry*.test.js, test/unit/**/*.test.js, test/integration/**, GUIDE.md, llms.txt, README.md, AIKB/page-registry.md, AIKB/kiss.md, types/**, examples/**, plugins/kiss-ssg/**, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/**, plugins/kiss-memory/.claude-plugin/plugin.json, planning/plans/2026-11-10-roadmap-to-3.0.md, planning/budgets.json, planning/sessions/2026-12-01-record-slug.md
@@ -54,3 +54,50 @@ scope: lib/page-registry.js, lib/kiss.js, test/unit/page-registry*.test.js, test
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-12-01: A record's own slug names its page (#90)
+
+_A Claude Code session is supervised collaboration: Claude generates, the human directs and judges. The session's quality is set by how actively the human supervised it. This reflection reads that supervision, as CPD for both._
+
+**What we shipped:** on a `.pages()` fan-out, a record's own `slug` names its page, with a controller's `slug` still winning (`68dee96`, three lines in `lib/page-registry.js` `prepareMultiplePages`), as kiss-ssg 2.20.0 with an Upgrading note (`b5b38e3`). Eight integration tests in `test/integration/link-helper.test.js` (`68dee96`, `f859597`, `61c33f9`, `242fb52`, `9642ae3`), the GUIDE, `llms.txt`, `AIKB/page-registry.md`, `AIKB/kiss.md`, `kiss-page-add` and example 11 brought to the new rule, three old sentences banned in `CONTRADICTIONS`, the roadmap's stale amendment corrected. Fixes #90.
+
+## Reflect — what the session was
+
+**Planned, and the plan held; the emergent part was evidence, not scope.** The open measured, before anything was written, that half of #90 had shipped in 2.18.0, which turned a two-part issue into one change at one line. The operator settled the four real choices in one `AskUserQuestion` round (slug only, no `name` → `title`, minor 2.20.0, which artefact they would read), and the code change was the size the open predicted: three lines, after `coreLines` pushed it down from seven.
+
+What grew was the evidence around it, and almost all of it came from readers other than the author: the advisor found a fleet path the first pulse had declared safe (diploma-msc's `generate: false` controllers) and two unmeasured changelog claims; the advisor's read of the GUIDE paragraph found its `title` sentence false; a fresh agent found one false and six over-wide sentences in the changelog. Each produced a test or a narrower sentence. The code never changed after `68dee96`; the claims about it changed five times.
+
+## Evaluate — how the human supervised the AI
+
+**Harness leverage was the operator's strongest move, and it decided the branch.** "Ask the advisor for their input on those questions and for how they feel this branch" was unprompted, and it is the one moment that changed the outcome: the advisor found that the first pulse's static read ("each controller returns a `slug` of its own") was wrong for two diploma-msc controllers, and that the duplicate-slug and old-URL claims were inferred. Switching the advisor to Fable just before it was a deliberate choice of a stronger reader. The operator also typed `/codex:review` before the close, which covered the branch at `ccdd250`.
+
+**Verification & ownership is where intended and actual supervision diverged — again.** At the open the operator chose the GUIDE `.pages()` paragraph as the one artefact they would read themselves, the remedy the previous branch's feedback asked for. At the first pulse it was deferred; at the second it was handed to the advisor. Credit where due: when asked what the read should check, the operator named a sharp question (every claim held by a test or `lib/`), and that question is why the read found the false `title` sentence. But the reader was the same model family, and the record says "looked, by the advisor (read, not run)" for the fourth branch running. The ritual did its part: `/branch-pulse` Step 4 put the look to the operator first, as the 2026-12-01 consolidation sharpened it to.
+
+**Pushback & steering: decisive, but twice without a reason.** The operator chose against two recommendations: no draft PR at the first pulse (reason asked; none given), and building diploma-msc rather than letting the static read stand. The second was right: the build was real evidence (673 pages identical). After the clean Codex review, the operator asked Claude to "address" it and to ask the advisor why it had missed it; Codex had found nothing, so there was nothing to address and nothing missed. Claude said so and declined to put a false premise to the advisor, which was the right call, but the exchange shows a review's verdict being read as findings without being read.
+
+**Iteration discipline was good.** Two pulses, each after a slice, each with its finders; the second ran the close's own finders, so the close confirmed rather than discovered. The one break in cadence was Claude's: after `/branch-open`, Claude stopped without starting the work, and the operator had to ask "How goes progress?" to find nothing had been done.
+
+**Competency level: Assisted operator, with the leverage of an engineering lead.** Every fork was decided, the system's independent readers (advisor, Codex, a fresh changelog agent, a Sonnet clean room) were used well and caught everything that mattered, and the rituals ran in order. But the operator reviewed no diff and read no artefact, and two decisions against the recommendation went unexplained. The workflow is an engineering lead's; the hands-on supervision inside it was an assisted operator's.
+
+## Feedback — recommendations for next session
+
+- **Operator — read the one artefact yourself, and if you cannot, send it to your phone rather than to the advisor.** Four branches running have recorded "looked, by the advisor". This branch's read found a false sentence, so the reads are valuable; the point is that one in four should be yours. Next branch: when the pulse asks, take the file with `SendUserFile` and answer in a word.
+- **Operator — give the one-sentence reason when you choose against a recommendation.** The draft-PR "no" is recorded as "no reason given". A reason ("CI is slow today", "I want one PR event") is what lets the next branch's recommendation change.
+- **Operator — read a review's verdict before asking for it to be addressed.** "No actionable defects" needs no action. If a clean review feels wrong, ask "what did it not read?", which is answerable (here: it ran no tests).
+- **Claude — start the work after `/branch-open`, or say plainly that you are stopping.** The open ended with "start the work" and then nothing was started; the operator found out by asking. Either begin the first slice in the same turn or end the open with "I have not started; say go".
+- **Claude — a claim about behaviour is read from the function, not from a comment or a summary of it.** Three claims this branch failed that test: the first pulse's "every fleet controller returns a slug" (read `slug:` lines, not each return path), the GUIDE's "a record's `title` is read the same way" (written from a comment in `page-registry.js`, never from `applyController`), and the changelog's "lists the near miss" (never probed `nearestNames`). Each was caught by another reader. `CLAUDE.md` already says "a doc is a claim about the code"; the habit to add is reading every return path of a function before a sentence says what it returns.
+- **Process — a fleet check that reaches no changed code path should say so in its verdict line.** All three identical runs here went through controllers that set `slug` themselves; "identical" read as stronger evidence than it was until the advisor said otherwise. `scripts/fleet-check.mjs` cannot know which path ran, so the habit belongs in `/branch-pulse` Step 3's fleet bullet: name whether the sites reach the changed path.
+
+## Verdict — did we achieve the objective?
+
+The brief: a record's own `slug` names its `.pages()` page with no controller, the message half confirmed shipped, the roadmap corrected, #90 closed. **Met**, with the claims about it tightened well beyond the brief by independent readers, which is good drift.
+
+- [x] Record slug names the page with no controller, `{{link}}` reaches it; red-first failed at main (`dd4dc9a`) — `link-helper.test.js` "a record's own slug".
+- [x] Precedence pinned: controller beats record beats registration; a number, a blank or no field keeps `-N`; `ids: 'path'`; also replay, duplicates, a skipped twin, the title order and what a controller sees as `options.slug`.
+- [x] `name` not read; `title` read as before (now documented as the opposite order to `slug`).
+- [x] Docs: GUIDE (three paragraphs, then the title and `options.slug` fixes), JSDoc and types, `llms.txt`, `AIKB/page-registry.md`, `AIKB/kiss.md`, `kiss-page-add`, three `CONTRADICTIONS` bans. The operator's own read: **not done**; looked, by the advisor, against the operator's question, which found and fixed the `title` sentence.
+- [x] Fleet: a1k9training, k9-solutions and diploma-msc (live data, 673 pages) identical; none reaches the changed path, which the changelog says; learna-kiss, medulla and metacarpus read, not built (the operator's choice).
+- [x] Clean room: Sonnet, packed tarball, first `check` green with no controller; caveats logged (reconstructed brief, in-session, URLs named).
+- [x] Roadmap corrected; 2.20.0 with `### Upgrading`, checked sentence by sentence by a fresh agent (1 false, 6 wider, all narrowed); `npm run gates` exit 0; Codex clean over `main..ccdd250` (the operator's `/codex:review`) and `ccdd250..HEAD`. CI and #90's closing follow the PR.
+
+**Measurable impact:** an agent following the docs now gets the URL it expects from a record's `slug` without a controller; the trap that cost the 2.15.0 clean room a failed check cost this one none. **Open:** CI on the PR's four legs; #90 closes when the PR merges into `main`; publishing 2.20.0 is the operator's `/kiss-publish`.
