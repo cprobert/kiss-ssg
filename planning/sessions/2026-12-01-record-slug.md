@@ -4,7 +4,7 @@ base: main
 status: open
 opened: 2026-12-01
 issue: 90
-scope: lib/page-registry.js, lib/kiss.js, test/unit/page-registry*.test.js, test/unit/**/*.test.js, test/integration/**, GUIDE.md, llms.txt, README.md, AIKB/page-registry.md, AIKB/kiss.md, types/**, examples/**, plugins/kiss-ssg/**, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/**, planning/plans/2026-11-10-roadmap-to-3.0.md, planning/budgets.json, planning/sessions/2026-12-01-record-slug.md
+scope: lib/page-registry.js, lib/kiss.js, test/unit/page-registry*.test.js, test/unit/**/*.test.js, test/integration/**, GUIDE.md, llms.txt, README.md, AIKB/page-registry.md, AIKB/kiss.md, types/**, examples/**, plugins/kiss-ssg/**, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/**, plugins/kiss-memory/.claude-plugin/plugin.json, planning/plans/2026-11-10-roadmap-to-3.0.md, planning/budgets.json, planning/sessions/2026-12-01-record-slug.md
 ---
 
 # Session — 2026-12-01: A record's own slug names its page (#90)
@@ -43,6 +43,8 @@ scope: lib/page-registry.js, lib/kiss.js, test/unit/page-registry*.test.js, test
 **Independent review:** Codex (check its credit first) at the first `lib/` slice (`/branch-pulse` Step 3) and at the close (`/branch-close` Step 7).
 
 ### Amendments
+
+- **2026-12-01 — scope widened at the close to `plugins/kiss-memory/.claude-plugin/plugin.json`.** `npm version minor` syncs every plugin manifest to 2.20.0 (`scripts/sync-plugin-versions.mjs`); the open's scope named `plugins/kiss-ssg/**` and the root manifest but not kiss-memory's. A version line only, no drift.
 
 ## Pulse log
 
