@@ -2,6 +2,7 @@
 branch: chore/dependabot-round-2
 base: main
 status: closed
+consolidated: 2026-12-01
 opened: 2026-11-16
 scope: package.json, package-lock.json, GUIDE.md, tsconfig*.json, scripts/emit-types.mjs, test/unit/types.test.js, types/**, AIKB/css-purge.md, AIKB/markdown-copy.md, AIKB/upstream.md, AIKB/rebuild.md, CHANGELOG.md, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**
 ---

@@ -2,6 +2,7 @@
 branch: docs/anthropic-skills-npx
 base: main
 status: closed
+consolidated: 2026-12-01
 opened: 2026-11-18
 scope: README.md, src/models/home.json, src/pages/index.hbs, test/unit/home-quickstart.test.js, test/unit/skill-coverage.test.js, AIKB/upstream.md, AIKB/testing.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/plugin.json, plugins/*/.codex-plugin/plugin.json, .claude-plugin/marketplace.json, .agents/plugins/marketplace.json, planning/sessions/2026-11-18-anthropic-skills-npx.md
 ---

@@ -122,6 +122,8 @@ Then **stop and ask** with AskUserQuestion: did you look, and what did you see? 
 
 **If the operator cannot look at all**, offer the advisor as the reader: an independent read of the artefact against the question above, recorded as **looked, by the advisor**, with what it found. The operator asked for this on 2026-11-16 and said plainly that it worked. It is better than **declined**, because it puts a reader on the artefact who did not write it.
 
+**The advisor stands in; it does not take over.** When the last pulse's look was the advisor's or Claude's, put this one to the operator first, naming the artefact, and offer the advisor only once they say they cannot look. The advisor is the same model family as Claude, so its read is not the operator's. Phase 3 recorded six advisor reads in a row (2026-11-29), and its follow-up handed the advisor the look the open had assigned to the operator (2026-11-30).
+
 Record the answer verbatim in Step 7's pulse line, in one of three shapes, because `/branch-close` Step 5a reads this log rather than asking again:
 
 - **looked** — what they saw, and whether it matched;
