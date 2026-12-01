@@ -168,6 +168,37 @@ describe('page identity', () => {
 // name its page. It now does, on the rule `id` and `aliases` follow: the
 // record's own wins over the registration's, and a controller wins over both.
 describe("a record's own slug", () => {
+  // The title runs the other way to the slug: a record's `title` loses to the
+  // registration's, as GUIDE.md § .pages() says (`applyController`).
+  it("takes a record's title only when neither the controller nor the registration sets one", async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<h1>{{title}}</h1>' })
+    kiss = new Kiss(config())
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'rye', title: 'Dark Rye' }],
+      })
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'loaves',
+        title: 'A Loaf',
+        model: [{ slug: 'rye', title: 'Dark Rye' }],
+      })
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'rolls',
+        title: 'A Loaf',
+        model: [{ slug: 'rye', title: 'Dark Rye' }],
+        controller: () => ({ title: 'A Roll' }),
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(await site.read('public/bakes/rye.html')).toBe('<h1>Dark Rye</h1>')
+    expect(await site.read('public/loaves/rye.html')).toBe('<h1>A Loaf</h1>')
+    expect(await site.read('public/rolls/rye.html')).toBe('<h1>A Roll</h1>')
+  })
+
   it('names its page with no controller, and {{link}} reaches it', async () => {
     site = await makeSite({
       'src/pages/bakes/bake.hbs': '<h1>{{title}}</h1>',

@@ -509,8 +509,8 @@ declare class Kiss {
      */
     page(options: PageOptions): this;
     /**
-     * Queues one page per item of an array model, its slug the record's or the
-     * controller's, else `-N` appended. A bad item fails only its own page.
+     * Queues one page per item of an array model, its slug the controller's or the
+     * record's, else `-N` appended. A bad item fails only its own page.
      *
      * @param {PagesOptions} options
      * @returns {this}
