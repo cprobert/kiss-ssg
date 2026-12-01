@@ -40,6 +40,8 @@ scope: package.json, package-lock.json, CHANGELOG.md, .claude-plugin/marketplace
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
 
+- **2026-12-01 — vitest to 5.1.2, not #103's 5.1.1.** vitest and @vitest/coverage-v8 5.1.2 were published on 2026-11-25, after #103; dev-only, a patch apart, so this round takes the newest, as Dependabot would now, and #103 closes as superseded. `@vitest/coverage-v8` 5.1.2 pins `vitest` to exactly 5.1.2, so `npm update` left both at 5.1.0 ("up to date"); `npm install -D vitest@5.1.2 @vitest/coverage-v8@5.1.2` moved the pair and set their ranges to `^5.1.2`. Of every package the lockfile moved, terser alone is not marked `dev` (measured, a script over both lockfiles); `npm audit --omit=dev`: 0 vulnerabilities.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
