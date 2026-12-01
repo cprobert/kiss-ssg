@@ -434,6 +434,51 @@ describe('removeEnvFiles', () => {
       fs.rmSync(root, { recursive: true, force: true })
     }
   })
+
+  // A junction needs no privilege on Windows and is a plain symlink elsewhere.
+  it('never reaches through a folder that is itself a link', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-env-'))
+    try {
+      const real = path.join(root, 'real-site')
+      fs.mkdirSync(real)
+      fs.writeFileSync(path.join(real, '.env'), 'ORCHARD_SECRET=x')
+      const link = path.join(root, 'site')
+      fs.symlinkSync(real, link, 'junction')
+
+      expect(removeEnvFiles([link])).toEqual([])
+      expect(fs.existsSync(path.join(real, '.env'))).toBe(true)
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('removes a .env link, dangling or not, without following it', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-env-'))
+    try {
+      const site = path.join(root, 'site')
+      const other = path.join(root, 'other')
+      fs.mkdirSync(site)
+      fs.mkdirSync(other)
+      fs.writeFileSync(path.join(other, 'kept'), 'x')
+      fs.symlinkSync(
+        path.join(root, 'missing'),
+        path.join(site, '.env'),
+        'junction',
+      )
+      fs.symlinkSync(other, path.join(site, '.env.local'), 'junction')
+
+      const removed = removeEnvFiles([site])
+
+      expect(removed.map((f) => path.basename(f)).sort()).toEqual([
+        '.env',
+        '.env.local',
+      ])
+      expect(fs.readdirSync(site)).toEqual([])
+      expect(fs.existsSync(path.join(other, 'kept'))).toBe(true)
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('resetSite', () => {
@@ -673,5 +718,33 @@ describe('the command line', () => {
     })
     expect(r.status).toBe(2)
     expect(r.stderr).toContain('--base <ref> is required')
+  })
+
+  // The run stops before any build (no package.json, so no entry point), but
+  // after the copy and the cleanup: the copy must be of the real folder, never
+  // the link itself, or the cleanup deletes the real site's .env.
+  it('copies a site named through a link as a real folder, leaving its .env alone', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-link-'))
+    try {
+      const real = path.join(root, 'real-site')
+      fs.mkdirSync(real)
+      fs.writeFileSync(path.join(real, '.env'), 'ORCHARD_SECRET=x')
+      const link = path.join(root, 'link-site')
+      fs.symlinkSync(real, link, 'junction')
+      const out = path.join(root, 'out')
+
+      const r = spawnSync(
+        process.execPath,
+        [script, link, '--base', 'HEAD', '--out', out],
+        { encoding: 'utf8' },
+      )
+
+      expect(r.stderr).toContain('could not tell how')
+      expect(fs.lstatSync(path.join(out, 'site')).isSymbolicLink()).toBe(false)
+      expect(fs.existsSync(path.join(out, 'site', '.env'))).toBe(false)
+      expect(fs.existsSync(path.join(real, '.env'))).toBe(true)
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 })

@@ -223,12 +223,16 @@ const ENV_TEMPLATES = new Set(['example', 'sample', 'template', 'dist'])
 export function removeEnvFiles(dirs) {
   const removed = []
   for (const dir of dirs) {
-    if (!fs.existsSync(dir)) continue
+    // A folder that is a link leads outside the out-folder: never reach
+    // through it. lstat, not stat, so a link is seen as the link.
+    if (!fs.existsSync(dir) || fs.lstatSync(dir).isSymbolicLink()) continue
     for (const name of fs.readdirSync(dir)) {
       const m = /^\.env(?:\.(.+))?$/.exec(name)
       if (!m || (m[1] && ENV_TEMPLATES.has(m[1]))) continue
       const file = path.join(dir, name)
-      if (!fs.statSync(file).isFile()) continue
+      // A .env link, dangling or not, is removed itself, never its target.
+      const entry = fs.lstatSync(file)
+      if (!entry.isFile() && !entry.isSymbolicLink()) continue
       fs.rmSync(file, { force: true })
       removed.push(file)
     }
@@ -738,8 +742,13 @@ function main(argv) {
     console.error(`fleet-check: ${args.error}\n\n${USAGE}`)
     return 2
   }
-  const site = path.resolve(/** @type {string} */ (args.site))
-  if (!fs.existsSync(site)) throw new FleetError(`no such site folder: ${site}`)
+  const named = path.resolve(/** @type {string} */ (args.site))
+  if (!fs.existsSync(named))
+    throw new FleetError(`no such site folder: ${named}`)
+  // The real folder, so the copy is of the files: a site named through a link
+  // would otherwise be copied as the link, and the builds and the .env
+  // cleanup would then run in the site itself.
+  const site = fs.realpathSync(named)
   const out = args.out
     ? path.resolve(args.out)
     : fs.mkdtempSync(path.join(os.tmpdir(), 'kiss-fleet-'))
