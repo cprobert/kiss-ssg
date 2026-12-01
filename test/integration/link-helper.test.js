@@ -164,6 +164,90 @@ describe('page identity', () => {
   })
 })
 
+// Issue #90: two clean-room agents out of two expected a record's `slug` to
+// name its page. It now does, on the rule `id` and `aliases` follow: the
+// record's own wins over the registration's, and a controller wins over both.
+describe("a record's own slug", () => {
+  it('names its page with no controller, and {{link}} reaches it', async () => {
+    site = await makeSite({
+      'src/pages/bakes/bake.hbs': '<h1>{{title}}</h1>',
+      'src/pages/index.hbs':
+        '<a href="{{link "bakes/bake" slug="sourdough"}}">s</a>',
+      'src/models/bakes.json': [
+        // `name` is not read: the title comes from the slug.
+        { slug: 'sourdough', name: 'Sour Dough Loaf' },
+        { slug: 'Rye Bread' },
+      ],
+    })
+    kiss = new Kiss(config())
+      .pages({ view: 'bakes/bake.hbs', model: 'bakes.json', path: 'bakes' })
+      .page({ view: 'index.hbs' })
+      .generate()
+    await kiss.complete()
+
+    expect(idsOf(kiss.report())).toEqual({
+      [`${site.build}/bakes/sourdough.html`]: 'bakes/bake/sourdough',
+      [`${site.build}/bakes/rye-bread.html`]: 'bakes/bake/rye-bread',
+      [`${site.build}/index.html`]: 'index',
+    })
+    expect(await site.read('public/bakes/sourdough.html')).toBe(
+      '<h1>Sourdough</h1>',
+    )
+    expect(await site.read('public/index.html')).toBe(
+      '<a href="/bakes/sourdough.html">s</a>',
+    )
+  })
+
+  it("beats the registration's slug, loses to a controller's, and is only a non-empty string", async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    kiss = new Kiss(config())
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        slug: 'bake',
+        model: [
+          { slug: 'rye' },
+          { slug: 'wrong', override: 'spelt' },
+          // Not a slug: a number, an empty or blank string, or no field at all
+          // keeps the registration's `<slug>-N`.
+          { slug: 7 },
+          { slug: '  ' },
+          {},
+        ],
+        controller: ({ model }) =>
+          model.override ? { slug: model.override } : {},
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(Object.keys(idsOf(kiss.report())).sort()).toEqual(
+      [
+        `${site.build}/bakes/bake-3.html`,
+        `${site.build}/bakes/bake-4.html`,
+        `${site.build}/bakes/bake-5.html`,
+        `${site.build}/bakes/rye.html`,
+        `${site.build}/bakes/spelt.html`,
+      ].sort(),
+    )
+  })
+
+  it("gives the item its path as its id under ids: 'path'", async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    kiss = new Kiss(config({ ids: 'path' }))
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'sourdough' }],
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(idsOf(kiss.report())).toEqual({
+      [`${site.build}/bakes/sourdough.html`]: 'bakes/sourdough',
+    })
+  })
+})
+
 // `config.ids: 'path'` (planning/plans/2026-11-05-path-ids.md): a page's
 // default id is where it is served, so pages that share a view (pagination,
 // a catalog that picks the view per item) each have one. diploma-msc gave

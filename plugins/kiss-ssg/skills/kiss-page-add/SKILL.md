@@ -38,7 +38,7 @@ Read the build script — `router.js` on a site that follows the convention in `
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Copy / markup / layout usage                                                        | the `.hbs` view                                                                    |
 | Data shown on the page                                                              | the `.json` model, or the source the model reads from                              |
-| Sorting, derived fields, slug                                                       | the controller                                                                     |
+| Sorting, derived fields, a slug made from another field                             | the controller (a record's own `slug` names its page with none)                    |
 | Shared markup (nav, footer)                                                         | the partial/layout it comes from — this changes every page that uses it            |
 | Prose kept in a `.md` partial                                                       | that partial; it is a template first, so its links are `{{link "id"}}`             |
 | A table or card kept as its own file (`.csv`, any extension in `config.transforms`) | that file, never the HTML it becomes; the transform in the build script renders it |

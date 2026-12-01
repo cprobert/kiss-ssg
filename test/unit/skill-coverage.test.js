@@ -1244,6 +1244,15 @@ const CONTRADICTIONS = [
     ],
   },
   {
+    why: "2.20.0 (#90): a record's own slug names its .pages() page with no controller, so a sentence saying it is ignored, or that a controller is a necessity for a fan-out's slugs, is the rule that replaced",
+    patterns: [
+      /A record's own `slug` is ignored/,
+      /a necessity when passing an array of models/,
+      /appended unless the controller sets an explicit `slug`/,
+    ],
+    allowedIn: ['CHANGELOG.md'],
+  },
+  {
     why: '#78: a purge of a Tailwind stylesheet keeps its classes whole and still removes what its own scan over-included (11% after Brotli on one site), so a sentence saying Tailwind needs no purge is the advice that replaced',
     patterns: [/Tailwind needs none of this/, /Tailwind needs no purge/],
   },
