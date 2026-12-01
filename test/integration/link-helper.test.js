@@ -231,6 +231,8 @@ describe("a record's own slug", () => {
 
   it("beats the registration's slug, loses to a controller's, and is only a non-empty string", async () => {
     site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    // What each controller call was given as `options.slug` (GUIDE.md § .pages()).
+    const seen = []
     kiss = new Kiss(config())
       .pages({
         view: 'bakes/bake.hbs',
@@ -245,12 +247,15 @@ describe("a record's own slug", () => {
           { slug: '  ' },
           {},
         ],
-        controller: ({ model }) =>
-          model.override ? { slug: model.override } : {},
+        controller: ({ model, slug }) => {
+          seen.push(slug)
+          return model.override ? { slug: model.override } : {}
+        },
       })
       .generate()
     await kiss.complete()
 
+    expect(seen).toEqual(['rye', 'wrong', 'bake-3', 'bake-4', 'bake-5'])
     expect(Object.keys(idsOf(kiss.report())).sort()).toEqual(
       [
         `${site.build}/bakes/bake-3.html`,
