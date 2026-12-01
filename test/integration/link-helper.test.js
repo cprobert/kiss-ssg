@@ -263,6 +263,77 @@ describe("a record's own slug", () => {
     )
   })
 
+  // diploma-msc's shape: an upcoming course whose controller only says
+  // `generate: false` once the course is in the catalog, which is written at
+  // the same `/p/<slug>`. The skipped item now carries that slug too, and must
+  // claim neither the path nor the id.
+  it('lets a skipped record share its slug with a page that is written', async () => {
+    site = await makeSite({
+      'src/pages/upcoming.hbs': '<p>upcoming</p>',
+      'src/pages/catalog.hbs': '<p>catalog</p>',
+      'src/pages/index.hbs': '<a href="{{link "p/podiatry"}}">p</a>',
+    })
+    kiss = new Kiss(config())
+      .pages({
+        view: 'upcoming.hbs',
+        id: 'p',
+        path: 'p',
+        model: [{ slug: 'podiatry' }, { slug: 'psychology' }],
+        controller: ({ model }) =>
+          model.slug === 'podiatry' ? { generate: false } : {},
+      })
+      .page({
+        view: 'catalog.hbs',
+        path: 'p',
+        slug: 'podiatry',
+        id: 'p/podiatry',
+      })
+      .page({ view: 'index.hbs' })
+      .generate()
+    await kiss.complete()
+
+    expect(kiss.report().ok).toBe(true)
+    expect(await site.read('public/p/podiatry.html')).toBe('<p>catalog</p>')
+    expect(await site.read('public/p/psychology.html')).toBe('<p>upcoming</p>')
+    expect(await site.read('public/index.html')).toBe(
+      '<a href="/p/podiatry.html">p</a>',
+    )
+  })
+
+  it('fails the build when two records carry one slug, naming the path', async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    kiss = new Kiss(config())
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'rye' }, { slug: 'Rye' }],
+      })
+      .generate()
+
+    const error = await kiss.complete().catch((err) => err)
+    expect(error.failures.map((f) => f.error.message)).toEqual([
+      `Page already processed: ${site.build}/bakes/rye.html`,
+    ])
+  })
+
+  // The Upgrading note's recipe for a site whose pages moved: the record keeps
+  // its old `-N` address as an alias, and the host redirects it.
+  it('redirects a moved page from its old -N address through the record', async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    kiss = new Kiss(config({ redirects: { format: 'netlify' } }))
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'rye', aliases: ['/bakes/bakes-bake-1.html'] }],
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(await site.read('public/_redirects')).toBe(
+      '/bakes/bakes-bake-1.html /bakes/rye 301\n',
+    )
+  })
+
   it("gives the item its path as its id under ids: 'path'", async () => {
     site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
     kiss = new Kiss(config({ ids: 'path' }))
