@@ -231,6 +231,38 @@ describe("a record's own slug", () => {
     )
   })
 
+  it('names the pages the same way on a whole-site replay', async () => {
+    site = await makeSite({
+      'src/pages/bakes/bake.hbs': '<p>{{model.slug}}</p>',
+      'src/pages/index.hbs':
+        '<a href="{{link "bakes/bake" slug="spelt"}}">s</a>',
+      'src/models/bakes.json': [{ slug: 'sourdough' }, { slug: 'spelt' }],
+    })
+    kiss = new Kiss(config())
+      .pages({ view: 'bakes/bake.hbs', model: 'bakes.json', path: 'bakes' })
+      .page({ view: 'index.hbs' })
+      .generate()
+    await kiss.complete()
+
+    // An edited model is a whole-site rebuild, which replays the registration
+    // from its snapshot and reads the records again.
+    await site.touch(
+      'src/models/bakes.json',
+      JSON.stringify([{ slug: 'rye' }, { slug: 'spelt' }]),
+    )
+    await requestReplay(stateOf(kiss))
+
+    expect(idsOf(kiss.report())).toEqual({
+      [`${site.build}/bakes/rye.html`]: 'bakes/bake/rye',
+      [`${site.build}/bakes/spelt.html`]: 'bakes/bake/spelt',
+      [`${site.build}/index.html`]: 'index',
+    })
+    expect(await site.read('public/bakes/rye.html')).toBe('<p>rye</p>')
+    expect(await site.read('public/index.html')).toBe(
+      '<a href="/bakes/spelt.html">s</a>',
+    )
+  })
+
   it("gives the item its path as its id under ids: 'path'", async () => {
     site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
     kiss = new Kiss(config({ ids: 'path' }))
