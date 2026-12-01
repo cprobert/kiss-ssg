@@ -3,6 +3,15 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.19.2 — 2026-12-01
+
+kiss-ssg now asks for terser 5.51.4 or later (it accepted 5.51.2 before), so upgrading moves
+your site to it. terser minifies your copied JavaScript and every page's inline scripts outside
+dev mode (`kiss-ssg dev`). On one real site (20 pages, 571 files), built with each version,
+every file came out byte for byte the same.
+
+### Nothing for a site to change
+
 ## 2.19.1 — 2026-11-30
 
 Pages are listed in the order you registered them: in `llms.txt` and the build report's

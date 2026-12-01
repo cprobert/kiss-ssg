@@ -1,6 +1,6 @@
 {
   "name": "kiss-ssg",
-  "version": "2.19.1",
+  "version": "2.19.2",
   "description": "A small static site generator for Node: Handlebars views, JSON models, Markdown, Sass, responsive images, sitemap and checked internal links. Built to be driven by an AI agent.",
   "main": "lib/kiss.js",
   "types": "./types/kiss.d.ts",
@@ -95,7 +95,7 @@
     "sass": "^1.108.0",
     "serve-static": "^2.2.1",
     "sharp": "^0.35.5",
-    "terser": "^5.51.2",
+    "terser": "^5.51.4",
     "turndown": "^7.2.4",
     "turndown-plugin-gfm": "^1.0.2"
   },
