@@ -3,6 +3,22 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.19.2 — 2026-12-01
+
+kiss-ssg now asks for terser 5.51.4 or later (it accepted 5.51.2 before), so upgrading moves
+your site to 5.51.4 or later. terser minifies your copied JavaScript (not `*.min.js` files) and
+every page's inline scripts outside dev mode (`kiss-ssg dev`). On one real site (20 pages, 571
+files), built with terser 5.51.2 and 5.51.4, every file came out byte for byte the same.
+
+It also asks for glob 14.0.6 or later (it accepted 14.0.4 before). glob finds your files: the
+pages `.scan()` picks up, partials, layouts, models and assets. glob 14.0.4 and 14.0.5 carry a
+security advisory: their `ignore` patterns skip the limit on brace expansion that applies to the
+pattern itself. kiss passes glob no `ignore` patterns, so its own use was not exposed, but a site
+whose lockfile still held one of them (GitHub raised a Dependabot alert on one) gets 14.0.6 or
+later on upgrading.
+
+### Nothing for a site to change
+
 ## 2.19.1 — 2026-11-30
 
 Pages are listed in the order you registered them: in `llms.txt` and the build report's

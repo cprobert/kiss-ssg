@@ -2,6 +2,7 @@
 branch: chore/phase-3-followups
 base: main
 status: closed
+consolidated: 2026-12-01
 opened: 2026-11-30
 worktree: C:/Code/kiss-ssg-phase-3-followups
 scope: lib/rebuild.js, lib/watcher.js, lib/page-registry.js, lib/build-state.js, AIKB/page-registry.md, AIKB/build-report.md, types/**, examples/*/AIKB/**, test/integration/page-order.test.js, AIKB/rebuild.md, AIKB/watcher.md, AIKB/testing.md, test/integration/watch.test.js, test/unit/rebuild.test.js, scripts/fleet-check.mjs, test/unit/fleet-check.test.js, .claude/skills/branch-pulse/SKILL.md, .claude/skills/branch-close/SKILL.md, .claude/skills/branch-open/SKILL.md, CLAUDE.md, vitest.config.mjs, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**

@@ -1,6 +1,6 @@
 {
   "name": "kiss-ssg",
-  "version": "2.19.1",
+  "version": "2.19.2",
   "description": "A small static site generator for Node: Handlebars views, JSON models, Markdown, Sass, responsive images, sitemap and checked internal links. Built to be driven by an AI agent.",
   "main": "lib/kiss.js",
   "types": "./types/kiss.d.ts",
@@ -83,7 +83,7 @@
     "colors": "^1.4.0",
     "connect": "^3.7.0",
     "fs-extra": "^11.4.1",
-    "glob": "^14.0.4",
+    "glob": "^14.0.6",
     "handlebars": "^4.7.10",
     "handlebars-layouts": "^3.1.4",
     "html-minifier-terser": "^7.2.0",
@@ -95,7 +95,7 @@
     "sass": "^1.108.0",
     "serve-static": "^2.2.1",
     "sharp": "^0.35.5",
-    "terser": "^5.51.2",
+    "terser": "^5.51.4",
     "turndown": "^7.2.4",
     "turndown-plugin-gfm": "^1.0.2"
   },
@@ -110,14 +110,14 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.1",
-    "@vitest/coverage-v8": "^5.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
     "playwright-core": "^1.65.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "keywords": [
     "static-site-generator",

@@ -207,6 +207,39 @@ export function resetSite(siteDir, pristine) {
   fs.cpSync(pristine, siteDir, { recursive: true })
 }
 
+// A template beside a site's `.env` holds names, not secrets, and stays.
+const ENV_TEMPLATES = new Set(['example', 'sample', 'template', 'dist'])
+
+/**
+ * Deletes every env file (`.env`, `.env.<name>`) at the top of each folder,
+ * keeping the templates (`.env.example` and its like), and returns the paths
+ * it removed. The out-folder is kept for reading after the run, so a CMS
+ * site's credentials, copied in with the site, would otherwise stay in it
+ * twice (`site/` and `site-pristine/`), and a build may write one of its own.
+ *
+ * @param {string[]} dirs
+ * @returns {string[]}
+ */
+export function removeEnvFiles(dirs) {
+  const removed = []
+  for (const dir of dirs) {
+    // A folder that is a link leads outside the out-folder: never reach
+    // through it. lstat, not stat, so a link is seen as the link.
+    if (!fs.existsSync(dir) || fs.lstatSync(dir).isSymbolicLink()) continue
+    for (const name of fs.readdirSync(dir)) {
+      const m = /^\.env(?:\.(.+))?$/.exec(name)
+      if (!m || (m[1] && ENV_TEMPLATES.has(m[1]))) continue
+      const file = path.join(dir, name)
+      // A .env link, dangling or not, is removed itself, never its target.
+      const entry = fs.lstatSync(file)
+      if (!entry.isFile() && !entry.isSymbolicLink()) continue
+      fs.rmSync(file, { force: true })
+      removed.push(file)
+    }
+  }
+  return removed
+}
+
 /**
  * The reports with every pipeline step's duration set to 0, copied rather than
  * changed in place. `diffReports` never reads a duration, so this changes no
@@ -709,8 +742,13 @@ function main(argv) {
     console.error(`fleet-check: ${args.error}\n\n${USAGE}`)
     return 2
   }
-  const site = path.resolve(/** @type {string} */ (args.site))
-  if (!fs.existsSync(site)) throw new FleetError(`no such site folder: ${site}`)
+  const named = path.resolve(/** @type {string} */ (args.site))
+  if (!fs.existsSync(named))
+    throw new FleetError(`no such site folder: ${named}`)
+  // The real folder, so the copy is of the files: a site named through a link
+  // would otherwise be copied as the link, and the builds and the .env
+  // cleanup would then run in the site itself.
+  const site = fs.realpathSync(named)
   const out = args.out
     ? path.resolve(args.out)
     : fs.mkdtempSync(path.join(os.tmpdir(), 'kiss-fleet-'))
@@ -719,6 +757,22 @@ function main(argv) {
   fs.mkdirSync(out, { recursive: true })
 
   const siteDir = path.join(out, 'site')
+  const pristine = path.join(out, 'site-pristine')
+  try {
+    return compareSite(site, out, siteDir, pristine, args)
+  } finally {
+    // Whatever happened, no credential stays in the folder kept for reading.
+    for (const file of removeEnvFiles([siteDir, pristine]))
+      console.error(
+        `fleet-check: removed the copied ${path.relative(out, file)}`,
+      )
+  }
+}
+
+// main's body once the out-folder exists: copy, pack, build both sides,
+// compare and print. Split out so main can clean the out-folder after it,
+// whether it returns or throws.
+function compareSite(site, out, siteDir, pristine, args) {
   const how = copySite(site, siteDir)
   const pkgPath = path.join(siteDir, 'package.json')
   const pkg = fs.existsSync(pkgPath)
@@ -738,7 +792,6 @@ function main(argv) {
   )
   // Both sides build in one copy; the branch starts from the state the base
   // started from, not from what the base's check and build wrote into it.
-  const pristine = path.join(out, 'site-pristine')
   fs.cpSync(siteDir, pristine, {
     recursive: true,
     filter: (src) => path.basename(src) !== 'node_modules',

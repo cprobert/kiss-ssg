@@ -2,6 +2,7 @@
 branch: refactor/phase-3-build-state
 base: main
 status: closed
+consolidated: 2026-12-01
 opened: 2026-11-29
 scope: lib/**, bin/**, test/**, types/**, AIKB/**, scripts/budgets.mjs, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/*/.claude-plugin/*.json, .claude-plugin/*.json, .claude/skills/branch-close/SKILL.md, .github/workflows/ci.yml, GUIDE.md, scripts/fleet-check.mjs, scripts/bench.mjs
 ---
