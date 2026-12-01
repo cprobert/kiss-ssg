@@ -10,6 +10,11 @@ your site to it. terser minifies your copied JavaScript and every page's inline 
 dev mode (`kiss-ssg dev`). On one real site (20 pages, 571 files), built with each version,
 every file came out byte for byte the same.
 
+It also asks for glob 14.0.6 or later (it accepted 14.0.4 before). glob finds your pages and
+assets, and 14.0.4 and 14.0.5 carry a security advisory: their `ignore` patterns skip the limit
+on brace expansion that applies to the pattern itself. A site whose lockfile still held one of
+them, which GitHub reported as a Dependabot alert, gets 14.0.6 on upgrading.
+
 ### Nothing for a site to change
 
 ## 2.19.1 — 2026-11-30
