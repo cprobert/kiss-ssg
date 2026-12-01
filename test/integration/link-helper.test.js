@@ -164,6 +164,229 @@ describe('page identity', () => {
   })
 })
 
+// Issue #90: two clean-room agents out of two expected a record's `slug` to
+// name its page. It now does, on the rule `id` and `aliases` follow: the
+// record's own wins over the registration's, and a controller wins over both.
+describe("a record's own slug", () => {
+  // The title runs the other way to the slug: a record's `title` loses to the
+  // registration's, as GUIDE.md § .pages() says (`applyController`).
+  it("takes a record's title only when neither the controller nor the registration sets one", async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<h1>{{title}}</h1>' })
+    kiss = new Kiss(config())
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'rye', title: 'Dark Rye' }],
+      })
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'loaves',
+        title: 'A Loaf',
+        model: [{ slug: 'rye', title: 'Dark Rye' }],
+      })
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'rolls',
+        title: 'A Loaf',
+        model: [{ slug: 'rye', title: 'Dark Rye' }],
+        controller: () => ({ title: 'A Roll' }),
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(await site.read('public/bakes/rye.html')).toBe('<h1>Dark Rye</h1>')
+    expect(await site.read('public/loaves/rye.html')).toBe('<h1>A Loaf</h1>')
+    expect(await site.read('public/rolls/rye.html')).toBe('<h1>A Roll</h1>')
+  })
+
+  it('names its page with no controller, and {{link}} reaches it', async () => {
+    site = await makeSite({
+      'src/pages/bakes/bake.hbs': '<h1>{{title}}</h1>',
+      'src/pages/index.hbs':
+        '<a href="{{link "bakes/bake" slug="sourdough"}}">s</a>',
+      'src/models/bakes.json': [
+        // `name` is not read: the title comes from the slug.
+        { slug: 'sourdough', name: 'Sour Dough Loaf' },
+        { slug: 'Rye Bread' },
+      ],
+    })
+    kiss = new Kiss(config())
+      .pages({ view: 'bakes/bake.hbs', model: 'bakes.json', path: 'bakes' })
+      .page({ view: 'index.hbs' })
+      .generate()
+    await kiss.complete()
+
+    expect(idsOf(kiss.report())).toEqual({
+      [`${site.build}/bakes/sourdough.html`]: 'bakes/bake/sourdough',
+      [`${site.build}/bakes/rye-bread.html`]: 'bakes/bake/rye-bread',
+      [`${site.build}/index.html`]: 'index',
+    })
+    expect(await site.read('public/bakes/sourdough.html')).toBe(
+      '<h1>Sourdough</h1>',
+    )
+    expect(await site.read('public/index.html')).toBe(
+      '<a href="/bakes/sourdough.html">s</a>',
+    )
+  })
+
+  it("beats the registration's slug, loses to a controller's, and is only a non-empty string", async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    // What each controller call was given as `options.slug` (GUIDE.md § .pages()).
+    const seen = []
+    kiss = new Kiss(config())
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        slug: 'bake',
+        model: [
+          { slug: 'rye' },
+          { slug: 'wrong', override: 'spelt' },
+          // Not a slug: a number, an empty or blank string, or no field at all
+          // keeps the registration's `<slug>-N`.
+          { slug: 7 },
+          { slug: '  ' },
+          {},
+        ],
+        controller: ({ model, slug }) => {
+          seen.push(slug)
+          return model.override ? { slug: model.override } : {}
+        },
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(seen).toEqual(['rye', 'wrong', 'bake-3', 'bake-4', 'bake-5'])
+    expect(Object.keys(idsOf(kiss.report())).sort()).toEqual(
+      [
+        `${site.build}/bakes/bake-3.html`,
+        `${site.build}/bakes/bake-4.html`,
+        `${site.build}/bakes/bake-5.html`,
+        `${site.build}/bakes/rye.html`,
+        `${site.build}/bakes/spelt.html`,
+      ].sort(),
+    )
+  })
+
+  it('names the pages the same way on a whole-site replay', async () => {
+    site = await makeSite({
+      'src/pages/bakes/bake.hbs': '<p>{{model.slug}}</p>',
+      'src/pages/index.hbs':
+        '<a href="{{link "bakes/bake" slug="spelt"}}">s</a>',
+      'src/models/bakes.json': [{ slug: 'sourdough' }, { slug: 'spelt' }],
+    })
+    kiss = new Kiss(config())
+      .pages({ view: 'bakes/bake.hbs', model: 'bakes.json', path: 'bakes' })
+      .page({ view: 'index.hbs' })
+      .generate()
+    await kiss.complete()
+
+    // An edited model is a whole-site rebuild, which replays the registration
+    // from its snapshot and reads the records again.
+    await site.touch(
+      'src/models/bakes.json',
+      JSON.stringify([{ slug: 'rye' }, { slug: 'spelt' }]),
+    )
+    await requestReplay(stateOf(kiss))
+
+    expect(idsOf(kiss.report())).toEqual({
+      [`${site.build}/bakes/rye.html`]: 'bakes/bake/rye',
+      [`${site.build}/bakes/spelt.html`]: 'bakes/bake/spelt',
+      [`${site.build}/index.html`]: 'index',
+    })
+    expect(await site.read('public/bakes/rye.html')).toBe('<p>rye</p>')
+    expect(await site.read('public/index.html')).toBe(
+      '<a href="/bakes/spelt.html">s</a>',
+    )
+  })
+
+  // diploma-msc's shape: an upcoming course whose controller only says
+  // `generate: false` once the course is in the catalog, which is written at
+  // the same `/p/<slug>`. The skipped item now carries that slug too, and must
+  // claim neither the path nor the id.
+  it('lets a skipped record share its slug with a page that is written', async () => {
+    site = await makeSite({
+      'src/pages/upcoming.hbs': '<p>upcoming</p>',
+      'src/pages/catalog.hbs': '<p>catalog</p>',
+      'src/pages/index.hbs': '<a href="{{link "p/podiatry"}}">p</a>',
+    })
+    kiss = new Kiss(config())
+      .pages({
+        view: 'upcoming.hbs',
+        id: 'p',
+        path: 'p',
+        model: [{ slug: 'podiatry' }, { slug: 'psychology' }],
+        controller: ({ model }) =>
+          model.slug === 'podiatry' ? { generate: false } : {},
+      })
+      .page({
+        view: 'catalog.hbs',
+        path: 'p',
+        slug: 'podiatry',
+        id: 'p/podiatry',
+      })
+      .page({ view: 'index.hbs' })
+      .generate()
+    await kiss.complete()
+
+    expect(kiss.report().ok).toBe(true)
+    expect(await site.read('public/p/podiatry.html')).toBe('<p>catalog</p>')
+    expect(await site.read('public/p/psychology.html')).toBe('<p>upcoming</p>')
+    expect(await site.read('public/index.html')).toBe(
+      '<a href="/p/podiatry.html">p</a>',
+    )
+  })
+
+  it('fails the build when two records carry one slug, naming the path', async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    kiss = new Kiss(config())
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'rye' }, { slug: 'Rye' }],
+      })
+      .generate()
+
+    const error = await kiss.complete().catch((err) => err)
+    expect(error.failures.map((f) => f.error.message)).toEqual([
+      `Page already processed: ${site.build}/bakes/rye.html`,
+    ])
+  })
+
+  // The Upgrading note's recipe for a site whose pages moved: the record keeps
+  // its old `-N` address as an alias, and the host redirects it.
+  it('redirects a moved page from its old -N address through the record', async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    kiss = new Kiss(config({ redirects: { format: 'netlify' } }))
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'rye', aliases: ['/bakes/bakes-bake-1.html'] }],
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(await site.read('public/_redirects')).toBe(
+      '/bakes/bakes-bake-1.html /bakes/rye 301\n',
+    )
+  })
+
+  it("gives the item its path as its id under ids: 'path'", async () => {
+    site = await makeSite({ 'src/pages/bakes/bake.hbs': '<p>bake</p>' })
+    kiss = new Kiss(config({ ids: 'path' }))
+      .pages({
+        view: 'bakes/bake.hbs',
+        path: 'bakes',
+        model: [{ slug: 'sourdough' }],
+      })
+      .generate()
+    await kiss.complete()
+
+    expect(idsOf(kiss.report())).toEqual({
+      [`${site.build}/bakes/sourdough.html`]: 'bakes/sourdough',
+    })
+  })
+})
+
 // `config.ids: 'path'` (planning/plans/2026-11-05-path-ids.md): a page's
 // default id is where it is served, so pages that share a view (pagination,
 // a catalog that picks the view per item) each have one. diploma-msc gave

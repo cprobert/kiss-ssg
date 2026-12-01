@@ -3,6 +3,58 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.20.0 — 2026-12-01
+
+A record's own `slug` now names its page. In `.pages({ view: 'bakes/bake.hbs', model:
+'bakes.json', path: 'bakes' })`, a record `{ "slug": "sourdough" }` is written to
+`bakes/sourdough.html` with no controller, and `{{link "bakes/bake" slug="sourdough"}}`
+reaches it. Before, a record's `slug` was read only when a controller returned it, and the
+page was `bakes/bakes-bake-1.html`. Fixes [#90](https://github.com/cprobert/kiss-ssg/issues/90).
+
+A controller that returns a `slug` still wins, and a record's `slug` wins over the
+registration's `slug`. A record whose `slug` is missing, not a string or blank keeps the old
+name, the registration's slug plus `-N`, where `N` is the record's position in the array.
+Two written records whose slugs come out the same fail the build, naming the path. A record's `name`
+is not read: without a `title` the page is still titled from its slug. A record's `title`
+goes the other way to its `slug`: it is used only when neither the controller nor the
+registration sets one.
+
+The message for a bare model name that finds only a `.json` file (`write model: 'bakes.json'`),
+the other half of #90, has shipped since 2.18.0.
+
+### Upgrading
+
+A site whose `.pages()` controllers return a `slug` for every page they write, and do not
+read `options.slug`, sees no change. Three real sites built on 2.19.2 and on this change
+(one of them 673 pages, whose controllers write every page with a `slug` of their own) came
+out byte for byte the same. That shows the change does no harm there, not what it does.
+
+Check each `.pages()` call whose records carry a `slug` field:
+
+- **No controller, or one that never returns `slug`:** those pages move from
+  `<path>/<registration slug>-N.html` (with no registration `slug`, the view's path
+  slugified: `bakes/bakes-bake-1.html`) to `<path>/<record slug>.html`, and their default
+  ids from `<prefix>/<old slug>` to `<prefix>/<record slug>` (`bakes/bake/bakes-bake-1`
+  becomes `bakes/bake/sourdough`; the prefix is the registration's `id` when it has one, and
+  under `ids: 'path'` the id is the new path). A `{{link}}` that names an old `-N` id fails
+  the build with `no page with id "…"` (under `dev` it warns and links `#`): change it to the
+  record's slug. Its "did you mean" hint will not name the new id, and if a record without
+  a `slug` still has an `-N` page, the hint may name that one instead. To send visitors from
+  an old address to the new one, give the record `"aliases": ["/bakes/bakes-bake-1.html"]`.
+  That adds a 301 rule to `redirects.json`, and to your host's file (such as `_redirects`)
+  when `redirects.format` or `host` is set. It does not keep the page at the old address.
+- **A controller that reads `options.slug`:** it now gets the record's slug there instead
+  of `<slug>-N`.
+- **A controller that returns `slug` on only some paths** (for example one that returns only
+  `{ generate: false }` for a record it skips): the skipped page now carries the record's
+  slug. A page with `generate: false` claims no path and no id, so it does not clash with a
+  page written at the same address.
+- **A record whose `slug` field was never meant as a page name** (a path such as
+  `/c/topic`, or a CMS field): it now names the page, slugified (`/c/topic` becomes
+  `c-topic`). Return a `slug` from a controller to choose the name, or add the old address as
+  an alias. A controller is not told `N`, so keeping the exact old `-N` address means
+  working it out yourself.
+
 ## 2.19.2 — 2026-12-01
 
 kiss-ssg now asks for terser 5.51.4 or later (it accepted 5.51.2 before), so upgrading moves

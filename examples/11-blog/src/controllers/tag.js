@@ -64,7 +64,6 @@ export default function tag({ model }) {
     )
   }
   return {
-    slug: model.slug,
     title: `Tagged “${model.tag}”`,
     description: `Every Aster & Oak journal post tagged “${model.tag}” — ${model.count} so far.`,
     model,

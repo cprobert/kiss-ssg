@@ -695,7 +695,7 @@ What the option list above leaves implicit:
 
 ### .pages()
 
-`.pages()` takes the options `.page()` does, but its `model` is an array and it builds one page per record. The array can be one JSON file holding it (`models/bakes.json`, `[{ "slug": "sourdough", "name": "Sourdough" }, …]`) or a models folder of one file per record. Each page's view sees its own record as `model`:
+`.pages()` takes the options `.page()` does, but its `model` is an array and it builds one page per record. The array can be one JSON file holding it (`models/bakes.json`, `[{ "slug": "sourdough", "name": "Country Sourdough" }, …]`) or a models folder of one file per record. Each page's view sees its own record as `model`:
 
 ```js
 import Kiss from 'kiss-ssg'
@@ -706,14 +706,13 @@ kiss
     view: 'bakes/bake.hbs',
     model: 'bakes.json',
     path: 'bakes',
-    controller: ({ model }) => ({ slug: model.slug, title: model.name }),
   })
   .generate()
 ```
 
-That writes `bakes/sourdough.html` and `bakes/rye.html`. **A record's own `slug` is ignored unless a controller returns it.** Without the `controller` line the same call writes `bakes/bakes-bake-1.html` and `bakes/bakes-bake-2.html` (the view's folder and name, then `-N`), and the build still passes. `title` follows the same rule: a record's `name` is not read, and without a `title` of its own the page is titled from its slug (`Bakes Bake 1`). And `.pages()` writes to the folder `path` names, and to the build root when there is none; it does not take the view's folder as `.page()` does.
+That writes `bakes/sourdough.html` and `bakes/rye.html`: **a record's own `slug` names its page.** A controller that returns a `slug` wins over it (the controller sees the record's as `options.slug`), and the record's wins over the registration's `slug`. A record with no `slug`, or one that is not a non-blank string, gets the registration's slug (the view's folder and name when there is none) plus `-N`, so `bakes/bakes-bake-1.html`; `N` is the record's position in the array, so a mixed array leaves gaps. A record's `title` goes the other way: it is used only when neither the controller nor the registration sets one. Its `name` is never read: with no `title` anywhere the page is titled from its slug (`Sourdough`, not `Country Sourdough`), and a controller returning `title: model.name` is how a `name` becomes one. And `.pages()` writes to the folder `path` names, and to the build root when there is none; it does not take the view's folder as `.page()` does.
 
-The listing page takes the same file: `.page({ view: 'bakes/index.hbs', model: 'bakes.json' })` writes `bakes/index.html`, sees the whole array as `model`, and links each record with `{{link "bakes/bake" slug=slug}}`. Its own id is `bakes/index` (give it `id: 'bakes'` for a shorter `{{link "bakes"}}`). A record's id is the registration's route plus the slug the controller returned, so `slug=` must carry that value, not another field: on a record `{ "slug": "sourdough", "name": "Sour Dough" }`, `slug=name` fails the build with `no page with id "bakes/bake/sour-dough"` and names `bakes/bake/sourdough` as the near miss.
+The listing page takes the same file: `.page({ view: 'bakes/index.hbs', model: 'bakes.json' })` writes `bakes/index.html`, sees the whole array as `model`, and links each record with `{{link "bakes/bake" slug=slug}}`. Its own id is `bakes/index` (give it `id: 'bakes'` for a shorter `{{link "bakes"}}`). A record's id is the registration's route plus the slug its page was written under, so `slug=` must carry that value, not another field: on a record `{ "slug": "sourdough", "name": "Sour Dough" }`, `slug=name` fails the build with `no page with id "bakes/bake/sour-dough"` and names `bakes/bake/sourdough` as the near miss.
 
 You can also pass a option mapper to act as a controller to the .page() and .pages() methods:
 
@@ -739,7 +738,7 @@ kiss
 
 **Identity.** Every page has an `id` — what `{{link "<id>"}}` resolves (see **Helpers**). It defaults to the view's route without its extension (`blog/listing.hbs` → `blog/listing`). Only `.hbs` is removed: `menu/index.hbs` is `menu/index`, not `menu`, and the home page `index.hbs` is `index` — set `id` yourself when you want the shorter name, so most pages need nothing; set `id` when you want a stable name (`id: 'blog'`), or when two `.page()` calls render one view (pagination), where **neither** page gets the default id and a notice says so. On a `.pages()` fan-out an item's default id is the registration's route — or the registration's own `id`, used as a **prefix** — plus the item's slug (`blog/post/the-cascara-experiment`), and a _record_ may carry its own `id`, which wins outright; the registration's `id` is never broadcast to the items, the same rule `aliases` follows. A controller may return one. An explicit id is kept exactly as written, but the page is written under `utils.toSlug` of its slug, so an id built from a slug the data gives (`` id: `blog/${slug}` ``) should slug it the same way (`utils.toSlug(slug)`). Otherwise a slug with a trailing space or a leading `-` gives an id that names a page kiss did not write, and the audit's `id-slug-mismatch` says so. Two pages claiming one explicit id fail the build (`Page id already claimed: <id>`), an explicit id beats a colliding default one, and a `generate: false` page claims no id at all.
 
-**Ids from where a page is served: `ids: 'path'`.** On a site whose pages share views (pagination, or a catalog that picks the view per item), the view's route names no single page, so most pages need an explicit id. `ids: 'path'` in the config makes the default id where the page is served instead: its output path with `.html` removed, then a trailing `/index` removed. So `c/acute-medicine-courses.html` is `c/acute-medicine-courses`, `courses/index.html` and `about/index.html` (under `extensionLess`) are `courses` and `about`, and the home page is `index`. Every other extension stays, so `feed.xml` is `feed.xml`, and on an `extensionLess` site, where a non-HTML page is written to `feed/index.xml`, it is `feed/index.xml`. A fan-out item gets its path too, so a `.pages()` registration's own `id` is not used as a prefix (a notice says so). Its id follows the slug it is written under, so set `slug` in its controller (otherwise it is the view's name plus `-N`, as everywhere). `{{link "blog" slug=post.slug}}` reaches the item written under `blog/`, and slugs its `slug=` with `utils.toSlug` as the page's file name is, so the slug the data gives works as it is. A catalog that picks the view per item does it in the controller, which may return `view` like any other page option. Explicit ids still win, and two outputs that reduce to one id (`courses.html` and `courses/index.html`) are both withdrawn, with a notice. An inline template with no `slug` (whose slug kiss makes up) gets no id. The setting is site-wide: a page's own `config: { ids }` is ignored.
+**Ids from where a page is served: `ids: 'path'`.** On a site whose pages share views (pagination, or a catalog that picks the view per item), the view's route names no single page, so most pages need an explicit id. `ids: 'path'` in the config makes the default id where the page is served instead: its output path with `.html` removed, then a trailing `/index` removed. So `c/acute-medicine-courses.html` is `c/acute-medicine-courses`, `courses/index.html` and `about/index.html` (under `extensionLess`) are `courses` and `about`, and the home page is `index`. Every other extension stays, so `feed.xml` is `feed.xml`, and on an `extensionLess` site, where a non-HTML page is written to `feed/index.xml`, it is `feed/index.xml`. A fan-out item gets its path too, so a `.pages()` registration's own `id` is not used as a prefix (a notice says so). Its id follows the slug it is written under: its controller's `slug` or its record's (otherwise the view's name plus `-N`, as everywhere). `{{link "blog" slug=post.slug}}` reaches the item written under `blog/`, and slugs its `slug=` with `utils.toSlug` as the page's file name is, so the slug the data gives works as it is. A catalog that picks the view per item does it in the controller, which may return `view` like any other page option. Explicit ids still win, and two outputs that reduce to one id (`courses.html` and `courses/index.html`) are both withdrawn, with a notice. An inline template with no `slug` (whose slug kiss makes up) gets no id. The setting is site-wide: a page's own `config: { ids }` is ignored.
 
 **Switching an existing site to `'path'`** changes every default id that differs and nothing else: no page moves. Check, before shipping:
 
@@ -750,11 +749,11 @@ kiss
 
 The report carries `ids`, and the next build's rename finding (`moved`) pairs pages by id only when the last record used the same setting, so a switch reports no false moves.
 
-Each item's slug gets `-N` appended unless the controller sets an explicit `slug`.
+Each item's slug is its controller's `slug`, or its record's; with neither, it gets `-N` appended.
 
 ### Controller
 
-The option mapper is really useful for mapping a slug from the model. This is great for dynamic slugs and a necessity when passing an array of models to the .pages() method to generate a series of pages.
+The option mapper is really useful for deriving a slug from the model when the records do not carry one: a record's own `slug` needs no controller, but a slug made from another field (a title, a date) does.
 
 ```js
 import Kiss from 'kiss-ssg'

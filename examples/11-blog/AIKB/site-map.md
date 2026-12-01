@@ -68,4 +68,4 @@ _None._
 | Kind        | Subject   | Note                        | Hash           |
 | ----------- | --------- | --------------------------- | -------------- |
 | controllers | `post.js` | `notes/controllers/post.md` | `74a0bac3f075` |
-| controllers | `tag.js`  | `notes/controllers/tag.md`  | `773b92a8012b` |
+| controllers | `tag.js`  | `notes/controllers/tag.md`  | `31c125e9fbd4` |
