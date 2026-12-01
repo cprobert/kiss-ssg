@@ -18,6 +18,7 @@ import {
   exitCodeFor,
   isInside,
   parseArgs,
+  removeEnvFiles,
   reportLine,
   resetSite,
   settledOrder,
@@ -396,6 +397,42 @@ describe('settledOrder', () => {
     expect(
       compareReports([steps(['a', 'b'])], [steps(['b', 'a'])]).whole,
     ).not.toEqual([])
+  })
+})
+
+describe('removeEnvFiles', () => {
+  // A CMS site's .env is copied into the kept out-folder twice (site/ and
+  // site-pristine/); it must not stay there once the run is over.
+  it('deletes every env file at the top of each folder, keeping the templates', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-env-'))
+    try {
+      const site = path.join(root, 'site')
+      const pristine = path.join(root, 'site-pristine')
+      for (const dir of [site, pristine]) {
+        fs.mkdirSync(path.join(dir, 'src'), { recursive: true })
+        fs.writeFileSync(path.join(dir, '.env'), 'ORCHARD_SECRET=x')
+        fs.writeFileSync(path.join(dir, '.env.example'), 'ORCHARD_SECRET=')
+        fs.writeFileSync(path.join(dir, 'src', 'page.hbs'), 'kept')
+      }
+      fs.writeFileSync(path.join(site, '.env.local'), 'TOKEN=y')
+
+      const removed = removeEnvFiles([site, pristine, path.join(root, 'gone')])
+
+      expect(removed.map((f) => path.relative(root, f)).sort()).toEqual(
+        [
+          path.join('site', '.env'),
+          path.join('site', '.env.local'),
+          path.join('site-pristine', '.env'),
+        ].sort(),
+      )
+      for (const dir of [site, pristine]) {
+        expect(fs.existsSync(path.join(dir, '.env'))).toBe(false)
+        expect(fs.existsSync(path.join(dir, '.env.example'))).toBe(true)
+        expect(fs.existsSync(path.join(dir, 'src', 'page.hbs'))).toBe(true)
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 })
 
