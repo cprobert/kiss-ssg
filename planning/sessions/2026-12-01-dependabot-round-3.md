@@ -1,7 +1,7 @@
 ---
 branch: chore/dependabot-round-3
 base: main
-status: open
+status: closed
 opened: 2026-12-01
 scope: package.json, package-lock.json, scripts/fleet-check.mjs, test/unit/fleet-check.test.js, CHANGELOG.md, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**, CLAUDE.md, .claude/skills/**
 ---
@@ -58,3 +58,42 @@ scope: package.json, package-lock.json, scripts/fleet-check.mjs, test/unit/fleet
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-12-01: Dependabot round 3, and the floors a site never saw
+
+**What we shipped:** terser `^5.51.4` and glob `^14.0.6` as kiss-ssg's floors, vitest and `@vitest/coverage-v8` 5.1.2, cross-spawn 7.1.2 in the lockfile (`c501afd`, `c7e8a86`, `9435098`, `aa367d9`, `dbf2ed5`); `scripts/fleet-check.mjs` deletes the `.env` files it copied (`7a422be`); issue #90's message scheduled in the roadmap's Phase 4; the two consolidation commits (`4b41898`, `4a17a57`) carried. Version 2.19.2, unreleased with 2.19.1.
+
+## Reflect — what the session was
+
+Opened as planned and small: take #103's three bumps with a fleet check. It grew by five Amendments, each from something found rather than from wandering: a newer vitest patch, the full audit's critical, the stragglers the operator asked to clean up on this branch, and twice the same structural fact. kiss-ssg's lockfile never reaches a site, so a dependency bump moves nothing in a site until the `package.json` range moves. The terser case was found by the changelog check (Step 4a). The glob case was found from outside, when the operator asked about Dependabot across the fleet and an alert on a1k9training traced back to kiss-ssg's `^14.0.4`. Five fleet sites resolved the advised 14.0.4 or 14.0.5 (`npm ls glob` in each). The shape was planned with absorbed drift, and the drift was the more valuable half.
+
+## Evaluate — how the human supervised the AI
+
+**Pushback & steering** discriminated most. The operator named the pattern directly ("you have a habit of leaving stragglers … this is the cleanup branch, so let's clean up properly"), and that reframed the branch. The fleet-check `.env` cleanup and the #90 scheduling are on it because of that steer. Each scope choice was the operator's (fix cross-spawn here, raise the terser floor, keep 5.1.2 with a reason given).
+
+**Verification & ownership** held through independent readers rather than the operator's own eyes. The advisor found the false "published after #103" premise. Two fresh-context changelog checks each found a sentence wider than the code. The first found the terser floor, which "upgrading moves your site to 5.51.4" needed and did not have. The second, at this close, found "gets 14.0.6", which was false because npm takes the newest version in range. It also found that "finds your pages and assets" was narrower than `lib/utils.js`'s `globFiles` callers. The pulse-time eyeball was **looked, by the advisor**: the operator could not look then. The re-run fleet check for the glob floor (pro-plumbing, identical) proved less than its line suggests. Both sides installed glob 14.0.7, the newest in range, so it showed kiss on 14.0.7 and never compared the old 14.0.4 against the new floor. That is recorded here, not claimed as a glob comparison. No independent review read `scripts/fleet-check.mjs`'s `.env` removal (tooling, no `lib/` or `bin/`; Codex skipped at the close by the default rule). Its unit test was the only check.
+
+**Iteration discipline**: one pulse, before the terser and glob floors and the stragglers. Three commits of substance landed after it with the gates and the changelog check as their evidence, not a pulse.
+
+Intended against actual supervision: the operator meant to hold the line on stragglers, and did. The look at the changelog's claims was delegated by design, and that delegation is what caught both floors.
+
+Competency level: **Active supervisor**. The steering was decisive and specific, and the verification was real but mostly delegated to independent readers rather than first-hand.
+
+## Feedback — recommendations for next session
+
+- **Claude — a Dependabot round on kiss-ssg checks every runtime dependency's floor, not only the bumped ones.** For each runtime dependency, compare the `package.json` range's floor with any advisory (`npm audit` reads kiss's own lockfile, so it cannot see what a site resolves). glob's advisory was invisible to this repository's audit, which was at 0, and surfaced only from a site's Dependabot alert.
+- **Claude — say what a fleet check compared, not only that it was identical.** A tarball install takes the newest version in range on both sides, so a floor raise is not compared by it; to compare the old floor, pin the site's lockfile version on the base side, or say plainly that it was not compared.
+- **Operator — consider turning Dependabot alerts on for the seven learna sites** (their API answered "Dependabot alerts are disabled"). The glob finding came from the one site where they are on.
+- **Process — pulse after an Amendment that moves a runtime range.** Two did here (terser, glob) after the only pulse.
+
+## Verdict — did we achieve the objective?
+
+The brief: take #103's bumps onto `main` with evidence that no site's output moves, and carry the two consolidation commits. **Met, and the objective widened by good drift**: the floors make the bumps reach sites, which #103 alone would not have done.
+
+- [x] `package.json` and `package-lock.json` carry the bumps, and nothing else runtime moves: terser the only non-`dev` package moved by #103's bumps (first pulse); later, by Amendment, the terser and glob floors, and cross-spawn (dev). `npm audit`: 0.
+- [ ] `npm run gates` green (at this close: exit 0, six gates) **and CI green on all four legs**: CI runs on the PR this close opens; read after the push.
+- [x] Fleet: a1k9training from `main` and the branch, identical (20 pages, 571 files, both terser routes exercised); pro-plumbing identical after the glob floor, with the caveat above.
+- [x] `CHANGELOG.md` entry and the 2.19.2 bump, checked twice by fresh-context agents, every verdict applied (`dbf2ed5`).
+- [ ] Dependabot closes #103: after the merge.
+
+Open after this: CI on the PR, #103 closing on the merge, local `main` reset to `origin/main` at `/branch-merged`, and a1k9training's own #74 (glob 14.0.7), which clears its alert directly.
