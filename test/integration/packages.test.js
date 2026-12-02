@@ -565,6 +565,35 @@ describe('learning packages', () => {
     ])
   })
 
+  // The nested pattern: a generate() callback calls complete() while the
+  // outer complete() is settling. The step's latch makes the two calls share
+  // one write, into the one staging folder that is promoted.
+  it('writes each zip once for the nested complete() pattern', async () => {
+    site = await makeSite(FILES)
+    const info = vi.fn()
+    kiss = new Kiss({
+      folders: site.folders,
+      siteUrl: 'https://e.com/',
+      cleanBuild: 'atomic',
+      logger: { ...silentLogger, info },
+    })
+    let inner
+    lesson(lesson(kiss, 'l1'), 'l2').generate(function () {
+      inner = this.complete()
+    })
+    await kiss.complete()
+    await inner
+    const written = info.mock.calls.filter((call) =>
+      String(call[0]).startsWith('Package: '),
+    )
+    expect(written).toHaveLength(2)
+    expect(fs.readdirSync(`${site.build}/packages`).sort()).toEqual([
+      'l1.imscp.zip',
+      'l2.imscp.zip',
+    ])
+    expect(kiss.report().packages.map((p) => p.id)).toEqual(['l1', 'l2'])
+  })
+
   it('says once per instance that dev writes no packages, across a replay', async () => {
     const notice = vi.fn()
     await build({ dev: true, logger: { ...silentLogger, notice } })
