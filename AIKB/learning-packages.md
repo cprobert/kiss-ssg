@@ -2,7 +2,9 @@
 
 ## Responsibility
 
-Learning packages as a built-in extension (`planning/plans/2026-12-02-extension-contract.md`): everything packages does to a build, said in one object. `lib/packages.js`, `lib/package-manifest.js`, `lib/zip.js` and `lib/scorm-bridge.js` do the work; this file says where in a build each piece runs.
+Learning packages as a built-in extension (`planning/plans/2026-12-02-extension-contract.md`): the behaviour packages owns, said in one object. `lib/packages.js`, `lib/package-manifest.js`, `lib/zip.js` and `lib/scorm-bridge.js` do the work; this file says where in a build each piece runs.
+
+Not here, and still core's in 2.21: what naming a `package` does to a page elsewhere (`{{link}}` and consent in `lib/handlebars-helpers.js`, the link scan and the audit through `lib/build-finish.js`), the report's `packages` section and `check`'s diff (`lib/build-report.js`, `lib/check.js`, reserved until the consent move), `DEFAULT_PACKAGES` and the key's place (`lib/config.js`), and where the step runs (`SETTLE_ORDER`, `lib/extensions.js`).
 
 ## Public interface
 
