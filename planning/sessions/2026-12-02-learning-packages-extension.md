@@ -83,6 +83,7 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
     - `npm run check`: 6 failures, all caused by the new worktree having no `.venv` (`curl_cffi`). With the `.venv` set up as `docs/agent-setup.md` says, the two failing files pass, 12/12.
   - **Not provable here:** the behaviour in Moodle. The packages are the same bytes as 2.8.0's, but the open retests in `docs/moodle-packaging.md` (resume, completion in the reports, a re-upload) are still open.
   - **Gap in kiss, for later:** the 2.12.0 upgrade note adds `{{image}}`, but does not warn that it takes over a bare `{{image}}` that printed a site's own field.
+- 2026-12-02 (third pulse; **the operator's choice, the recommended option**): **that gap is fixed on this branch.** One bullet is added to `CHANGELOG.md`'s 2.12.0 `### Upgrading`, the one home of upgrade notes, which `kiss-ssg upgrade` prints. The scope already covers `CHANGELOG.md`. The bullet rests on what was measured in internal medicine: a bare `{{image}}` fails the page with `image: image needs a path string…`, and `{{this.image}}` builds. No test pins that note's text (grep of `test/` and `lib/`).
 
 ## Pulse log
 
