@@ -118,7 +118,9 @@ never throws or logs. `page-registry.js:247–259` keeps its own wrapper, at its
 - it pushes `{ view, buildTo, error }`;
 - it returns `null`.
 
-Only the test moves, and the message text stays the same.
+The test and the body of the message move to the extension. **Core's wrapper appends `
+(<view>)`**, which the message at `page-registry.js:252` ends with today, so the full text stays
+the same. A pin test asserts the full message, view included, and is seen to pass on the base.
 
 **Each consumer of membership keeps its exact test.** The tests differ today, so one shared
 predicate would change behaviour for a site with `packages: false` and a page that names a package.
@@ -134,7 +136,8 @@ predicate would change behaviour for a site with `packages: false` and a page th
 | Audit `servedAs` (`audit.js:1616`)                      | `typeof inPackage === 'string'`                                  |
 | Page facts wanted (`kiss-page.js:396`)                  | `!this._dev && typeof this.options?.package === 'string'`        |
 
-None of these move. Before anything else moves, a test pins the `packages: false` + `package: 'x'`
+None of these move except the last row, which becomes the extension's `wants` (§4.3) with the
+same test. Before anything else moves, a test pins the `packages: false` + `package: 'x'`
 case for each row it can reach, and is seen to pass on the base.
 
 ### 4.3 `pageFacts`: one pass over each written page
@@ -208,14 +211,14 @@ import, not yet for the report.
 
 ## 5. What moves, for learning packages
 
-| From                                                                        | To                                         |
-| --------------------------------------------------------------------------- | ------------------------------------------ |
-| `build-finish.js`: `writeLearningPackages`                                  | `lib/learning-packages.js` (`steps`)       |
-| `config.js`: `resolvePackages`, `PACKAGE_FORMATS`                           | `lib/learning-packages.js` (`config`)      |
-| `handlebars-helpers.js`: the `scormBridge` registration                     | `lib/learning-packages.js` (`helpers`)     |
-| `page-registry.js`: the `PACKAGE_ID` test and message                       | `lib/learning-packages.js` (`pageOptions`) |
-| `kiss-page.js`: the `extractPackageReferences` call and `wants.packaged`    | `lib/learning-packages.js` (`pageFacts`)   |
-| `build-state.js`: `runs.packages`, `results.packages`, `packagesDevNoticed` | the two `state` homes (§4.6)               |
+| From                                                                                                                                                | To                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `build-finish.js`: `writeLearningPackages`                                                                                                          | `lib/learning-packages.js` (`steps`)       |
+| `config.js`: `resolvePackages`, `PACKAGE_FORMATS`                                                                                                   | `lib/learning-packages.js` (`config`)      |
+| `handlebars-helpers.js`: the `scormBridge` registration                                                                                             | `lib/learning-packages.js` (`helpers`)     |
+| `page-registry.js`: the `PACKAGE_ID` test and message                                                                                               | `lib/learning-packages.js` (`pageOptions`) |
+| `kiss-page.js`: the `extractPackageReferences` call and `wants.packaged`; the `references` field (declaration `:176`, reset `:413`) becomes `facts` | `lib/learning-packages.js` (`pageFacts`)   |
+| `build-state.js`: `runs.packages`, `results.packages`, `packagesDevNoticed`                                                                         | the two `state` homes (§4.6)               |
 
 These stay: `DEFAULT_PACKAGES` in `config.js`; the report and `check` code (§4.7); every membership
 consumer (§4.2); and the four package modules, at their paths and with their responsibilities.
@@ -350,10 +353,32 @@ What changed, and where:
   - Helper registration order is kept (§4.4).
   - The tie-break question is gone with `SETTLE_ORDER`.
   - The two order tests already exist (§6).
-- **The operator decided the critique's open questions:**
-  - core owns the shape a site can see (§1);
-  - one ordered list of steps (§3);
-  - `page.facts[name]` is taken, as the critique recommended (§4.3).
+- **The critique's open questions:**
+  - the operator chose "core owns the shape a site can see" (§1, recast by the advisor below);
+  - the operator chose one ordered list of steps (§3);
+  - Claude took `page.facts[name]`, as the critique recommended (§4.3). The operator was not asked.
+    This was first recorded here as the operator's decision, and corrected at the first pulse. The
+    operator kept it when asked at that pulse.
+
+### 2026-12-02: the first pulse's look, by the advisor
+
+The operator could not look, and asked the advisor to stand in. The advisor read §1 and §5 against
+one question: does the move table do what §1 says, and nothing more? It found that the table
+matches §1, and that the code rows cover the four runtime importers (`build-finish.js:19`,
+`handlebars-helpers.js:4`, `kiss-page.js:38`, `page-registry.js:18`). It made three corrections,
+all applied:
+
+- §4.2's last row moves, as `wants`.
+- The page-option message keeps its view, because core's wrapper appends it.
+- §5's `kiss-page.js` row names the `references` → `facts` field.
+
+Two things were measured the same day:
+
+- Nothing enumerates `state.build.runs` or `state.build.results`: a grep for `Object.values`,
+  `Object.entries`, `Object.keys` and `in` over them exited 1.
+- `.references` is read in `lib/` only by the packages step (`build-finish.js:1045,1051`) and by
+  `kiss-page.js:413`. In `test/`, `kiss-page.test.js` reads it in 8 assertions, and
+  `packages.test.js:369` mentions it in a comment.
 - **Not re-derived.** The minors and the test-line cites came from the critique, which ran nothing.
   They are relayed claims, read before the code that rests on them (§6).
 
