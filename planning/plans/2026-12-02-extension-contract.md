@@ -1,18 +1,40 @@
 # The extension contract (Phase 4)
 
-Status: **draft, 2026-12-02**. Opened on `refactor/learning-packages-extension`
-(session file `planning/sessions/2026-12-02-learning-packages-extension.md`). The roadmap's
-Phase 4 says the contract is written down only after three features have moved. This document is
-the working draft those three moves build against. Each move amends it in place with a dated
-section, and the roadmap's write-up after consent finalises it.
+Status: **draft, revised after its critique, 2026-12-02**. Opened on
+`refactor/learning-packages-extension` (session file
+`planning/sessions/2026-12-02-learning-packages-extension.md`). The roadmap's Phase 4 says the
+contract is written down only after three features have moved. This document is the working draft
+those three moves build against. Each move amends it in place with a dated section (§9), and the
+roadmap's write-up after consent finalises it.
 
 The contract is **internal** until then (the operator, 2026-12-02): only built-in features use it,
-and none of it appears in `GUIDE.md`, `llms.txt`, `README.md` or `types/`.
+and none of it appears in `GUIDE.md`, `llms.txt`, `README.md` or the public types (§5).
 
-## 1. What an extension is
+## 1. The rule: core owns what a site sees, an extension owns what it does
 
-An extension is one feature that core reaches only through what the extension declares. It is a
-plain object, exported from one flat `lib/<name>.js` file:
+(The operator, 2026-12-02, after the critique.)
+
+- **Core owns the shape a site can observe.** This covers:
+  - a config key, its default, and its position in the resolved config;
+  - a report key, its public typedef, and the mapping that writes it;
+  - the summary lines and `check` lines, and where they sit.
+
+  All of these are site-facing API, and each sits at its own position in its own sequence. The
+  roadmap already puts "the report" in `@kiss-ssg/core`.
+
+- **An extension owns the behaviour.** This covers:
+  - validating its config and page options;
+  - the facts it extracts from each written page;
+  - its template helpers;
+  - its settle steps and what they write;
+  - its state.
+- **Membership is a core page fact.** `options.package` is a page option core knows. The packages
+  extension validates it and acts on it, and links, audit and consent read it from the page. No
+  extension ever asks another extension anything.
+
+## 2. What an extension is
+
+A plain object, exported from one flat `lib/<name>.js` file:
 
 ```js
 /** @type {import('./extensions.js').Extension} */
@@ -24,217 +46,279 @@ export const learningPackages = {
   helpers: (hbs, context) => {
     /* registers scormBridge */
   },
-  steps: [{ name: 'packages', stage: 'finalise', after: 'integrity', run }],
-  report: {
-    key: 'packages',
-    after: 'audit',
-    section,
-    summary,
-    diff,
-    diffLines,
+  steps: [{ name: 'packages', stage: 'finalise', run }],
+  state: {
+    build: () => ({ run: null, result: null }),
+    instance: () => ({ devNoticed: false }),
   },
 }
 ```
 
-Each slot is optional. A slot the first three features do not exercise is **reserved** (§6), not
+Every slot is optional. A slot the first three features do not exercise is **reserved** (§7), not
 specified.
 
-## 2. The registry: `lib/extensions.js`
+**An extension file imports only leaf modules**, never a core module that imports the registry. A
+leaf module imports nothing that leads back to the registry. For packages these are `packages.js`,
+`package-manifest.js`, `zip.js`, `scorm-bridge.js`, `links.js` and `utils.js`; their import lines
+were read on 2026-12-02. Anything else it needs from core (`stackForRecord`, `writeRoot`,
+`withoutUndefined`, the config defaults) is handed to it as an argument. This is what keeps
+`config.js` → `extensions.js` → `learning-packages.js` from becoming a cycle, in which
+`BUILT_IN_EXTENSIONS = [learningPackages]` or `DEFAULT_CONFIG` would read a binding before it
+exists.
 
-- `BUILT_IN_EXTENSIONS`: the one list, in a fixed order. It is the only module that imports an
-  extension file. `lib/kiss.js`, `lib/build-finish.js`, `lib/handlebars-helpers.js`,
-  `lib/kiss-page.js`, `lib/page-registry.js`, `lib/config.js`, `lib/build-report.js` and
-  `lib/check.js` import `lib/extensions.js` and none of the feature modules.
-- It exports the functions core calls, one per slot (§3). Each walks `BUILT_IN_EXTENSIONS` in
-  order, so core never names a feature.
-- It validates the list once, at module load: unique `name`s, unique step names across core and
-  every extension, unique report keys, and every `after` naming something that exists. A failure
-  throws at import time. That is a defect in kiss, never in a site, so it is not a build failure.
+## 3. The registry: `lib/extensions.js`
 
-**Files stay flat in `lib/`.** `test/aikb.test.js` and `scripts/budgets.mjs` both read only the
-top level of `lib/` (measured, 2026-12-02). A `lib/extensions/` folder would escape the AIKB rule
-and the `coreLines` budget.
+- **`BUILT_IN_EXTENSIONS`** is the one list, in a fixed order. `lib/extensions.js` is the only
+  module that imports an extension file.
+- **`SETTLE_ORDER`** is one list naming every settle step, core and extension alike, in the order
+  `complete()` walks them (the operator, 2026-12-02). It holds names, not functions, so it imports
+  nothing. A person reads the whole order in one place.
+- It exports **one function per slot** (§4). Each function reads `BUILT_IN_EXTENSIONS` when it is
+  called, never at module load.
+- **Nothing is validated at module load.** A unit test asserts:
+  - the extension names are unique;
+  - every name in `SETTLE_ORDER` is a core step or an extension's step, exactly once;
+  - every step of every extension is in `SETTLE_ORDER`.
+- **Files stay flat in `lib/`.** `test/aikb.test.js` and `scripts/budgets.mjs` both read only the
+  top level of `lib/` (measured 2026-12-02), so a `lib/extensions/` folder would escape the AIKB
+  rule and the `coreLines` budget.
 
-## 3. The slots
+## 4. The slots
 
-### 3.1 `config`: one top-level key
+### 4.1 `config`: resolving a key core declares
 
-`{ key, resolve(supplied) → resolved }`. `resolveConfig` calls `resolve` with the site's value for
-`key` and stores the result at `config[key]`. `resolve` throws for a bad setting, with the message
-the build shows today.
+`{ key, resolve(supplied, { defaults, withoutUndefined }) → resolved }`.
 
-- **Position is output.** Today the resolved config's key order is `… markdownCopies, packages,
-consent, embeds`. Extension keys are resolved **at the position the feature's key holds today**:
-  `config.js` keeps the literal key in its object (`packages: resolveExtensionConfig('packages',
-supplied.packages)`). Whether anything serialises the resolved config is to be measured. If
-  nothing does, the order is free and this rule falls away.
-- **Unknown keys already pass** (`config.js` comment at line 209: an unknown key is `any`, not an
-  error), so an extension's key needs no allow-list.
-- **The key stays where it is.** Core code that reads `config.packages` today (`{{link}}`, the
-  consent helpers) still reads `config.packages`. The contract moves the resolver, not the setting.
-- `DEFAULT_PACKAGES` and `PACKAGE_FORMATS` move with the resolver.
+- **Core keeps:**
+  - `DEFAULT_PACKAGES` in `config.js`, read by `DEFAULT_CONFIG` (`config.js:500`);
+  - the literal `packages:` in `resolveConfig`'s object, at its position today (after
+    `markdownCopies`, before `consent`).
 
-### 3.2 `pageOptions`: validating a page option at registration
+  It calls `resolveExtensionConfig('packages', supplied.packages, { defaults: DEFAULT_PACKAGES,
+withoutUndefined })`. **Key order is observable:** `kiss.js:728` logs the resolved config at
+  debug level, and `kiss.config` and `{{config}}` reach views.
 
-`{ [option]: (value, view) → void }`, throwing with today's message. `page-registry.js` calls each
-declared validator where it checks `package` today (line 248), and the error carries the same text.
+- **The extension owns** `resolvePackages` and `PACKAGE_FORMATS`. `resolvePackages` keeps its error
+  messages and runs at the same moment as today, in construction, between `markdownCopies` and
+  `consent`.
 
-**Membership is a core page fact** (the operator, 2026-12-02). `options.package` is a page option
-that core knows. The packages extension validates it and acts on it. Links, audit and consent read
-it from the page as they do now. No extension ever asks another extension anything.
+### 4.2 `pageOptions`: validating a page option at registration
 
-**Each consumer keeps its exact test.** They differ today, and one shared predicate would change
-behaviour for a site with `packages: false` and a page that names a package:
+`{ [option]: (value) → string|null }`. The validator returns the error message, or `null`. It
+never throws or logs. `page-registry.js:247–259` keeps its own wrapper, at its position today
+(after the `canonical` check, before identity):
+
+- it logs the message;
+- it pushes `{ view, buildTo, error }`;
+- it returns `null`.
+
+Only the test moves, and the message text stays the same.
+
+**Each consumer of membership keeps its exact test.** The tests differ today, so one shared
+predicate would change behaviour for a site with `packages: false` and a page that names a package.
 
 | Consumer                                                | Its test today                                                   |
 | ------------------------------------------------------- | ---------------------------------------------------------------- |
 | `{{link}}` relative links (`handlebars-helpers.js:474`) | `config.packages !== false && typeof asker.package === 'string'` |
 | Consent helpers' `packaged` (`:624`)                    | `config.packages !== false && typeof …package === 'string'`      |
+| Link-scan page list (`build-finish.js:339`)             | passes `options.package` through                                 |
 | Link-scan slash policy (`links.js:559`)                 | `typeof page.package === 'string'`                               |
 | Orphans (`links.js:630`)                                | `typeof page.package !== 'string'`                               |
 | Audit page list (`build-finish.js:443`)                 | passes `options.package` through                                 |
+| Audit `servedAs` (`audit.js:1616`)                      | `typeof inPackage === 'string'`                                  |
 | Page facts wanted (`kiss-page.js:396`)                  | `!this._dev && typeof this.options?.package === 'string'`        |
 
-Before anything moves, a test pins the `packages: false` + `package: 'x'` case for each row, seen
-to pass on the base.
+None of these move. Before anything else moves, a test pins the `packages: false` + `package: 'x'`
+case for each row it can reach, and is seen to pass on the base.
 
-### 3.3 `pageFacts`: one pass over each written page
+### 4.3 `pageFacts`: one pass over each written page
 
-`[{ name, wants(page, config) → boolean, extract(html) → fact }]`. `kiss-page.js` already reads
-each written HTML page once and extracts `links`, `audit`, `references` and `integrity` from it
-(line 116). The pass stays in `kiss-page.js`; an extension adds an extractor to it.
+`[{ name, wants({ dev, options }) → boolean, extract(read) → fact }]`.
 
-- A page's facts live at `page.facts[name]`. `page.references` becomes `page.facts.references`.
-- `wants` replaces the `wants.packaged` flag (`kiss-page.js:396`), with the same test.
-- `null` under the same conditions as today: no `hash`, dev, not wanted, or an extension other than
-  `.html`/`.htm`.
-- **A test may change the property path it reads** (`page.references` → `page.facts.references`).
-  The asserted value may not change.
+`kiss-page.js` reads each written HTML page once (lines 111–121). The pass stays there.
 
-### 3.4 `helpers`: template helpers
+- **The read gate** becomes `isHtml && (integrity || any extension's wants)`.
+  - `wants` gets `dev` from `this._dev`, not `config.dev`.
+  - For packages, `wants` is today's test.
+- **`extract` gets `read`**, the UTF-8 round-tripped string, not `html`. The lone-surrogate test at
+  `kiss-page.test.js:465` holds this.
+- **Facts live at `page.facts[name]`**, so `page.references` becomes `page.facts.references`.
+  - `facts` is set at both write sites: `generate`, and the rewrite at `:385`.
+  - It is reset where `references` is reset today (`:413`).
+  - It is `null` under today's conditions.
+- **A test may change the property path it reads.** The asserted value may not change.
 
-`(hbs, context) → void`, called by `registerHandlebarsHelpers` after the core helpers, with
-`context` = `{ config, logger }` (only what `scormBridge` uses; widened as a later move needs).
+### 4.4 `helpers`: template helpers
 
-- **The roster test is a sibling.** `test/aikb.test.js` reads the helper roster from
-  `registerHelper('…'` in `lib/handlebars-helpers.js` alone. Moving `scormBridge` out would drop it
-  from that test silently. The test is widened to read every file `BUILT_IN_EXTENSIONS` names, in
-  the same commit as the move, and must still list `scormBridge`.
+`(hbs, context) → void`, with `context = { config, logger }`, widened when a later move needs more.
 
-### 3.5 `steps`: settle steps, placed by anchor
+- **Registration order is observable.** `kiss.handlebars.helpers` is a public object, and its key
+  order follows registration. `registerHandlebarsHelpers` therefore calls the extension's `helpers`
+  **at `scormBridge`'s position today**, not after every core helper.
+- **The roster test is a sibling.** `test/aikb.test.js:113–147` reads `registerHelper('…'` from
+  `lib/handlebars-helpers.js` alone. In the same commit as the move, it is widened to read every
+  extension file too, and it must still list `scormBridge`. `scormBridge` stays documented in
+  `AIKB/handlebars-helpers.md` and `llms.txt` § Helpers, the two docs the test checks.
+- The JSDoc roster at `handlebars-helpers.js:59` keeps naming `scormBridge`.
 
-`[{ name, stage, after, run(state) }]`. `SETTLE_STEPS` in `build-finish.js` becomes core's steps
-plus each extension's, inserted directly after the step `after` names. Extensions are placed in
-`BUILT_IN_EXTENSIONS` order, so two steps anchored on the same name keep that order.
+### 4.5 `steps`: settle steps
 
-- **Position is output.** The resolved order must equal today's exactly: `purge, images,
-redirects, bannerRegistry, consentClient, cacheHeaders, integrity, packages, links, audit`. A unit
-  test pins the name list.
-- **Paper test against the later moves:** purge (first, `after: null` means first), images
-  (`after: 'purge'`), the two consent steps (`after: 'redirects'`, `after: 'bannerRegistry'`) all
-  place correctly by one-anchor insertion, provided an anchor may name another extension's step.
-  So anchors resolve against the full list, built in one pass after every extension is gathered.
-- The step keeps its own latch and skip rules, as every step does today.
+`[{ name, stage, run(state, context) }]`. `SETTLE_STEPS` in `build-finish.js` becomes core's
+named steps plus each extension's, ordered by `SETTLE_ORDER`.
 
-### 3.6 `report`: a section of the build report, the summary and the `check` diff
+- `context` hands in what the step needs from core: `stackForRecord`, `writeRoot` and `packageSize`.
+- **The order must equal today's:** `purge, images, redirects, bannerRegistry, consentClient,
+cacheHeaders, integrity, packages, links, audit`. `test/unit/build-finish.test.js:22` already
+  pins the name list, and keeps passing unchanged.
+- A step keeps its own latch and its own skip rules, as every step does today.
 
-`{ key, after, section(state, real) → json|null, summary(json) → string[], diff(was, now) →
-object|undefined, diffLines(diff) → string[] }`.
+### 4.6 `state`: two homes, by lifetime
 
-- `buildReport` inserts `section`'s value at `key`, directly after the key `after` names. Today
-  that is `packages` after `audit`, before `thirdParty`. `last-build.json`, `KISS_REPORT` and
-  `kiss.report()` must be byte-identical to the base's.
-- `summary` lines go where the packages lines go today: last.
-- `diff`/`diffLines` move `check.js`'s packages diff (lines 662–677, 748–755) unchanged; `check.js`
-  calls each extension's `diff` where it computes the packages diff now.
-- `packageSize` moves from `build-report.js` to the extension; `build-finish.js`'s log line uses it.
+`{ build: () → BuildState, instance: () → InstanceState }`.
 
-### 3.7 State: typed homes, no bag
+- `state.build.extensions[name]` is built by `freshBuild()`, so `resetBuild` (`build-state.js:297`,
+  `Object.assign(state.build, freshBuild())`) resets it on every replay. Packages' `run` latch and
+  `result` live here, as `runs.packages` and `results.packages` do today.
+- `state.extensions[name]` is built once per instance. Packages' `devNoticed` lives here, as
+  `lifecycle.packagesDevNoticed` does today, deliberately outside the reset.
+- The types are typedefs in the extension file, referenced from `build-state.js` with a JSDoc
+  `import()`. `anyAnnotations` may not rise.
+- `test/unit/build-state.test.js:40,120,128` pins the old keys. It moves with them.
 
-`state.build.runs.packages`, `state.build.results.packages` and `state.lifecycle.packagesDevNoticed`
-move to `state.extensions.packages`, typed by a `PackagesState` typedef in the extension file and
-referenced from `build-state.js` with a JSDoc `import()`. `anyAnnotations` may not rise.
+### 4.7 The report stays core's
 
-## 4. What moves, for learning packages
+Under §1, `build-report.js` keeps the `packages` key, `BuildPackage`, the mapping, the summary
+lines and `packageSize`. `check.js` keeps the packages diff and its lines. Neither imports a package
+module at runtime; `build-report.js`'s `@param … import('./packages.js').PackageResult` is a type
+reference (§5). `reportInputs` (`build-finish.js:165`) reads the result from
+`state.build.extensions.packages.result` instead of `results.packages`.
 
-| From                                                                        | To                                       |
-| --------------------------------------------------------------------------- | ---------------------------------------- |
-| `build-finish.js`: `writeLearningPackages`, the `packages` step entry       | `lib/learning-packages.js`               |
-| `config.js`: `resolvePackages`, `DEFAULT_PACKAGES`, `PACKAGE_FORMATS`       | `lib/learning-packages.js`               |
-| `handlebars-helpers.js`: the `scormBridge` helper                           | `lib/learning-packages.js`               |
-| `page-registry.js`: the `PACKAGE_ID` check                                  | `lib/learning-packages.js`               |
-| `kiss-page.js`: the `extractPackageReferences` call                         | `lib/learning-packages.js` (`pageFacts`) |
-| `build-report.js`: the `packages` mapping, its summary lines, `packageSize` | `lib/learning-packages.js`               |
-| `check.js`: the packages diff and its lines                                 | `lib/learning-packages.js`               |
+## 5. What moves, for learning packages
 
-`lib/packages.js`, `lib/package-manifest.js`, `lib/zip.js` and `lib/scorm-bridge.js` keep their
-files and responsibilities. Only `lib/learning-packages.js` imports them.
+| From                                                                        | To                                         |
+| --------------------------------------------------------------------------- | ------------------------------------------ |
+| `build-finish.js`: `writeLearningPackages`                                  | `lib/learning-packages.js` (`steps`)       |
+| `config.js`: `resolvePackages`, `PACKAGE_FORMATS`                           | `lib/learning-packages.js` (`config`)      |
+| `handlebars-helpers.js`: the `scormBridge` registration                     | `lib/learning-packages.js` (`helpers`)     |
+| `page-registry.js`: the `PACKAGE_ID` test and message                       | `lib/learning-packages.js` (`pageOptions`) |
+| `kiss-page.js`: the `extractPackageReferences` call and `wants.packaged`    | `lib/learning-packages.js` (`pageFacts`)   |
+| `build-state.js`: `runs.packages`, `results.packages`, `packagesDevNoticed` | the two `state` homes (§4.6)               |
 
-**Type-only references.** `config.js` (`@property … packages`) and `build-report.js`
-(`@param … input.packages`) name `import('./packages.js')` in JSDoc. Those are types, not imports.
-Criterion 2's grep counts `import … from` statements. The JSDoc references are re-pointed at
-`./learning-packages.js` re-exports where that leaves `types/` unchanged, and left alone where it
-would not. **Evidence:** `npm run types` leaves `git diff types/` empty.
+These stay: `DEFAULT_PACKAGES` in `config.js`; the report and `check` code (§4.7); every membership
+consumer (§4.2); and the four package modules, at their paths and with their responsibilities.
 
-## 5. Evidence
+**Types.** `tsconfig.types.json` emits one `.d.ts` file per `lib/**/*.js`, and
+`test/unit/types.test.js` compares them byte for byte. New files therefore add new type files, and
+`types/kiss-page.d.ts` and `types/build-state.d.ts` change. The constraint is that **the public
+closure is unchanged**: `types/kiss.d.ts` and every file it imports. Each of those is
+byte-identical to the base's after `npm run types`, which keeps `BuildReport.packages`,
+`BuildPackage`, `KissSettings.packages` and `KissConfigInput.packages` typed in core. The internal
+`.d.ts` churn is regenerated and committed. The closure's exact file list is measured at the first
+slice, not taken from the critique.
 
-- `grep -n "from './\(packages\|package-manifest\|zip\|scorm-bridge\)\.js'" lib/*.js` names only
-  `lib/learning-packages.js` (and `packages.js` importing its own siblings).
-- The settle-order test and a report-key-order test, each seen to pass on the base.
-- The `packages: false` membership tests (§3.2), seen to pass on the base.
-- `examples/13-course-packages` builds byte-identical from the base and the branch (zips by hash).
+## 6. Evidence
+
+- **Imports:** `grep -n "from './\(packages\|package-manifest\|zip\|scorm-bridge\)\.js'" lib/*.js`
+  names only `lib/learning-packages.js` and `lib/packages.js` (its own siblings).
+- **Entry order:** a unit test imports `lib/learning-packages.js`, `lib/extensions.js` and
+  `lib/config.js`, each as the first module of a fresh process, and none of them throws.
+- **Order tests:** the settle-order test (`build-finish.test.js:22`) and the report key-order test
+  (`build-report.test.js:739`) already exist, and pass unchanged.
+- **Membership:** the `packages: false` membership tests (§4.2) are seen to pass on the base.
+- **Public types:** `npm run types` leaves the public closure's files byte-identical (§5).
+- **Example 13:** `examples/13-course-packages` builds byte-identical from the base and from the
+  branch, compared zip by zip by hash.
 - **The fleet check reaches no package path.** No fleet site names a `package` or sets
   `config.packages`: grep of the 15 folders under `C:\Code\kiss`, 2026-12-02. The one hit, in
   oxford-medical, is the word "packages" in course prose. The fleet check therefore proves only
-  that the moved code stays inert. Example 13 and `test/integration/packages.test.js` are the only
-  evidence for the writer path, and the verdict line says so.
-- `coreLines` grows by what the registry costs, re-recorded in its own commit that says why (the
-  operator, 2026-12-02). `privateReach`, `anyAnnotations` and `testPrivateReach` do not grow.
+  that the moved code stays inert, and its verdict line says so. Example 13 and
+  `test/integration/packages.test.js` are the only evidence for the writer path.
+- **Budgets:** `coreLines`, `claudeMdBytes` and `aikbBytes` grow by what the registry and the new
+  file cost: two `AIKB/` docs, two rows in the `CLAUDE.md` table, and two `test/unit/` files. They
+  are re-recorded in one commit that says why (the operator, 2026-12-02, for `coreLines`).
+  `claudeMdBytes` gates, so its growth is named in that commit too. `privateReach`,
+  `anyAnnotations` and `testPrivateReach` do not grow.
 
-## 6. Reserved slots, and whether the later moves fit
+## 7. Reserved slots, and whether the later moves fit
 
-Not specified until a feature needs them: **audit checks**, **commands** (`kiss-ssg <name>`),
-**agent lines** (the site's `llms.txt`/skills), **outputs** (claims already go through
-`OutputRegistry.claim(file, owner)`, so an extension claims with its `name` as owner, and needs no
-new slot until one claims outside a step), **dependencies** (`sharp` leaving core).
+These are not specified until a feature needs them:
 
-Touchpoints of the next two moves (grep of `lib/` imports, 2026-12-02), and the slot each lands in:
+- **audit checks**;
+- **commands** (`kiss-ssg <name>`);
+- **agent lines** (the site's `llms.txt` and skills);
+- **outputs**: claims already go through `OutputRegistry.claim(file, owner)`, so an extension
+  claims with its `name` as owner;
+- **dependencies** (`sharp` leaving core).
 
-| Feature        | Touchpoint today                                                      | Slot                                             |
-| -------------- | --------------------------------------------------------------------- | ------------------------------------------------ |
-| CSS purge      | `config.assets.purge` (**a nested key**)                              | config: **does not fit** a top-level `key`       |
-| CSS purge      | step `purge`, first                                                   | steps (`after: null`)                            |
-| Image encoding | `{{image}}` (`handlebars-helpers.js` imports `images.js`)             | helpers                                          |
-| Image encoding | step `images`                                                         | steps                                            |
-| Image encoding | `kiss-ssg images`; `sharp`                                            | reserved: commands, dependencies                 |
-| Consent        | `config.consent`, `config.embeds` (derived from the resolved consent) | config: **two keys, one derived from the other** |
-| Consent        | 7 helpers + `{{embed}}`; `packaged` reads membership                  | helpers; core fact (§3.2)                        |
-| Consent        | steps `bannerRegistry`, `consentClient`                               | steps                                            |
-| Consent        | `consentReport`, `thirdPartyOrigins` (audit)                          | report; reserved: audit checks                   |
-| Consent        | `lookupPage`, the banner hashes `kiss.js` passes to the helpers       | helpers `context`: **widened**                   |
+The touchpoints of the next two moves (grep of `lib/` imports, 2026-12-02), and the slot each one
+lands in:
 
-The three **does not fit** / **widened** rows are known gaps, left for the move that meets them.
-They are named here so the packages move does not shape the slots in a way that closes them off.
+| Feature        | Touchpoint today                                                      | Slot                                               |
+| -------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+| CSS purge      | `config.assets.purge` (**a nested key**)                              | config: **does not fit** a top-level `key`         |
+| CSS purge      | step `purge`, first                                                   | steps; `SETTLE_ORDER` already names it             |
+| Image encoding | `{{image}}` (`handlebars-helpers.js` imports `images.js`)             | helpers, at its position today                     |
+| Image encoding | step `images`                                                         | steps                                              |
+| Image encoding | `kiss-ssg images`; `sharp`                                            | reserved: commands, dependencies                   |
+| Consent        | `config.consent`, `config.embeds` (derived from the resolved consent) | config: **two keys, one derived from the other**   |
+| Consent        | 7 helpers + `{{embed}}`; `packaged` reads membership                  | helpers; core fact (§1)                            |
+| Consent        | steps `bannerRegistry`, `consentClient`                               | steps                                              |
+| Consent        | per-instance `bannerTexts`, per-build `runs.bannerRegistry`           | state: both homes (§4.6)                           |
+| Consent        | `consentReport`, `thirdPartyOrigins` (audit)                          | report stays core's (§4.7); reserved: audit checks |
+| Consent        | `lookupPage`, the banner hashes `kiss.js` passes to the helpers       | helpers `context`: **widened**                     |
 
-## 7. Peer practice (docs read 2026-12-02)
+The **does not fit** and **widened** rows are known gaps, left for the move that meets them. They
+are named here so the packages move does not shape the slots in a way that closes them off.
 
-- **Eleventy**: a plugin is a function `(eleventyConfig, options)` added with `addPlugin`. There is
-  no config schema, and post-build is `eleventy.after` with per-page `results`. Order between
-  plugins is not documented beyond registration; listeners run in parallel unless set sequential.
-- **Astro**: `{ name, hooks }`, listed in `integrations: [...]` and run **in configured order**,
-  with no before/after. A per-integration logger prefixes the name. `astro:build:done` gets the
-  pages and the asset map.
+## 8. Peer practice (docs read 2026-12-02)
+
+- **Eleventy**: a plugin is a function `(eleventyConfig, options)`, added with `addPlugin`. It has
+  no config schema. Post-build is `eleventy.after`, with per-page `results`. No order between
+  plugins is documented beyond registration, and listeners run in parallel unless set to
+  sequential.
+- **Astro**: an integration is `{ name, hooks }`, listed in `integrations: [...]` and run **in
+  configured order**, with no before/after. A per-integration logger prefixes the name.
+  `astro:build:done` gets the pages and the asset map.
 - **Hugo**: modules are declarative mounts only, with no hooks.
 
-None of the three has an anchor-ordered post-build step list or a report section. kiss needs both,
-because its settle order and report are output (§3.5, §3.6). Astro's `{ name, hooks }` object and
-per-extension naming is the shape this contract follows.
+None of the three has an ordered post-build step list or a report section. kiss needs both, because
+its settle order and its report are output. The contract follows Astro's `{ name, hooks }` object
+with per-extension naming. It also follows Astro's "configured order", as one list, `SETTLE_ORDER`.
 
-## 8. Open for the critique
+## 9. Amendments
 
-1. Should step anchors (`after`) be names, or should the full order be one list in the registry?
-   One list is more legible to a person, but it puts every feature's name back in one core file.
-2. Is `page.facts[name]` worth the test-path churn, against keeping `page.references` as a named
-   field core declares?
-3. §3.1's literal key in `config.js` keeps core spelling `packages`. Is that acceptable inside
-   "core reaches packages only through the contract", given the key is site-facing API?
+### 2026-12-02: after the adversarial critique (a fresh-context agent, before any code)
+
+The critique raised 12 findings: 3 blockers, 5 majors, 4 minors. The blockers and majors were
+re-derived from the code before they were acted on:
+
+- `tsconfig.types.json` and `types.test.js:43`;
+- `resetBuild` at `build-state.js:297`;
+- the summary order at `build-report.js:783–797`;
+- `DEFAULT_CONFIG` at `config.js:500`, and the debug log at `kiss.js:728`;
+- `packageSize` imported by `test/integration/packages.test.js`.
+
+What changed, and where:
+
+- **Blockers.**
+  - `types/` cannot stay identical, so the constraint is now the public closure (§5).
+  - Load-time cycles: extension files import only leaves, and nothing is validated at load (§2,
+    §3).
+  - The two lifetimes: state now has two homes (§4.6).
+- **Majors.**
+  - The summary lines were not last, and one `after` could not place four sequences. This was
+    resolved by §1: the report stays core's.
+  - The config key order is observable, so `DEFAULT_PACKAGES` stays (§4.1).
+  - `buildReport`'s signature does not change (§4.7).
+  - The budgets now include `claudeMdBytes` and `aikbBytes` (§6).
+  - The page-fact details were corrected (§4.3).
+- **Minors.**
+  - The validator returns a message, not a throw (§4.2).
+  - `audit.js:1616` and `build-finish.js:339` were added to the table (§4.2).
+  - Helper registration order is kept (§4.4).
+  - The tie-break question is gone with `SETTLE_ORDER`.
+  - The two order tests already exist (§6).
+- **The operator decided the critique's open questions:**
+  - core owns the shape a site can see (§1);
+  - one ordered list of steps (§3);
+  - `page.facts[name]` is taken, as the critique recommended (§4.3).
