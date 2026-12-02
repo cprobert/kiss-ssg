@@ -71,6 +71,18 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
   - **The site as committed (`7f41d614`) reaches no packaging on 2.20.0.** `fleet-check … --base main --entry "tools/generate/router.js --package"` exit 1. Main and the branch fail alike: 2 failures out of 48 pages, the same 46 files, whole reports equal. With a failed build the packages step skips itself, so no zips are written.
   - **The cause is the site's, not this branch's.** Its lock pins kiss-ssg 2.8.0. `tools/generate/src/partials/standard/flow.hbs:18` prints a model field as `{{image}}`, and the built-in `{{image}}` helper added since takes that call. The site breaks on upgrade; the operator was told.
   - **On a scratch clone with that one line as `{{this.image}}`: identical.** Same `fleet-check` command, exit 0. 48 pages each, **96 packages unchanged**, 144 files each, 0 differ as bytes. That run reaches the writer path.
+- 2026-12-02 (the operator: "this has to be right"; they authorised upgrading kiss in internal medicine): **the site was upgraded, and the branch's packages match the ones the site makes today.** The work is in the site's worktree `C:\Code\learna-programmes\internal-medicine-kiss-upgrade`, on branch `chore/kiss-ssg-upgrade` from its `origin/main` `30a5563d`. There is one local commit, `fd8910ec`: `npx kiss-ssg@latest upgrade` (2.8.0 → 2.19.2, the newest on npm) and `{{image}}` → `{{this.image}}` in `flow.hbs`. Nothing was pushed. The live checkout on `feat/doctor-feedback-rules` was not touched.
+  - **The baseline is the real 2.8.0.** `node_modules/kiss-ssg` was the registry's 2.8.0: `scorm-bridge`, `packages`, `package-manifest` and `zip` are the same as the `v2.8.0` tag. The resume fixes that `docs/moodle-packaging.md` credits to `8a50841` and `4edf669` are in it, squashed into #43.
+  - **Every step of the chain is byte-identical: 2.8.0 = 2.19.2 = main (2.20.0) = this branch.** `node tools/generate/router.js --package` exits 0 on 2.8.0 and on 2.19.2. `diff -rq` finds no difference in the 144 files or in the 192 unzipped entries. The 48 `ITEM-…` identifiers are unchanged. `fleet-check` on `fd8910ec` (its copy's HEAD checked) is identical, exit 0, 96 packages unchanged. Its branch build is byte-identical to the 2.19.2 build.
+  - **Why nothing moved:**
+    - The bridge's code is unchanged since 2.8.0. Only its comments changed, and the site's build minifies the page, so they do not reach it.
+    - `{{scormBridge complete="manual"}}` gives the same flag in both versions.
+    - Of the helpers added since 2.8.0, only `image` matches a field the templates print. `{{#if image}}` reads the field.
+  - **The site's tests:**
+    - `tests/generate*.test.js`: 31/31 pass on 2.8.0 and on 2.19.2. Without the fix, 17 are skipped and the run exits 1, so the suite guards the break.
+    - `npm run check`: 6 failures, all caused by the new worktree having no `.venv` (`curl_cffi`). With the `.venv` set up as `docs/agent-setup.md` says, the two failing files pass, 12/12.
+  - **Not provable here:** the behaviour in Moodle. The packages are the same bytes as 2.8.0's, but the open retests in `docs/moodle-packaging.md` (resume, completion in the reports, a re-upload) are still open.
+  - **Gap in kiss, for later:** the 2.12.0 upgrade note adds `{{image}}`, but does not warn that it takes over a bare `{{image}}` that printed a site's own field.
 
 ## Pulse log
 
