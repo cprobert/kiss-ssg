@@ -67,6 +67,10 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
   - **Criterion 3 widens a second time.** Tests may move the property paths they read (`page.facts.references`, `state.build.extensions.packages`), not only their import paths. The asserted values may not change.
   - **The contract's §6 gains four evidence items:** the relayed claims, read before use; the pin tests, shown to bite; the writer path through `fleet-check` on a copy of example 13; and the bench on the base and the branch.
 - 2026-12-02: **the fleet criterion can only prove the moved code stays inert.** No fleet site uses learning packages (grep of the 15 folders under `C:\Code\kiss`; the only hit, in oxford-medical, is prose). Example 13 and the integration tests are the writer path's only evidence.
+- 2026-12-02 (the operator's question): **the line above is wrong.** The grep covered only `C:\Code\kiss`. `C:\Code\learna-programmes\internal-medicine` builds learning packages: its `npm run pack` runs `tools/generate/router.js --package`, with `packages: { format: ['imscp', 'scorm12'], title }` and a `package` on each lesson page.
+  - **The site as committed (`7f41d614`) reaches no packaging on 2.20.0.** `fleet-check … --base main --entry "tools/generate/router.js --package"` exit 1. Main and the branch fail alike: 2 failures out of 48 pages, the same 46 files, whole reports equal. With a failed build the packages step skips itself, so no zips are written.
+  - **The cause is the site's, not this branch's.** Its lock pins kiss-ssg 2.8.0. `tools/generate/src/partials/standard/flow.hbs:18` prints a model field as `{{image}}`, and the built-in `{{image}}` helper added since takes that call. The site breaks on upgrade; the operator was told.
+  - **On a scratch clone with that one line as `{{this.image}}`: identical.** Same `fleet-check` command, exit 0. 48 pages each, **96 packages unchanged**, 144 files each, 0 differ as bytes. That run reaches the writer path.
 
 ## Pulse log
 
