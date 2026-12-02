@@ -1,7 +1,7 @@
 ---
 branch: refactor/learning-packages-extension
 base: main
-status: open
+status: closed
 opened: 2026-12-02
 scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/**/plugin.json, .claude-plugin/marketplace.json
 ---
@@ -184,3 +184,100 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-12-02: Learning packages, the first extension
+
+_A Claude Code session is supervised collaboration: Claude generates, the human directs and judges. The session's quality is set by how actively the human supervised it. This reflection reads that supervision, as CPD for both._
+
+**What we shipped:** PR #111, 2.21.0. Learning packages move behind an internal extension contract:
+
+- `lib/extensions.js` is the registry, `SETTLE_ORDER` and one function per slot;
+- `lib/learning-packages.js` holds config resolution, the `package` option check, the `references` page fact, `{{scormBridge}}`, the settle step and its two state lifetimes.
+
+Every output is unchanged: example 13, internal medicine's 96 packages and six other fleet sites are byte-identical. Also shipped: a missing 2.12.0 upgrade note for `{{image}}` (`6e0908d`); and, in the internal-medicine repository, PR learna-ltd/internal-medicine#150 (kiss 2.8.0 → 2.19.2 and the `{{this.image}}` fix).
+
+## Reflect — what the session was
+
+**Planned at the destination, emergent in the route**, as the Intent said. The contract was written and critiqued before any code (`planning/plans/2026-12-02-extension-contract.md`). A fresh-context critique gave 12 findings, resolved before the first slice. The move then went in slices, each with pins seen to bite: membership, entry order, the two state lifetimes, and the latch under nested `complete()`.
+
+The emergent part came at the end, and it was the most valuable part of the session. The operator asked whether the internal medicine project had been checked. It had not. The Amendment of the morning said "no fleet site uses learning packages", from a grep of `C:\Code\kiss` alone. The real consumer of this code lives in `C:\Code\learna-programmes`.
+
+Following that question:
+
+- **It found a pre-existing break.** `{{image}}` printed a field and was shadowed by the 2.12.0 helper, so internal medicine's `npm run pack` was broken on every kiss since 2.12.
+- **It found a changelog gap,** the missing 2.12.0 note.
+- **It turned "byte-identical to main" into something stronger:** byte-identical from the site's real 2.8.0, through 2.19.2 and main, to this branch. Main-vs-branch identity only showed that this branch changed nothing. It could not show that the output was right, because both sides were twelve minors past what the site ran.
+
+## Evaluate — how the human supervised the AI
+
+**Problem framing was strong at the open, and the stop rules were agreed before the reviews.** The `/branch-open` interview produced checkable criteria:
+
+- the grep criterion;
+- byte-identity of the example;
+- the fleet criterion with "says whether each site reaches the moved code";
+- no budget growth;
+- Codex at the slice and at the close.
+
+The Codex stop rule (scope, what counts, one round plus one confirming) was settled before the round ran, and the round ended where the rule said.
+
+**Pushback & steering came at the one moment it mattered.** It came as one domain question, not as a design challenge: "Were you also able to see within the internal medicine project?", then "this has to be right… before we sign this off, let's make sure it's right". Claude did not hold that knowledge, and no gate could. It moved the work from "inert in sites that don't use it" to "correct in the site the feature exists for".
+
+This is where the sum beat the parts. The operator knew where the real consumer was. Claude and the advisor knew how to build the chain of evidence:
+
+- confirm the 2.8.0 baseline against the tag;
+- trace why the resume-fix commits were not in the history (squashed into #43);
+- sweep every new helper name for a field clash, not just `image`;
+- show the site's own tests guard the break;
+- drive the bridge under a stub LMS.
+
+**Verification & ownership was delegated, three times running.** Every look on this branch was "looked, by the advisor". At the first pulse the operator deferred, and at the second and third answered "Can't look, use advisor". The third look was made into a real check by giving the advisor behaviour to read: a stub SCORM 1.2 API run through the site's own Moodle test steps 6–9. The advisor then made the stub honest, carrying only committed values and observing the exit. Still, the one check only the operator can make, Moodle itself, is still open. It is tracked in internal medicine's `docs/moodle-packaging.md`, not done.
+
+**Learning engagement was thin, by the operator's own account.** At the contract stage they said they had not fully understood the choices and deferred them to the advisor. That was honest, and the record keeps it: "the advisor's decision, the operator deferring". But no one then explained the choices until they were understood. Several decisions on this branch rest on a same-family model's judgement, and the operator could not explain them afterwards. Among them: core keeps the report, `SETTLE_ORDER` is one list, and the membership pins hold an asymmetry under `packages: false`.
+
+**Claude's miss: an inferred fact was recorded as a measured one.** The morning's Amendment was a grep of the wrong root, written as a finding. The Intent had listed "at least one fleet site builds a learning package" as **inferred**, to be checked. Claude checked it against too narrow a folder and wrote the negative as settled. Only the operator's question undid it.
+
+**Competency level: Active supervisor**, at its lower edge. The evidence for: a planned, criteria-led branch; stop rules agreed before reviews; a draft PR at the first slice; and the decisive question asked at the right moment. The evidence against the level above, and the pull toward Assisted operator:
+
+- every look was handed back;
+- the design choices were deferred rather than understood.
+
+**Intended versus actual supervision:** the operator intended to look at the second pulse's artefact. The look went to the advisor, three pulses running.
+
+## Feedback — recommendations for next session
+
+- **Claude — a negative finding about the fleet names its search root.** "No site uses X" is a claim about every consumer, so it says which folders were searched, and asks the operator where else kiss is used. The fleet is not only `C:\Code\kiss`: internal medicine is under `C:\Code\learna-programmes`. Record that in the fleet memory now.
+- **Claude — when the base and branch are both past what a site runs, compare against what it runs.** Main-vs-branch identity proves "this branch changed nothing", not "the output is right". For a feature with one real consumer, build from that consumer's locked version too.
+- **Operator — one look in three, yourself.** Three advisor looks in a row is the pattern the pulse skill warns of. The cheapest real one here was ten minutes: upload `m2-acute-cardiovascular-emergencies.scorm12.zip` to SCORM Cloud and click through steps 6–9. Do it before 2.21 is published, or name who will (Osian, per the doc).
+- **Operator — when you defer a design choice, ask for it in one paragraph you can repeat.** Deferring to the advisor is fine. Leaving it unexplained means the next branch inherits decisions nobody on the team can defend. Ask "explain it so I could tell the T&L team" before saying "use the advisor".
+- **Process — the fleet-check's site list should include every kiss consumer.** `scripts/fleet-check.mjs` takes one site at a time, and the pulse names one example site. Five of the ten v2 sites could not be run with defaults: four need a named entry, and three of those need fetched data. A committed list of sites with their entries and data steps would make the fleet criterion one command, and would have caught internal medicine on day one.
+- **Both — a stub LMS probe is worth keeping.** The scratch probe (`scorm-probe.mjs`) found and showed the bridge's whole lifecycle in seconds. If SCORM work continues (Phase 4 or internal medicine's Moodle work), it belongs as a tested script, not a scratch file.
+
+## Verdict — did we achieve the objective?
+
+**Objective:** write the extension contract down first, then move learning packages behind it, so core reaches packages only through the contract, with nothing a site can observe changing.
+
+**Met, with the Amendment's narrowing.** Core reaches packages only through the contract for runtime imports. The report section, `check`'s diff, the defaults and membership's effects stay in core, as the 2.21.0 changelog says.
+
+- [x] The contract was written and critiqued adversarially before code. The 12 findings were resolved or recorded (contract §9; first pulse).
+- [x] No core module imports the four package modules except at the registration point (grep; second pulse).
+- [x] `npm run gates` is green: test, lint, typecheck, format, pack, budgets (this close). Asserted values are unchanged, and the paths moved as the second widening allows.
+- [x] The packages example is byte-identical from the base and the branch (8 files; second pulse).
+- [x] The fleet check is identical, and says whether each site reaches the moved code:
+  - six sites reach the settle and are byte-identical: a1k9training, codex, k9-solutions, pro-plumbing, swan-love, oxford-medical;
+  - internal medicine reaches the writer, with 96 packages byte-identical;
+  - three sites failed alike without their data and one could not run, each named.
+- [x] No budget grows beyond the agreed `coreLines`/`claudeMdBytes` re-records; `privateReach` and `testPrivateReach` stay 0 (`budgets --check` all `same`).
+- [x] Codex reviewed the slice: no findings under the stop rule, plus an adversarial review that approved. At the close it reviewed the whole 230 KB branch diff: "No actionable regressions".
+
+**What is concretely better:**
+
+- The next five Phase 4 moves have a written contract and a registry to land in.
+- Internal medicine's packaging is unbroken on current kiss (PR #150).
+- No site upgrading past 2.12 is now left without warning about `{{image}}`.
+
+**Still open:**
+
+- Moodle itself (internal medicine's `docs/moodle-packaging.md`, items 1–2).
+- The report-section slot, at the consent move.
+- The four fleet sites that need data to reach the settle.
+- Publishing, at the end of Phase 4.
