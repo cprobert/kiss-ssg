@@ -58,6 +58,10 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
 ### Amendments
 
 - 2026-12-02 (at the open): the operator chose one branch per roadmap step over the recommended single branch for the whole of Phase 4. No reason was given. All the steps stay unpublished until Phase 4 ends.
+- 2026-12-02 (drafting the contract): **criterion 6 is amended.** `coreLines` gates every top-level `lib/*.js` line (`scripts/budgets.mjs`, measured; `--check` exit 0, all gated keys `same`). The registry adds lines, so `coreLines` may grow by what the contract costs, re-recorded in its own commit that says why. `privateReach`, `anyAnnotations` and `testPrivateReach` still may not grow. This was the operator's choice, the recommended option.
+- 2026-12-02: **page membership (`options.package`) is a core page fact.** The packages extension validates it and acts on it; links, audit and consent keep reading it from the page, each with its exact test today. This was the operator's choice, the recommended option.
+- 2026-12-02: **the roadmap's peer-docs check ran.** It covered Eleventy's plugins and events, Astro's integration reference and Hugo's modules, read by one fetch agent and summarised in the contract §7. The Astro page was partly read through a summariser.
+- 2026-12-02: **the fleet criterion can only prove the moved code stays inert.** No fleet site uses learning packages (grep of the 15 folders under `C:\Code\kiss`; the only hit, in oxford-medical, is prose). Example 13 and the integration tests are the writer path's only evidence.
 
 ## Pulse log
 
