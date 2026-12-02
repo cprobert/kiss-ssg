@@ -955,8 +955,7 @@ interface and usability, legal and compliance, and speed and performance.
   `{{image}}`.
 - **A template that prints its own field called `image` as `{{image}}` now calls the helper**, and
   the page fails with `image: image needs a path string`. Write `{{this.image}}` to print the
-  field. `{{#if image}}` still reads the field. Grep the
-  templates for `{{image}}` before upgrading.
+  field. `{{#if image}}` still reads the field. Grep the templates for `{{image}}` before upgrading.
 - **If you use `{{image}}`, commit `.kiss-cache/images`.** A build that had to encode prints a line
   saying so. The cache folder must be a folder of its own: `new Kiss()` refuses one that is the
   project root or overlaps the site's `src`, assets or build folder.
