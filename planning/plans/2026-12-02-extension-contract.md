@@ -10,17 +10,21 @@ roadmap's write-up after consent finalises it.
 The contract is **internal** until then (the operator, 2026-12-02): only built-in features use it,
 and none of it appears in `GUIDE.md`, `llms.txt`, `README.md` or the public types (§5).
 
-## 1. The rule: core owns what a site sees, an extension owns what it does
+## 1. What core keeps for now, and what an extension owns
 
-(The operator, 2026-12-02, after the critique.)
+(Revised 2026-12-02, the advisor's decision, the operator deferring: §9.)
 
-- **Core owns the shape a site can observe.** This covers:
-  - a config key, its default, and its position in the resolved config;
-  - a report key, its public typedef, and the mapping that writes it;
-  - the summary lines and `check` lines, and where they sit.
-
-  All of these are site-facing API, and each sits at its own position in its own sequence. The
-  roadmap already puts "the report" in `@kiss-ssg/core`.
+- **The report section is a reserved slot, specified when consent moves.** The roadmap's Phase 4
+  lists "its section of the build report" among what an extension declares, and its order puts
+  the report section with consent (step 3), not packages (step 1, which "proves steps and
+  outputs"). Until then, packages' report key, the `BuildPackage` typedef, the mapping, the summary
+  lines, `packageSize` and the `check` diff stay where they are (§4.7). This is **not** a rule that
+  core owns the report. Who owns it is the open question consent's move answers, beside the public
+  `BuildReport` type (`types/kiss.d.ts` imports `./build-report.js` ten times, measured
+  2026-12-02).
+- **Config key order and defaults stay in core for 2.21.** The order is observable, and
+  `DEFAULT_CONFIG` reads `DEFAULT_PACKAGES` at load (§4.1). Where defaults live at the Phase 5
+  split is open.
 
 - **An extension owns the behaviour.** This covers:
   - validating its config and page options;
@@ -74,7 +78,9 @@ exists.
   `complete()` walks them (the operator, 2026-12-02). It holds names, not functions, so it imports
   nothing. A person reads the whole order in one place.
 - It exports **one function per slot** (§4). Each function reads `BUILT_IN_EXTENSIONS` when it is
-  called, never at module load.
+  called. The one exception is `SETTLE_STEPS` (§4.5), which `build-finish.js` builds once at load.
+  That is safe because extension files are leaves (§2). The entry-order test (§6) covers
+  `build-finish.js` and `kiss.js` for that reason.
 - **Nothing is validated at module load.** A unit test asserts:
   - the extension names are unique;
   - every name in `SETTLE_ORDER` is a core step or an extension's step, exactly once;
@@ -167,6 +173,10 @@ case for each row it can reach, and is seen to pass on the base.
 named steps plus each extension's, ordered by `SETTLE_ORDER`.
 
 - `context` hands in what the step needs from core: `stackForRecord`, `writeRoot` and `packageSize`.
+  **`build-finish.js` passes it.** It wraps each extension step as `run: (state) => step.run(state,
+context)` when it builds `SETTLE_STEPS`, so `kiss.js:1003`'s `step.run(state)` call is
+  unchanged. `SETTLE_STEPS` stays a constant built once at `build-finish.js`'s load, which is safe
+  under §2's leaf rule.
 - **The order must equal today's:** `purge, images, redirects, bannerRegistry, consentClient,
 cacheHeaders, integrity, packages, links, audit`. `test/unit/build-finish.test.js:22` already
   pins the name list, and keeps passing unchanged.
@@ -185,13 +195,16 @@ cacheHeaders, integrity, packages, links, audit`. `test/unit/build-finish.test.j
   `import()`. `anyAnnotations` may not rise.
 - `test/unit/build-state.test.js:40,120,128` pins the old keys. It moves with them.
 
-### 4.7 The report stays core's
+### 4.7 The report section: reserved until consent moves
 
-Under §1, `build-report.js` keeps the `packages` key, `BuildPackage`, the mapping, the summary
+For 2.21 (§1), `build-report.js` keeps the `packages` key, `BuildPackage`, the mapping, the summary
 lines and `packageSize`. `check.js` keeps the packages diff and its lines. Neither imports a package
 module at runtime; `build-report.js`'s `@param … import('./packages.js').PackageResult` is a type
 reference (§5). `reportInputs` (`build-finish.js:165`) reads the result from
-`state.build.extensions.packages.result` instead of `results.packages`.
+`state.build.extensions.packages.result` instead of `results.packages`. **This is the remainder:**
+after 2.21, core still holds packages' report and `check` code, and still reaches the setting
+`config.packages`. So "core reaches packages only through the contract" holds for every runtime
+import, not yet for the report.
 
 ## 5. What moves, for learning packages
 
@@ -220,11 +233,30 @@ slice, not taken from the critique.
 
 - **Imports:** `grep -n "from './\(packages\|package-manifest\|zip\|scorm-bridge\)\.js'" lib/*.js`
   names only `lib/learning-packages.js` and `lib/packages.js` (its own siblings).
-- **Entry order:** a unit test imports `lib/learning-packages.js`, `lib/extensions.js` and
-  `lib/config.js`, each as the first module of a fresh process, and none of them throws.
+- **Entry order:** a unit test imports `lib/learning-packages.js`, `lib/extensions.js`,
+  `lib/config.js`, `lib/build-finish.js` and `lib/kiss.js`, each as the first module of a fresh
+  process, and none of them throws.
 - **Order tests:** the settle-order test (`build-finish.test.js:22`) and the report key-order test
   (`build-report.test.js:739`) already exist, and pass unchanged.
 - **Membership:** the `packages: false` membership tests (§4.2) are seen to pass on the base.
+  Each is shown to bite by breaking its predicate once in a scratch edit and watching it fail. A
+  test that passes on the base by design proves nothing until it has been seen to fail.
+- **Relayed claims are read before the code that rests on them.** The critique ran nothing, and
+  these were not re-derived (§9). Each is read in `lib/` before the slice that depends on it:
+  - `audit.js:1616`
+  - `page-registry.js:247–259` not throwing
+  - the second write site at `kiss-page.js:385`
+  - `read` versus `html`
+  - the public key order of `kiss.handlebars.helpers`
+  - the test cites `build-finish.test.js:22`, `build-report.test.js:739` and
+    `build-state.test.js:40,120,128`
+  - consent's `bannerTexts`
+- **The writer path, through a tarball:** a copy of example 13 is run through
+  `node scripts/fleet-check.mjs` as its site, if it accepts one, from the base and the branch. It
+  compares the build folder, `last-build.json` and the `check` output, not only zip hashes. If the
+  script cannot take it, the reason is recorded and the in-repo example build stands alone.
+- **Speed:** `kiss-page.js` gains a registry walk per page, and `msPerPage` read "absent" in the
+  budgets check. `npm run bench` runs on the base and on the branch, and the two are compared.
 - **Public types:** `npm run types` leaves the public closure's files byte-identical (§5).
 - **Example 13:** `examples/13-course-packages` builds byte-identical from the base and from the
   branch, compared zip by zip by hash.
@@ -253,19 +285,19 @@ These are not specified until a feature needs them:
 The touchpoints of the next two moves (grep of `lib/` imports, 2026-12-02), and the slot each one
 lands in:
 
-| Feature        | Touchpoint today                                                      | Slot                                               |
-| -------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
-| CSS purge      | `config.assets.purge` (**a nested key**)                              | config: **does not fit** a top-level `key`         |
-| CSS purge      | step `purge`, first                                                   | steps; `SETTLE_ORDER` already names it             |
-| Image encoding | `{{image}}` (`handlebars-helpers.js` imports `images.js`)             | helpers, at its position today                     |
-| Image encoding | step `images`                                                         | steps                                              |
-| Image encoding | `kiss-ssg images`; `sharp`                                            | reserved: commands, dependencies                   |
-| Consent        | `config.consent`, `config.embeds` (derived from the resolved consent) | config: **two keys, one derived from the other**   |
-| Consent        | 7 helpers + `{{embed}}`; `packaged` reads membership                  | helpers; core fact (§1)                            |
-| Consent        | steps `bannerRegistry`, `consentClient`                               | steps                                              |
-| Consent        | per-instance `bannerTexts`, per-build `runs.bannerRegistry`           | state: both homes (§4.6)                           |
-| Consent        | `consentReport`, `thirdPartyOrigins` (audit)                          | report stays core's (§4.7); reserved: audit checks |
-| Consent        | `lookupPage`, the banner hashes `kiss.js` passes to the helpers       | helpers `context`: **widened**                     |
+| Feature        | Touchpoint today                                                      | Slot                                                                                                          |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| CSS purge      | `config.assets.purge` (**a nested key**)                              | config: **does not fit** a top-level `key`                                                                    |
+| CSS purge      | step `purge`, first                                                   | steps; `SETTLE_ORDER` already names it                                                                        |
+| Image encoding | `{{image}}` (`handlebars-helpers.js` imports `images.js`)             | helpers, at its position today                                                                                |
+| Image encoding | step `images`                                                         | steps                                                                                                         |
+| Image encoding | `kiss-ssg images`; `sharp`                                            | reserved: commands, dependencies                                                                              |
+| Consent        | `config.consent`, `config.embeds` (derived from the resolved consent) | config: **two keys, one derived from the other**                                                              |
+| Consent        | 7 helpers + `{{embed}}`; `packaged` reads membership                  | helpers; core fact (§1)                                                                                       |
+| Consent        | steps `bannerRegistry`, `consentClient`                               | steps                                                                                                         |
+| Consent        | per-instance `bannerTexts`, per-build `runs.bannerRegistry`           | state: both homes (§4.6)                                                                                      |
+| Consent        | `consentReport`, `thirdPartyOrigins` (audit)                          | report section: **specified at this move** (§4.7), with the public `BuildReport` type; reserved: audit checks |
+| Consent        | `lookupPage`, the banner hashes `kiss.js` passes to the helpers       | helpers `context`: **widened**                                                                                |
 
 The **does not fit** and **widened** rows are known gaps, left for the move that meets them. They
 are named here so the packages move does not shape the slots in a way that closes them off.
@@ -307,7 +339,7 @@ What changed, and where:
   - The two lifetimes: state now has two homes (§4.6).
 - **Majors.**
   - The summary lines were not last, and one `after` could not place four sequences. This was
-    resolved by §1: the report stays core's.
+    resolved by §1: the report stays where it is for 2.21 (revised below).
   - The config key order is observable, so `DEFAULT_PACKAGES` stays (§4.1).
   - `buildReport`'s signature does not change (§4.7).
   - The budgets now include `claudeMdBytes` and `aikbBytes` (§6).
@@ -322,3 +354,27 @@ What changed, and where:
   - core owns the shape a site can see (§1);
   - one ordered list of steps (§3);
   - `page.facts[name]` is taken, as the critique recommended (§4.3).
+- **Not re-derived.** The minors and the test-line cites came from the critique, which ran nothing.
+  They are relayed claims, read before the code that rests on them (§6).
+
+### 2026-12-02: the advisor's review, the operator deferring
+
+The advisor (Fable) reviewed the contract after the revision above. The operator said they had not
+fully understood the choices put to them and deferred to the advisor. What changed:
+
+- **"Core owns what a site sees" is no longer a rule (§1).** The roadmap's Phase 4 lists "its
+  section of the build report" among what an extension declares, and the question put to the
+  operator did not show that line. The advisor kept the 2.21 scope unchanged: the report and
+  `check` code stay where they are. It declined to make that a rule, because owning the report for
+  good would leave packages code in core at the Phase 5 split. Its reason for deferring: the
+  roadmap's order gives packages "steps and outputs" and puts the report section with consent.
+  The public `BuildReport` type is the open question for that move. `types/kiss.d.ts` imports
+  `./build-report.js` ten times (measured 2026-12-02).
+- **§3 and §4.5 agree.** `SETTLE_STEPS` stays a constant built at load; `build-finish.js` passes
+  the step `context`; the entry-order test covers `build-finish.js` and `kiss.js`.
+- **§6 gains four evidence items:**
+  - the relayed claims, read before use;
+  - the pin tests, shown to bite;
+  - the writer path through `fleet-check` on a copy of example 13;
+  - the bench, run on the base and the branch.
+- **§4.7 names the remainder:** after 2.21, core still holds packages' report and `check` code.
