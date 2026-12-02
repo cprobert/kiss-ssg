@@ -148,7 +148,11 @@ case for each row it can reach, and is seen to pass on the base.
 
 - **The read gate** becomes `isHtml && (integrity || any extension's wants)`.
   - `wants` gets `dev` from `this._dev`, not `config.dev`.
-  - For packages, `wants` is today's test.
+  - For packages, `wants` is today's test. It does not read `config.packages`, so the
+    `references` fact is still extracted for a member page when packaging is off, as today. The
+    registry does not skip a disabled extension's facts, steps or validators: each one decides
+    for itself, from what it reads today (Claude's call, 2026-12-02, at the pins: it keeps today's
+    behaviour, and a skip would be a change this branch does not need).
 - **`extract` gets `read`**, the UTF-8 round-tripped string, not `html`. The lone-surrogate test at
   `kiss-page.test.js:465` holds this.
 - **Facts live at `page.facts[name]`**, so `page.references` becomes `page.facts.references`.
@@ -236,7 +240,7 @@ slice, not taken from the critique.
 
 - **Imports:** `grep -n "from './\(packages\|package-manifest\|zip\|scorm-bridge\)\.js'" lib/*.js`
   names only `lib/learning-packages.js` and `lib/packages.js` (its own siblings).
-- **Entry order:** a unit test imports `lib/learning-packages.js`, `lib/extensions.js`,
+- **Entry order:** a test (`test/integration/esm.test.js`, since it spawns processes) imports `lib/learning-packages.js`, `lib/extensions.js`,
   `lib/config.js`, `lib/build-finish.js` and `lib/kiss.js`, each as the first module of a fresh
   process, and none of them throws.
 - **Order tests:** the settle-order test (`build-finish.test.js:22`) and the report key-order test
@@ -381,6 +385,39 @@ Two things were measured the same day:
   `packages.test.js:369` mentions it in a comment.
 - **Not re-derived.** The minors and the test-line cites came from the critique, which ran nothing.
   They are relayed claims, read before the code that rests on them (§6).
+
+### 2026-12-02: the first code slice, the pins (before the registry)
+
+- **The relayed claims were read in `lib/`**, and each holds:
+  - `audit.js:1613–1618`: `servedAs` is `typeof inPackage === 'string'`.
+  - `page-registry.js:247–261` logs, pushes `{ view, buildTo, error }` and returns `null`. It
+    never throws.
+  - `kiss-page.js:385` is the second write site, and calls `describeOutput` with `_wants()`.
+  - `kiss-page.js:111–122`: `references` reads `read`, the UTF-8 round trip, and `links` reads
+    `html`.
+  - The built-in helpers register in this order: `markdown sass offset stringify lookup
+canonical absUrl asset link isActive env scormBridge consentHead …`. No test pins
+    `Object.keys(kiss.handlebars.helpers)`. `scormBridge` keeps its position after `env`.
+  - The test cites hold: `build-finish.test.js:22`, `build-report.test.js:739`, and
+    `build-state.test.js:40,120,128` (the `packages` lines; `runs:` and `results:` are at 115
+    and 126).
+  - `bannerTexts` is `state.render`'s, written by `kiss.js:751` and read by
+    `build-finish.js:527`. It is consent's state, for the consent move.
+  - `test/aikb.test.js:113–117` reads the helper roster from `handlebars-helpers.js` alone. It
+    widens to `learning-packages.js` with the move (§4.4).
+- **The pins are in `f355358`.** They pass on main, so `red-first` says "proves nothing" for
+  `package-membership.test.js`, as a pin should. Each was seen to bite under one scratch edit,
+  restored before the commit:
+  - a `packages` gate added at the link-scan list (`build-finish.js:339`) failed the orphan pin;
+  - the same at the audit list (`:443`) failed the fragment pin;
+  - consent's gate removed (`handlebars-helpers.js:624`) failed the consent pin;
+  - the view dropped from the message failed both message pins;
+  - a `packages` gate added to the registration check failed the `packages: false` message pin.
+- **The entry-order test** covers `config.js`, `build-finish.js` and `kiss.js` now
+  (`test/integration/esm.test.js`). A planted `config.js` → `build-finish.js` load-time read
+  failed the `build-finish.js` case with `ReferenceError: Cannot access 'SETTLE_STEPS' before
+initialization`. `learning-packages.js` and `extensions.js` join it in the registry's commit,
+  since on the base they would fail only for not existing.
 
 ### 2026-12-02: the advisor's review, the operator deferring
 
