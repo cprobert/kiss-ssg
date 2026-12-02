@@ -3,6 +3,28 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.21.0 — 2026-12-02
+
+Learning packages are now kiss's first built-in extension, the first step of moving features
+out of the core. `lib/learning-packages.js` holds how `config.packages` is checked and
+resolved, the check on a page's `package` option, the references read from each page in a
+package, the `{{scormBridge}}` helper and the step that writes the zips. `lib/extensions.js`
+registers it and fixes where its step runs among the others. Still in the core: the defaults
+of `config.packages`, the packages section of the build report, `kiss-ssg check`'s comparison
+of packages, and how `{{link}}`, consent, the link check and the audit treat a page in a
+package.
+
+The 2.12.0 upgrade note now says that a template printing its own `image` field as `{{image}}`
+calls the `{{image}}` helper instead, and what to write in its place.
+
+### Nothing for a site to change
+
+The config key, the `package` page option, `{{scormBridge}}`, the build log's `Package:` lines,
+the report and the zips are the same. Built from 2.20.0 and from this change, the packages
+example and a real site's 96 SCORM 1.2 and IMS packages (on its upgrade branch, with its own
+`{{image}}` fixed as above) came out byte for byte the same, as did six other real sites that
+build no packages.
+
 ## 2.20.0 — 2026-12-01
 
 A record's own `slug` now names its page. In `.pages({ view: 'bakes/bake.hbs', model:
