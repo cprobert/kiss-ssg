@@ -655,6 +655,24 @@ describe('consent on learning-package pages', () => {
     const lesson = await site.read('public/lesson.html')
     expect(lesson).not.toMatch(/data-kiss-consent/)
   })
+
+  // Consent's membership test reads config.packages: with packaging off, a
+  // page that names a package is an ordinary page, banner and scripts included.
+  it('treats a page naming a package as an ordinary page when packages is false', async () => {
+    site = await makeSite({
+      'src/layouts/layout.hbs': CONSENT_LAYOUT,
+      'src/pages/cookies.hbs': consentPage('{{consentTable}}'),
+      'src/pages/lesson.hbs': consentPage('<h1>Lesson</h1>'),
+      'src/pages/tracked.hbs': consentPage('{{consentScript "gtm"}}'),
+    })
+    kiss = new Kiss(config({ packages: false }))
+      .page({ view: 'cookies.hbs' })
+      .page({ view: 'lesson.hbs', package: 'course' })
+      .page({ view: 'tracked.hbs', package: 'course' })
+      .generate()
+    await kiss.complete()
+    expect(await site.read('public/lesson.html')).toMatch(/data-kiss-consent/)
+  })
 })
 
 // The 2026-11-04 clean room: an agent asked to add a video to a site with no
