@@ -1,0 +1,70 @@
+---
+branch: refactor/learning-packages-extension
+base: main
+status: open
+opened: 2026-12-02
+scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/**/plugin.json
+---
+
+# Session — 2026-12-02: Learning packages, the first extension (Phase 4, step 1)
+
+## Intent (captured at /branch-open)
+
+**Objective:** Write the extension contract down first, then move learning packages behind it, so core reaches packages only through the contract, with nothing a site can observe changing (roadmap Phase 4, step 1).
+
+**Success criteria:**
+
+- [ ] `planning/plans/2026-12-02-extension-contract.md` is written, and a fresh-context agent critiques it adversarially before any code is built against it. Every finding is either resolved in the contract or recorded with a reason.
+- [ ] No core module imports `lib/packages.js`, `lib/package-manifest.js`, `lib/zip.js` or `lib/scorm-bridge.js`, except at the one point where the extension is registered. A grep shows this.
+- [ ] `npm run gates` is green. The existing packages tests keep their assertions; only their import paths may move.
+- [ ] The packages example builds byte-identical from the base and from the branch.
+- [ ] The fleet check (`node scripts/fleet-check.mjs <site> --base main`) is identical, and its verdict line says whether each site actually builds a package, i.e. reaches the moved code.
+- [ ] No budget in `planning/budgets.json` grows; `privateReach` and `testPrivateReach` stay at 0.
+- [ ] Codex reviews the change after the packages extraction lands (the first engine slice) and again at `/branch-close`.
+
+**Non-goals / out of scope:**
+
+- Moving CSS purge, image encoding, consent and embeds, audit checks, redirects, cache headers or security headers. Each later roadmap step gets its own branch.
+- Model schemas.
+- Publishing: the operator publishes once, at the end of Phase 4.
+- A public extension API for sites. The contract stays internal until it has been written down after three features have moved.
+
+**Impact surface:** engine internals. The `lib/` structure moves and the API stays the same; proposed as 2.21.0 with "Nothing for a site to change", because the roadmap gives each Phase 4 step its own minor.
+
+**Expected shape:** between. The destination is fixed (packages reachable only through the contract), but the contract's shape will be revised as the extraction tests it.
+
+**Assumptions:**
+
+- Measured (2026-12-02, grep of `lib/` for packages, package-manifest, scorm-bridge and zip): packages reach into core at the following points:
+  - `config.js`: `resolvePackages`, the `packages` key
+  - `handlebars-helpers.js`: `{{scormBridge}}`; `{{link}}` reads `asker.package` (lines 474 and 625)
+  - `kiss-page.js:38`: per-page `extractReferences`
+  - `page-registry.js:18`: `PACKAGE_ID`
+  - `build-finish.js`: the `packages` settle step
+  - `build-report.js`: the report section
+  - `check.js`: the packages diff
+  - `build-state.js`: the runs and results
+- Measured (2026-12-02, `planning/budgets.json`): `privateReach` and `testPrivateReach` are both 0, and `anyAnnotations` is 68.
+- Measured (2026-12-02, grep of import lines): `lib/kiss.js` imports `redirects.js` and `cache-headers.js` directly. `lib/build-finish.js` imports the feature modules for `SETTLE_STEPS`.
+- Inferred: at least one fleet site builds a learning package. To be checked before the fleet criterion is relied on.
+- Inferred: `check.js`'s packages diff can become a diff the extension contributes, with no change to its output.
+
+**Delegation convention:** Claude briefs and implements in this session. Sub-agents only critique the contract (fresh context) and review. No agent commits.
+
+**Independent review:** Codex, after the packages extraction lands and again at the close; `/code-review` if Codex has no credit.
+
+**Contract:** `planning/plans/2026-12-02-extension-contract.md`, amended in place with dated sections.
+
+### Amendments
+
+- 2026-12-02 (at the open): the operator chose one branch per roadmap step over the recommended single branch for the whole of Phase 4. No reason was given. All the steps stay unpublished until Phase 4 ends.
+
+## Pulse log
+
+<!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
+     criteria status + evidence + the continue/adjust/amend/close decision.
+     Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
+
+---
+
+<!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
