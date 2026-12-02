@@ -74,6 +74,22 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
      criteria status + evidence + the continue/adjust/amend/close decision.
      Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
 
+- **2026-12-02**: Contract slice only: `git diff main...HEAD --stat` shows 2 files, both under `planning/`. Level with `origin/main` (0 behind). `scope-check` exit 0, nothing listed. No `lib/` change yet, so no tests, no independent review and no draft-PR question.
+  - **Criterion 1: met.** The contract was written and critiqued by a fresh-context agent. Its 12 findings were resolved in the contract or recorded in its §9; the blockers and majors were re-derived from the code. The contract was then revised twice: by the advisor's review, the operator deferring, and by this pulse's look.
+  - **Criteria 2–7: not yet.**
+  - **Eyeball: looked, by the advisor.** The operator could not look. The question was whether §5's move table does what §1 says and nothing more. The advisor found that it matches, and made three corrections (`kiss-page.js:396` moves as `wants`; the page-option message keeps its view; the `references` → `facts` field is named), all applied in `598eeaf`. **The next pulse's look goes to the operator first, with the file sent**: the record-slug log counted four branches of advisor looks.
+  - **Drift:** none. One misattribution was corrected: `page.facts[name]` was recorded as the operator's decision and was Claude's.
+  - **Open items (done here, in the next slices):**
+    - read the relayed claims (contract §6) before the code that rests on them;
+    - write the membership and page-option pin tests, and show each one bite;
+    - run a copy of example 13 through `fleet-check`;
+    - run the bench on the base and the branch;
+    - re-record the budgets (`coreLines`, `claudeMdBytes`, `aikbBytes`) in their own commit.
+  - **Open items (asked):** the Codex round's scope, threat model and the severity that counts are to be agreed with the operator before that round.
+  - **Version:** 2.21.0 proposed, not yet decided.
+  - **Offer:** `page.facts[name]` instead of a named `page.references` field: **kept**.
+  - **Decision: continue.** Next is the first code slice: the pin tests on the base, then the registry and the packages move.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
