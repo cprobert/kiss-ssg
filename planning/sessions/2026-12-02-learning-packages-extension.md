@@ -89,6 +89,49 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
   - **Version:** 2.21.0 proposed, not yet decided.
   - **Offer:** `page.facts[name]` instead of a named `page.references` field: **kept**.
   - **Decision: continue.** Next is the first code slice: the pin tests on the base, then the registry and the packages move.
+- **2026-12-02 (second pulse)**: the engine slice landed. Commits:
+  - `f355358`: the membership and entry-order pins;
+  - `fc4e4a1`: the move;
+  - `6ae490d`: the state-lifetime pins;
+  - `9f530f2`: the look's corrections;
+  - `12cc20c` and `ae09088`: budgets, each in its own commit.
+
+  Level with `origin/main` (0 behind). `scope-check` exit 0, nothing listed. `npm test` at `6ae490d`: 5374 passed, 47 skipped, exit 0.
+  - **Criterion 1: met** (the last pulse).
+  - **Criterion 2: met.** The grep for imports of the four package modules in `lib/*.js` names only `learning-packages.js` (packages, scorm-bridge) and `packages.js` (its own siblings). `build-state.js` names `learning-packages.js` only in a JSDoc type `import()`.
+  - **Criterion 3: partial, holding.** The suite is green, but `npm run gates` is the close's job. Asserted values are unchanged. Four `kiss-page.test.js` assertions now assert on `facts`, the parent object, being `null`, where they asserted `references` was `null`. Two fixtures changed their state shape (`build-finish.test.js`, `build-state.test.js`). Criterion 3's second widening allows both.
+  - **Criterion 4: met.** `examples/13-course-packages` built from the working tree: 8 files byte-identical to main (`sha1sum` diff).
+  - **Criterion 5: met for one site, the rest at the close.** `fleet-check C:/Code/kiss/a1k9training --base main`: identical (20 pages, 571 files, whole reports equal), exit 0. a1k9training **does not reach the package path**. `fleet-check` on a copy of example 13, from installed tarballs: identical (4 packages unchanged, 8 files), exit 0. **That run reaches the package path.**
+  - **Criterion 6: met as amended.** `budgets --check` exit 0 after the re-records:
+    - `coreLines` 35910 → 36202;
+    - `claudeMdBytes` 37134 → 37372;
+    - watched, not gated: `aikbBytes` 1051468 → 1062558, `sessionLogs` 80 → 81.
+
+    `privateReach`, `testPrivateReach` (0) and `anyAnnotations` (68) did not grow. `anyAnnotations` read 69 on the first run, and the new `{any}` was made `unknown`.
+
+  - **Criterion 7: in progress.** The Codex round on this slice is running under the agreed stop rule (below).
+  - **Pins seen to bite** (each passes on main, so `red-first` reads "proves nothing" as a pin should; each failed under one scratch edit, restored before its commit):
+    - the five membership rows and the message;
+    - the entry order (a planted `config.js` → `build-finish.js` read gave `ReferenceError: Cannot access 'SETTLE_STEPS' before initialization`);
+    - the two state lifetimes (the latch moved to the instance home failed the replay pin; the notice moved to the build home failed the dev pin).
+  - **Bench:** `npm run bench` on the base (`6a5538c`), then on the branch with `--baseline`. The 6-scenario sweep read `scan@500` +22% and `styled@500` −18%, both with wide min/max. Re-run as `--scenario=scan --pages=500 --runs=9`, `scan` was within noise (total +2.4%, every phase `=`). The −18% on `styled` is unexplained, not claimed as a gain. Verdict: within noise, not "no cost".
+  - **Public types:** the closure `types/kiss.d.ts` reaches is 18 files, measured by walking its imports. All 18 are byte-identical; only `build-finish`, `build-state` and `kiss-page` `.d.ts` changed, and two were added.
+  - **Eyeball: looked, by the advisor.** The look went to the operator first, with `lib/learning-packages.js` sent. The operator answered "Can't look, use advisor". The question: reading only this file, can you tell everything packages does to a build? The advisor's verdict was **partly**. The header claimed "everything packages does to a build is here", and membership's effects, the report, the defaults and the step's order are core's. All three corrections are applied in `9f530f2`: the header and the AIKB doc now name what is not here, the step takes a `Pick`, and the casts are gone. **The next look goes to the operator first again.**
+  - **Draft PR:** asked; the operator said **yes**. `/secrets-scan` was clean, and `/security-review` was skipped by the operator's choice (recommended: no path derivation, fetching or code loading changed, and Codex covers the diff). PR #111 is open as a draft; CI is to be read at the next pulse.
+  - **Codex stop rule (the advisor's, the operator choosing it):**
+    - **Scope:** `git diff main...HEAD -- lib`.
+    - **Counts:** a difference from main in output, report, log or exit code (packages off, dev, replay, nested `complete()`, failed build); a load-order failure; state not reset across a replay or leaking between instances.
+    - **Doesn't count:** code moved verbatim (listed as pre-existing); hypothetical third-party extensions.
+    - **Stop:** one round, then one confirming round on the fix diff. Each fix needs a pin seen to fail. If the findings change kind, they go back to the operator.
+  - **Drift:** none. The reads the advisor asked for, made before this entry:
+    - `rebuild.js:83` resets through `resetBuild`, so `build.extensions` resets on a replay;
+    - nothing in `lib/` copies or lists state parts by name.
+  - **Open items:**
+    - Done here: read the Codex findings and act under the stop rule; read PR #111's CI; fleet-check the remaining v2 sites at the close.
+    - Out: the report-section slot (the consent move).
+    - Version: 2.21.0 proposed, not yet decided; asked at the close.
+  - **Offer:** the pins enshrine that the link scan and the audit treat a page naming a package as packaged under `packages: false`, while `{{link}}` and consent do not: **kept**.
+  - **Decision: continue.** Next: the Codex findings, then CI.
 
 ---
 
