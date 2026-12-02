@@ -87,7 +87,13 @@ describe('package entry', () => {
 // first, alone, in a fresh process, as a script that imports it would.
 describe('module entry order', () => {
   const lib = path.resolve(import.meta.dirname, '../../lib')
-  for (const name of ['config.js', 'build-finish.js', 'kiss.js']) {
+  for (const name of [
+    'learning-packages.js',
+    'extensions.js',
+    'config.js',
+    'build-finish.js',
+    'kiss.js',
+  ]) {
     it(`loads lib/${name} when it is the first module imported`, async () => {
       const url = pathToFileURL(path.join(lib, name)).href
       const { stdout } = await run(process.execPath, [
