@@ -419,6 +419,28 @@ canonical absUrl asset link isActive env scormBridge consentHead …`. No test p
 initialization`. `learning-packages.js` and `extensions.js` join it in the registry's commit,
   since on the base they would fail only for not existing.
 
+### 2026-12-02: the packages move (`fc4e4a1`)
+
+Built as §2–§5 say, with these details the draft left open:
+
+- **`pageOptionProblem(options)`** is the one function `page-registry.js` calls. It returns the
+  first extension's message, and core appends ` (<view>)`.
+- **`describeOutput`'s `wants`** is `{ facts: PageFact[], integrity }`. `facts` is
+  `Object.fromEntries` of each wanted fact's `extract(read)`, or `null` when none is wanted.
+- **`SETTLE_STEPS`** is `SETTLE_ORDER.flatMap(...)` over `CORE_STEPS` and `extensionSteps()`. A name
+  nothing claims is left out, not thrown on at load; `test/unit/extensions.test.js` holds the two
+  lists equal. The packages step's ordering comment moved to `SETTLE_ORDER`.
+- **`build-state.js` imports `extensions.js`** for the two state builders. Its typedefs reference
+  `learning-packages.js` by a JSDoc `import()` only, so a grep for that file name in `lib/` matches
+  `build-state.js` as well as `extensions.js`; only `extensions.js` imports it at runtime.
+- **The public type closure is 18 files**, not the seven §5 listed: `types/kiss.d.ts` reaches
+  `aikb`, `audit`, `build-report`, `cache-headers`, `config`, `consent`, `css-purge`,
+  `dependency-graph`, `html-split`, `images`, `output-registry`, `packages`, `partials`,
+  `pipeline`, `redirects`, `robots` and `utils` transitively (a walk of every `import("./…")` and
+  `from './…'`). All 18 are byte-identical after `npm run types`.
+- **`anyAnnotations` rose to 69 on the first run** (`resolveExtensionConfig`'s `supplied`). It is
+  `unknown` now, and the count is back to 68. The `{any}` on `resolvePackages` moved with it.
+
 ### 2026-12-02: the advisor's review, the operator deferring
 
 The advisor (Fable) reviewed the contract after the revision above. The operator said they had not
