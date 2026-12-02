@@ -150,6 +150,36 @@ scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md,
   - **Offer:** the pins enshrine that the link scan and the audit treat a page naming a package as packaged under `packages: false`, while `{{link}}` and consent do not: **kept**.
   - **Decision: continue.** Next: the Codex findings, then CI.
 
+- **2026-12-02 (third pulse)**: since the second pulse there is one code commit, `25580dd`, a test pin (the latch under the nested `complete()`). After it come the session-file entries on internal medicine (`f4d6a4e`, `daf57a5`) and the changelog note (`6e0908d`, `8fb226a`). Level with `origin/main` (0 behind). `scope-check` exit 0.
+  - **Codex on the slice:** the round under the stop rule gave no findings. `/codex:adversarial-review` on the branch diff gave **approve, no material findings** (its own words: "full integration tests were not rerun"). **Criterion 7: met for the slice**; the close's review is still owed.
+  - **CI:** PR #111 at `25580dd`: all 4 legs pass. It is re-read after this entry's push.
+  - **Criterion 5 (fleet), every site reached:**
+    - **identical, and reaching the settle:** `a1k9training` (second pulse), `codex`, `k9-solutions`, `pro-plumbing`, `swan-love`, `oxford-medical` (402 pages, exit 0 on both), all with `fleet-check --base main`, exit 0;
+    - **identical, reaching the packages writer:** internal medicine on `fd8910ec` (Amendments), 96 packages;
+    - **did not reach the settle:** `diploma-msc`, `learna-kiss` and `medulla` fail the same on main and the branch (missing model data, e.g. `Model folder empty or missing: studentStories`; their `get-data` was not run). Build folders are byte-identical. `diploma-msc` and `learna-kiss` print "DIFFERS" only on the hashes of failed pages, with the whole reports equal. That the hashes cover error text holding each install's path is inferred;
+    - **could not run:** `metacarpus` (`new-cohort.js test` timed out in `spawnSync`).
+  - **Criterion 6:** `budgets --check` exit 0, every key `same`.
+  - **Finders:**
+    - docs-sweep: no doc triggered;
+    - corpse-collector: 9 rows, none made by this branch (`/code-review` is a built-in; `test/unit/kiss.test.js` and `config.nav`/`config.business` are older).
+  - **Eyeball: looked, by the advisor.** The look went to the operator first, with M2 L1's `.scorm12.zip` built by this branch sent. The operator answered "Can't look: use advisor". To give the advisor behaviour to read, a scratch probe (not committed) ran the unzipped package under a stub SCORM 1.2 API in headless Chromium, through steps 6–9 of internal medicine's `docs/moodle-packaging.md`. It carries only committed values between launches and unloads the frame to see the exit. The log showed:
+    - launch 1: `incomplete`; place `…/mcqs`; 3 interaction rows (q1 wrong then right, q2 right), each with its id;
+    - launch 2: reopened on `…/mcqs`, both answers restored, nothing re-sent;
+    - launch 3: reopened on `…/clinical-science`, still incomplete until "Mark this lesson complete" set `completed`;
+    - launch 4, in review mode: nothing set, and the review note shown.
+
+    Each launch ended with `session_time` and `LMSFinish`, and nothing was left uncommitted. **The advisor's verdict: partly.** The behaviour matches the doc, but the stub never errors, enforces no SCORM 1.2 length limits (step 10), and ran one lesson of 48. This is the third advisor look in a row, so **the next look goes to the operator first**.
+
+  - **Version: 2.21.0, the operator's choice, the recommended option.**
+  - **Open items:**
+    - Done at the close: the close's Codex review; the version bump and changelog entry; `npm run gates`.
+    - Out: Moodle itself. It is tracked in internal medicine's `docs/moodle-packaging.md`, "Before the programme relies on it", items 1–2.
+    - Out: `diploma-msc`, `learna-kiss`, `medulla` and `metacarpus` need their data fetched to reach the settle. Not run without asking. None uses packages, and six sites that do reach the settle are identical.
+    - Out: internal medicine's `chore/kiss-ssg-upgrade` (local `fd8910ec`). Pushing it is the operator's call in that repository.
+    - Out: the report-section slot (the consent move).
+  - **Offer:** internal medicine was upgraded in a new worktree branch from its `origin/main`, not on the checked-out `feat/doctor-feedback-rules`, where another session was committing: **kept**.
+  - **Decision: ready to close.** Every open item is out or a step of the close. `/branch-close` runs only when the operator asks.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
