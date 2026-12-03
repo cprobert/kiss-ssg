@@ -466,113 +466,127 @@ fully understood the choices put to them and deferred to the advisor. What chang
 ### 2026-12-03: purge and images, the second move (2.22)
 
 Branch `refactor/purge-images-extension`, session file
-`planning/sessions/2026-12-03-purge-images-extension.md`. The operator decided three things at the
-open: the config slot learns a path (no site edits its config); the image move takes `{{image}}`,
-its step, its config and its state, and leaves `kiss-ssg images` and `sharp` in core (commands and
-dependencies stay reserved, §7); one session builds it. Everything below was read from `lib/` on
+`planning/sessions/2026-12-03-purge-images-extension.md`. Everything below was read from `lib/` on
 2026-12-03 unless marked inferred.
+
+**Revised the same day, after the adversarial critique** (a fresh-context agent, read-only, given
+the section and the code). The first draft moved `{{image}}`, the image index and the cache-safety
+check too. Two findings stopped that, and the operator chose the narrower move for both:
+
+1. **`{{embed}}` draws its poster with `{{image}}`'s code.** One closure, `imageMarkup`
+   (`handlebars-helpers.js:862`), is called by `image` (`:847`) and by `embed`'s `posterMarkup`
+   (`:997`, `:1004`). Embeds move in step 3. Moving `image` now needs a seam through which a
+   helper hands code back to core, designed from one example, which step 3 would redo (an
+   extension may not ask another anything, §1). **`{{image}}`, `imageMarkup` and the image index
+   stay in core until embeds move** (operator, 2026-12-03).
+2. **The cache-safety check is a folder check built from `config.js`'s private parts**
+   (`folderLocations` `:604`, `realFolder` `:585`, `DERIVED_FROM_SRC` `:508`), which an extension
+   file cannot import without a cycle (`config.js` imports `extensions.js`, `:11`). It uses nothing
+   from `images.js`. **It stays in core**, beside its twin `assertBuildFolderIsSafe` (operator,
+   2026-12-03).
+
+The decisions from the open stand: the config slot learns a path (no site edits its config);
+`kiss-ssg images` and `sharp` stay in core (commands and dependencies stay reserved, §7); one
+session builds it.
 
 **Two extension files**, each a leaf by §2:
 
-| Extension | File                       | `name`   | Wraps (leaves, measured: none reaches `extensions.js`)               |
-| --------- | -------------------------- | -------- | -------------------------------------------------------------------- |
-| Purge     | `lib/purge.js`             | `purge`  | `css-purge.js`                                                       |
-| Images    | `lib/responsive-images.js` | `images` | `images.js`, `image-encode.js`, `image-header.js`, `images-sweep.js` |
+| Extension | File                       | `name`   | Wraps (leaves, measured: none reaches `extensions.js`) |
+| --------- | -------------------------- | -------- | ------------------------------------------------------ |
+| Purge     | `lib/purge.js`             | `purge`  | `css-purge.js`                                         |
+| Images    | `lib/responsive-images.js` | `images` | `images.js`, `image-encode.js`, `images-sweep.js`      |
 
 `BUILT_IN_EXTENSIONS` becomes `[purge, images, learningPackages]`: settle order is `SETTLE_ORDER`'s,
 not this list's, so the list's order only decides the order of the per-slot loops. The file names
-follow `learning-packages.js` (the feature, wrapping the mechanism) and are open to the critique.
+follow `learning-packages.js` (the feature, wrapping the mechanism).
 
-#### §4.1 widened: a key is a path, and a config may check against the folders
+**Types are a constraint, not a choice.** `types/config.d.ts` imports `./css-purge.js` (`KissPurge`)
+and `./images.js` (`KissImages`), so both files' exports are in the public type closure.
+`resolvePurge`, `resolveImages`, `DEFAULT_IMAGES`, `createImageIndex` and their JSDoc stay where
+they are; the extension files import them. Evidence: `npm run types` leaves `types/` unchanged
+after each slice.
 
-- **`config.key` may be a dotted path** (`'assets.purge'`, `'assets.images'`). `resolveExtensionConfig`
-  matches it as a string, exactly as today; core still owns where the key sits and its default
-  (`DEFAULT_ASSETS.purge: null`, `images: null`, `config.js:304,308`), and calls
-  `resolveExtensionConfig('assets.purge', config.assets.purge, tools)` at the line that calls
-  `resolvePurge` today (`config.js:1187`), then `'assets.images'` at `:1188`. Nothing a site sees
-  moves: the key, its place, its defaults, the order of resolution and every error message.
-- **`config.check(resolved, { folders })`, optional**, runs where core runs the folder checks today.
-  Images moves `assertImageCacheIsSafe` (`config.js:674–712`, with its comment) into it; core calls
-  `checkExtensionConfig(config, folders)` at `config.js:1196`, after `assertBuildFolderIsSafe`, the
-  position the call has today. The check reads the resolved value at the key's path.
-- `config.js` then imports neither `css-purge.js` nor `images.js`.
+#### §4.1 widened: a key may be a path
 
-#### §4.4 widened: a helper's position, and what it is handed
+`config.key` may be a dotted path (`'assets.purge'`, `'assets.images'`). `resolveExtensionConfig`
+matches it as a string, exactly as today. Core still owns where the key sits and its default
+(`DEFAULT_ASSETS.purge: null`, `images: null`, `config.js:304,308`), and calls
+`resolveExtensionConfig('assets.purge', config.assets.purge, tools)` at the line that calls
+`resolvePurge` today (`:1187`), then `'assets.images'` at `:1188`. Nothing a site sees moves: the
+key, its place, its default, the order of resolution (so which error a site with several bad keys
+sees first) and every message. `assertImageCacheIsSafe` stays at `:1196`. `config.js` then imports
+neither `css-purge.js` nor `images.js`.
 
-- **Each extension's helpers register at their own position.** `registerExtensionHelpers(hbs,
-context, name)` registers one extension's helpers. `registerHandlebarsHelpers` calls it with
-  `'packages'` at `scormBridge`'s position (as today) and with `'images'` at `image`'s position,
-  between `consentScript` and `embed` (`handlebars-helpers.js:843`). `kiss.handlebars.helpers`
-  keeps its key order; `builtinHelperNames` (`kiss.js:770`) is a snapshot of that object and is
-  unchanged. A test pins the full key order before the move and is seen to pass on the base.
-- **`context` gains `images`**, the `ImageDeps` `kiss.js:756–764` builds today (`locate`, `recipe`,
-  `index`). It stays built in `kiss.js` because `locate` reads the asset manifest and `writeRoot`.
-  The `ImageDeps` typedef moves to the extension file. When `registerHandlebarsHelpers` is called
-  without `images` (a standalone environment, its own tests), the extension builds the defaults
-  it builds today (`handlebars-helpers.js:101–105`), so the helper module no longer imports
-  `images.js`.
-- The roster test (`test/aikb.test.js:106–153`) already reads extension files; it must still list
-  `image`.
+#### §4.6: state
 
-#### §4.6 widened: instance state built from the config, and a reset that keeps identity
-
-The image index cannot live in `state.build.extensions`: `resetBuild` replaces that object on every
-replay (`Object.assign(state.build, freshBuild())`), and the helper's closure holds the index by
-reference (`kiss.js:763`). That is why it lives in `state.render` today and is cleared by its own
-`reset()` (`build-state.js:311`). So:
-
-- **`state.instance(context)`** gets `{ config }`, so images can hold what it resolves at
-  construction. Its instance state is `{ index, outputs, cacheDir }`: the index (from
-  `state.render.imageIndex`), the variants the last encode wrote (from `state.assets.imageOutputs`,
-  kept across builds as today, `rebuild.js:81`), and the cache folder resolved in the directory of
-  construction (from `state.site.imageCacheDir`, set at `kiss.js:653`).
-- **`state.reset(instanceState)`, optional**, is called by `resetBuild` where it calls
-  `imageIndex.reset()` today. Images clears its index there; nothing is replaced.
-- **Per-build state** (`state.build.extensions[name]`, reset with the build): purge's `{ run,
-result }` (from `runs.purge`, `results.purge`); images' `{ run, result }` (from `runs.images`,
-  `results.images`). `results.purge` has no reader in `lib/` (grep, 2026-12-03).
-- `build-state.js` then imports nothing from `images.js`. `test/unit/build-state.test.js` pins the
-  old keys in six places; they move with them.
+- **Per-build** (`state.build.extensions[name]`, built by `freshBuild()`, reset with the build):
+  purge's `{ run, result }` (from `runs.purge`, `results.purge`); images' `{ run, result }` (from
+  `runs.images`, `results.images`). `results.purge` has no reader in `lib/` (grep, 2026-12-03).
+- **Instance** (`state.extensions[name]`, built once, outside the reset): images' `{ outputs }`, the
+  variants the last encode wrote (from `state.assets.imageOutputs`, kept across builds as today,
+  `rebuild.js:81`). No widening of `state.instance()`: it still takes no argument.
+- **Stays in core:** `state.render.imageIndex` (its writer, `{{image}}`, stays) and
+  `state.site.imageCacheDir` (resolved at construction in the directory of construction,
+  `kiss.js:653`, like the folders). No `reset` hook is needed.
+- **Result timing:** each step writes its result where it does today, read off `state.build` after
+  its awaits. The capture-early pattern packages uses (`learning-packages.js:136`) is not adopted
+  on this branch: it would change which build a late result lands in if a replay ever overlapped a
+  settle, a case nobody has shown (inferred) and this move should not decide.
 
 #### §4.5: the two steps
 
 Both keep their names, stages, latches, skip rules, failure views (`<purge>`, `<images>`,
-`<images: img/x.jpg>`) and log lines word for word: the fleet check reads `Purged …` (and now fails
-when the two sides' reach differs). `SETTLE_ORDER` is unchanged. Each step's `context` widens by
-what it reads that is not on `state`:
+`<images: img/x.jpg>`) and log lines word for word (pinned: `test/integration/css-purge.test.js:166`,
+`test/integration/images.test.js:215`; the fleet check reads `Purged …` and fails when the two
+sides' reach differs). `SETTLE_ORDER` is unchanged. A step reads core state as packages' does:
+purge the stack, the manifest and the output registry; images `state.render.imageIndex`,
+`state.site.imageCacheDir`, `state.site.run` (the `kiss-ssg images` sweep request) and the output
+registry. `writeRoot` comes through `context`, as it does for packages. `build-finish.js` then
+imports none of `css-purge.js`, `image-encode.js`, `images-sweep.js`.
 
-- purge: `writeRoot` (already in `context`);
-- images: `writeRoot`; it reads `state.site.run` (the `kiss-ssg images` sweep request) as today.
+#### Core's remaining reader of the moved state
 
-`build-finish.js` then imports none of `css-purge.js`, `image-encode.js`, `images-sweep.js`.
+| Reader                             | Reads                      | Why it stays in core for 2.22                      |
+| ---------------------------------- | -------------------------- | -------------------------------------------------- |
+| The report (`build-finish.js:183`) | images' per-build `result` | §4.7: the report section is reserved until consent |
 
-#### Core's remaining readers of image state: the remainder, named
-
-Core still reads the images extension's state in three places, the way `reportInputs` reads
-packages' result (§4.7):
-
-| Reader                                | Reads                       | Why it stays in core for 2.22                              |
-| ------------------------------------- | --------------------------- | ---------------------------------------------------------- |
-| Cache headers (`build-finish.js:835`) | the index's variant paths   | a core step; the variants are immutable files it must name |
-| Watch rebuild (`rebuild.js:663`)      | `index.pagesUsing(emitted)` | the dev fast path for an edited image                      |
-| The report (`build-finish.js:183`)    | images' per-build `result`  | §4.7: the report section is reserved until consent         |
-
-Each reads `state.extensions.images` / `state.build.extensions.images` directly, as packages'
-report does. Whether these become slots (an "outputs other steps name" fact, a "pages that used an
-asset" fact) is for the contract write-up after consent.
+The image index's core readers (cache headers `build-finish.js:835`, the watch rebuild
+`rebuild.js:663`, the helper deps `kiss.js:756–764`) read core state, not the extension's.
 
 #### What stays where it is
 
+- `{{image}}`, `imageMarkup`, `ImageDeps` and their `images.js` / `image-header.js` imports in
+  `handlebars-helpers.js`; `createImageIndex` in `build-state.js`; `assertImageCacheIsSafe` in
+  `config.js` (above).
 - `lib/css-audit.js` (`kiss-ssg css`) keeps importing `css-purge.js`; `lib/run-state.js` keeps
   importing `images-sweep.js`'s `sweepRequest`; `bin/` keeps `kiss-ssg images`. Commands are
-  reserved (§7).
+  reserved (§7). `lib/audit.js:12` keeps importing `image-header.js`.
 - `sharp` stays in `package.json`'s `dependencies` (Phase 5).
+
+#### The suite and docs that move with it (named by the critique)
+
+- `test/unit/build-state.test.js`: the lines pinning `runs`/`results` `purge`/`images`,
+  `imageOutputs` and `extensions` (12 lines match the moving keys' pattern, measured by the
+  critique; each is read before it is changed).
+- `test/unit/build-finish.test.js:57`: the fixture's `extensions: { packages: {} }` gains the new
+  names, or `reportInputs` throws reading `extensions.images.result`.
+- `test/unit/extensions.test.js:88–108`: the two state builders' `toEqual({ packages: … })`.
+- `test/integration/esm.test.js:90–96`: the entry-order list gains `purge.js` and
+  `responsive-images.js` (§3).
+- `AIKB/purge.md`, `AIKB/responsive-images.md` and their `CLAUDE.md` table rows (`test/aikb.test.js`
+  fails without them); `AIKB/extensions.md`, `AIKB/build-finish.md`, `AIKB/build-state.md`,
+  `AIKB/config.md`; the comment at `images-sweep.js:12` that names `encodeImages` in
+  `build-finish.js`.
+- `planning/budgets.json`'s `coreLines` likely grows by the two files' headers: re-recorded in its
+  own commit that says why.
 
 #### Evidence (beside §6)
 
-- The fleet list, main against the branch, with each site's reach equal on both sides (purge:
+- The fleet list, main against the branch, each site's reach equal on both sides (purge:
   a1k9training, diploma-msc; `{{image}}`: a1k9training, k9-solutions).
 - The encode path once: a1k9training with its committed encode cache removed, so `encoded > 0` on
   both sides (no fleet site encodes anything with its cache in place: 483 of 483 variants cached,
   2026-12-03).
-- The helper key order pin, and the `build-state` pins, seen to pass on the base first.
+- The `build-state` and `extensions` pins changed only in the property path they read, never the
+  value.
+- `npm run types`: `types/` unchanged.
