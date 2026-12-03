@@ -76,6 +76,13 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
 
+- **2026-12-03: the criteria after the contract's adversarial read.** The read found 0 blockers, 3 majors and 7 minors. The contract section was revised in place, and these criteria move with it:
+  - **"The report section is a slot" narrows to `collect`.** This was the operator's choice: build-report.js importing the registry would load every extension into every `kiss-ssg` command, because `bin/kiss-ssg.js:28` imports `formatReport` at its top. Extensions supply each section's raw value through `reportInputs`. The mapping, failure rules, summary lines and `packageSize` stay in `build-report.js`, which keeps importing only `node:path`. The criterion now reads: "`lib/build-finish.js` collects consent's, images' and packages' report sections through the slot; the report JSON and summary are unchanged".
+  - **"Embeds and `{{image}}` are extensions": `build-state.js` keeps its `images.js` import** (`createImageIndex`). The image index stays core state. It is reset in place, and core's cache headers and watch rebuild read it, as do two extensions' markup through the helpers' context.
+  - **"Consent is an extension" widens.** `lib/kiss-page.js` no longer imports `consent-gate.js`: the wiring check moves through a new `pageChecks` slot. `audit.js` keeps its `consent.js` import, because audit checks move later.
+  - **A count fixed.** Consent has six `consent*` helpers plus `{{embed}}`, not "seven helpers" plus embed.
+  - **The helper order pin measured something the design had missed.** kiss's `{{embed}}` overrides handlebars-layouts' `embed`, so that key sits in layouts' place. `HELPER_ORDER` governs the other eight.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
