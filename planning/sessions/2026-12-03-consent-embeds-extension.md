@@ -118,6 +118,34 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-
     - **Out:** the roadmap's "its section of the build report" question goes to the contract write-up (a non-goal here); Dependabot #18 is outside this branch.
   - **Decision: continue to slice 3.**
 
+- **2026-12-03, pulse 2 (after slice 3, `1f36e48`, budgets `57ed13e`).** No commits behind `origin/main`; scope check clean.
+  - **Slice 3 was re-cut** (recorded in the contract's slice order). `{{image}}` sits between `consentScript` and `embed` in the helper key order. So `{{image}}`, the six consent helpers and `{{embed}}` moved together into the images extension and `lib/consent-manager.js`, behind `HELPER_ORDER` and `provides`. Consent's config, page check, steps and report collection are left for slice 4.
+  - **Criteria:**
+    - **Consent: partial.** The helpers and banner texts moved. `config.js`, `kiss-page.js` and `build-finish.js` still import consent modules; that is slice 4.
+    - **Embeds and `{{image}}`: met for the helpers** (`handlebars-helpers.js` imports no consent, embed or image module). `config.js` still resolves `embeds` (slice 4).
+    - **Report slot: partial,** as at pulse 1.
+    - **Settle order: holding.**
+    - **Fleet: partial.** Three sites, branch at `57ed13e`, all `identical`, whole reports equal, durations aside:
+      - a1k9training: 20 pages; purge; `{{image}}` (447 variants, cached). Its branch build of `courses/puppy-socialisation.html` renders `data-kiss-embed` with `kiss-embed__poster`, so the poster path through `provided.imageMarkup` was reached. The `Reached:` line does not name embeds; this was read from the build.
+      - k9-solutions: 11 pages; `{{image}}` (36 variants).
+      - packages-site: 48 pages; packages (96).
+    - **Example 14: met for this slice.** `Fleet check: 14-consent, main (09502e0, 2.21.1) against HEAD (57ed13e, 2.21.1): identical.` 5 pages; consent reached; 20 files byte for byte; whole reports equal. Its pages call all six consent helpers and a consent-governed `{{embed}}` (no `poster=`). The run went through `node scripts/fleet-check.mjs examples/14-consent --base main --entry router.js`, which copies the folder and installs each tarball, so `import Kiss from 'kiss-ssg'` resolves to the tarball.
+    - **Operator's look: met.** See below.
+    - **Review: Codex round 2 clean.** On the branch diff against main: "The refactor preserves helper behavior, registration order, report collection, and banner-state lifetime. No actionable regression was identified"; it ran no tests. Under the operator's rule, a round with no P1/P2.
+    - **Gates: partial.**
+      - `npm test` exit 0 (5,443 passed, 48 skipped); typecheck, format clean; lint has the three older warnings.
+      - The helper-order pin was seen to fail with `consentScript` and `image` swapped in `HELPER_ORDER`, restored with Edit. A `git checkout` of the file was refused by the permission classifier: it would have discarded the slice's uncommitted work.
+      - The external-logo pin (`c5b5a6a`) passes on main and was seen to fail with the logo routed through `consentUrl`.
+      - Budgets re-recorded in `57ed13e`: `coreLines` +145, `claudeMdBytes` +119 (the new row), `anyAnnotations` 68 → 67. The first draft added `{any}`s the original never had (84); they were removed.
+      - CI on #113 at `57ed13e`: ubuntu floor, windows 24 and windows floor pass; ubuntu 24 pending, read at the next pulse.
+  - **Eyeball: looked** (the operator, on their own device). Example 14's home page from the branch build at 390 px, the consent banner showing (logo, policy link, Accept all, Reject all, Choose cookies), sent with `SendUserFile`. The operator's word: "Looked: it's right". `scripts/screenshot.mjs` could not run: Playwright had no Chromium for its version. A scratch script used its `serveFolder` with the Chromium already on disk (`chromium-1254`).
+  - **Offer:** `lib/consent-manager.js` keeps its own copies of `NOT_OURS` and `splitSuffix`, because `utils.js` is in the public type closure. Operator: **keep**.
+  - **Open items:**
+    - **Done in slice 4:** see the wiring-check pin fail under a scratch edit.
+    - **Done at the next pulse:** read the ubuntu 24 leg at `57ed13e`.
+    - **Out:** as at pulse 1.
+  - **Decision: continue to slice 4.**
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
