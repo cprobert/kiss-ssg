@@ -83,7 +83,7 @@ export function freshExtensionInstanceState(): Record<string, object>;
  *
  * @typedef {Object} Extension
  * @property {string} name
- * @property {{ key: string, resolve: (supplied: any, tools: { defaults: any, withoutUndefined: <T extends Record<string, any>>(object: T) => Partial<T> }) => any }} [config] resolves a config key core declares
+ * @property {{ key: string, resolve: (supplied: any, tools: { defaults: any, withoutUndefined: <T extends Record<string, any>>(object: T) => Partial<T> }) => any }} [config] resolves a config key core declares; `key` is its path, dotted for a nested key (`'assets.purge'`), matched as a string
  * @property {Record<string, (value: unknown) => string|null>} [pageOptions] per page option, the problem with its value, or `null`
  * @property {PageFact[]} [pageFacts]
  * @property {(hbs: typeof import('handlebars'), context: { config: import('./config.js').KissConfig, logger: ReturnType<typeof import('./logger.js').createLogger> }) => void} [helpers]
@@ -146,7 +146,7 @@ export type PageFact = {
 export type Extension = {
     name: string;
     /**
-     * resolves a config key core declares
+     * resolves a config key core declares; `key` is its path, dotted for a nested key (`'assets.purge'`), matched as a string
      */
     config?: {
         key: string;

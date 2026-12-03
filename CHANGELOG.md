@@ -3,6 +3,29 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.21.1 — 2026-12-03
+
+CSS purging and image encoding are now built-in extensions, the second step of moving
+features out of the core. `lib/purge.js` resolves `config.assets.purge` (with
+`lib/css-purge.js`) and holds the step that purges the stylesheets; `lib/responsive-images.js`
+resolves `config.assets.images` (with `lib/images.js`, which holds `{{image}}`'s default
+recipe) and holds the step that encodes the variants `{{image}}` asked for, or copies them from
+the encode cache. `lib/extensions.js` registers both, and they run where they ran before:
+purge first, then images. Still in the core: where both keys sit in the config, and their
+`null` defaults; the `{{image}}` helper and the markup it shares with `{{embed}}`'s poster;
+the record of what `{{image}}` asked for; the encode cache folder and the check that it
+overlaps no site folder; the asset copy's skip of minifying a stylesheet `assets.purge` names;
+the images section of the build report; and the `kiss-ssg images` and `kiss-ssg css` commands.
+
+### Nothing for a site to change
+
+The config keys, `{{image}}`'s markup, the build log's `Purged` and `Images:` lines, the
+report and the written files are the same. Built from 2.21.0 and from this change, ten real
+sites came out byte for byte the same. Two of them purge their stylesheets, and two take their
+image variants from their committed encode caches (483 between them, 447 and 36), so those
+builds encoded nothing. The one with 447, built again with its cache emptied, encoded all 447
+on both sides, and those builds matched byte for byte too.
+
 ## 2.21.0 — 2026-12-02
 
 Learning packages are now kiss's first built-in extension, the first step of moving features

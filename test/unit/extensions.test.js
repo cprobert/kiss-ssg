@@ -100,10 +100,23 @@ describe('extension state', () => {
   it('builds a fresh object per call, by extension name', () => {
     const a = freshExtensionBuildState()
     const b = freshExtensionBuildState()
-    expect(a).toEqual({ packages: { run: null, result: null } })
+    expect(a).toEqual({
+      purge: { run: null, result: null },
+      images: { run: null, result: null },
+      packages: { run: null, result: null },
+    })
+    expect(a.purge).not.toBe(b.purge)
+    expect(a.images).not.toBe(b.images)
     expect(a.packages).not.toBe(b.packages)
-    expect(freshExtensionInstanceState()).toEqual({
+    const one = freshExtensionInstanceState()
+    expect(one).toEqual({
+      images: { outputs: new Set() },
       packages: { devNoticed: false },
     })
+    // Each instance its own set: two sites in one process never remove each
+    // other's variants.
+    expect(freshExtensionInstanceState().images.outputs).not.toBe(
+      one.images.outputs,
+    )
   })
 })

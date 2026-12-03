@@ -16,6 +16,10 @@ const WALKED = [
   'AIKB',
   'src',
   'bin',
+  // Dev tooling never ships, but the repository is public: the fleet check's
+  // committed site list names its sites (2026-12-03). The gitignored local
+  // list beside it (`*.local.json`) holds what may not be published.
+  'scripts',
   'GUIDE.md',
   'README.md',
   'llms.txt',
@@ -42,7 +46,12 @@ function* files(rel) {
   if (!fs.existsSync(abs)) return
   const stat = fs.statSync(abs)
   if (stat.isFile()) {
-    if (TEXT.test(abs) && abs !== self) yield abs
+    // The gitignored `scripts/*.local.json` is this machine's, never
+    // committed (.gitignore). Only there: `examples/` ships.
+    const local =
+      path.dirname(abs) === path.join(root, 'scripts') &&
+      /\.local\.json$/.test(abs)
+    if (TEXT.test(abs) && abs !== self && !local) yield abs
     return
   }
   for (const entry of fs.readdirSync(abs)) {

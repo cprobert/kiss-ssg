@@ -2,16 +2,16 @@
 
 ## Responsibility
 
-Remove the CSS no written page uses from the stylesheets a site names in `config.assets.purge.files`. PurgeCSS does the removal, run against the HTML the build actually wrote and the build's own scripts, with the site's `safelist`. This module resolves the config, purges, re-hashes and moves the manifest's name to the new output. It does not touch a page, and it does not decide when it runs: `lib/build-finish.js` `purgeAssets` does that, and each page rewrites its own bytes (`KissPage.replaceInOutput`).
+Remove the CSS no written page uses from the stylesheets a site names in `config.assets.purge.files`. PurgeCSS does the removal, run against the HTML the build actually wrote and the build's own scripts, with the site's `safelist`. This module resolves the config, purges, re-hashes and moves the manifest's name to the new output. It does not touch a page, and it does not decide when it runs: `lib/purge.js` `purgeAssets` does that, and each page rewrites its own bytes (`KissPage.replaceInOutput`).
 
 ## Public interface
 
-- `resolvePurge(purge)` → `KissPurge | null`. `null`, `false` and absent purge nothing. An object needs a non-empty `files` list (the paths a template asks for; a leading `/` is dropped). `safelist` is strings and RegExps, default `[]`. `scripts` is a boolean, default `true`. Anything else throws, naming the key. `lib/config.js` calls it, so a typo fails at `new Kiss()`.
+- `resolvePurge(purge)` → `KissPurge | null`. `null`, `false` and absent purge nothing. An object needs a non-empty `files` list (the paths a template asks for; a leading `/` is dropped). `safelist` is strings and RegExps, default `[]`. `scripts` is a boolean, default `true`. Anything else throws, naming the key. `lib/purge.js`'s config slot calls it, reached from `lib/config.js` through `lib/extensions.js`, so a typo fails at `new Kiss()`.
 - `purgeCss(css, { html, scripts, safelist, reads })` → the purged CSS. It calls `new PurgeCSS().purge()` over:
   - the raw HTML and JS;
   - **one more content item, holding the pages' exact `class` attribute values** (`attributeClasses`, one per line, extension `kiss-classes`), read by an extractor that only splits lines.
 
-  The options: `classTokens` as the `defaultExtractor`, `DYNAMIC_ATTRIBUTES` as `dynamicAttributes`, and `safelist` as PurgeCSS's **`greedy`** list only (a string becomes the exact-name RegExp; `greedy` keeps everything `standard` would). PurgeCSS is **imported when this runs**, not at module load: `lib/config.js` imports this module on every build, and PurgeCSS brings PostCSS with it.
+  The options: `classTokens` as the `defaultExtractor`, `DYNAMIC_ATTRIBUTES` as `dynamicAttributes`, and `safelist` as PurgeCSS's **`greedy`** list only (a string becomes the exact-name RegExp; `greedy` keeps everything `standard` would). PurgeCSS is **imported when this runs**, not at module load: `lib/config.js` loads this module on every build (through `lib/extensions.js` and `lib/purge.js`), and PurgeCSS brings PostCSS with it.
 
 - `purgeReads()` → a fresh `PurgeReads` (`{ tokens, classes, exact }`: two `Map`s keyed by page or script text, and a `WeakMap` from a page list to its exact classes, deduplicated and joined, since a build purges every stylesheet against the same list; third review, 2026-11-08) for one run of purges: `purgeStylesheets` makes one per build and `lib/css-audit.js` `auditCss` one per audit. Passed to every `purgeCss` of the run as `reads`, so each page and script is tokenised and parsed once however many stylesheets it meets. PurgeCSS runs its extractor over every content string for every stylesheet. Keyed by text, not by list: the audit hands each stylesheet a different list. The first version kept a module-level `WeakMap` on the list's identity, which the audit never hit (review, 2026-11-08).
 - `attributeClasses(html)` → the classes in real `class` attributes, parsed with htmlparser2 (decoded, never matched in text), each once.
@@ -39,8 +39,8 @@ Remove the CSS no written page uses from the stylesheets a site names in `config
 
 ## Depended on by
 
-- `lib/build-finish.js` `purgeAssets(state)`, the **first** step of `SETTLE_STEPS` in `complete()`'s settle path, before the images and the redirects. It is latched on `build.runs.purge` and reset per build by a replay's `resetBuild`. It is skipped in dev and on a failed build. It rewrites each written HTML page from `from` to `to` (`KissPage.replaceInOutput`, which re-derives that page's `hash` and all four of its facts, `links`, `audit`, `references` and `integrity`, from the new bytes through `describeOutput`), and logs `Purged <name>: <before> KB → <after> KB`. A throw fails the build as `<purge>`.
-- `lib/config.js` `resolveConfig`, for `assets.purge`.
+- `lib/purge.js`, the `purge` extension (`AIKB/purge.md`): its `purgeAssets(state, context)` is the **first** step of `SETTLE_STEPS` in `complete()`'s settle path, before the images and the redirects. It is latched on `build.extensions.purge.run` and reset per build by a replay's `resetBuild`. It is skipped in dev and on a failed build. It rewrites each written HTML page from `from` to `to` (`KissPage.replaceInOutput`, which re-derives that page's `hash` and all four of its facts, `links`, `audit`, `references` and `integrity`, from the new bytes through `describeOutput`), and logs `Purged <name>: <before> KB → <after> KB`. A throw fails the build as `<purge>`.
+- `lib/purge.js`'s config slot, whose `resolve` `lib/config.js` `resolveConfig` reaches through `resolveExtensionConfig('assets.purge', …)`.
 
 ## Non-obvious behavior
 

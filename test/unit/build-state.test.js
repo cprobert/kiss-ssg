@@ -38,7 +38,10 @@ describe('createBuildState', () => {
         drainDepth: 0,
         generateRequested: false,
       },
-      extensions: { packages: { devNoticed: false } },
+      extensions: {
+        images: { outputs: new Set() },
+        packages: { devNoticed: false },
+      },
       staging: {
         stagingDir: null,
         oldDir: null,
@@ -81,7 +84,6 @@ describe('createBuildState', () => {
       assets: {
         outputs: null,
         manifest: null,
-        imageOutputs: new Set(),
         defaultCopy: null,
         copySources: new Set(),
         pipeline: null,
@@ -117,8 +119,6 @@ describe('createBuildState', () => {
           audit: null,
           robots: null,
           redirects: null,
-          purge: null,
-          images: null,
           cacheHeaders: null,
           aikb: null,
         },
@@ -127,10 +127,12 @@ describe('createBuildState', () => {
           bannerRegistry: null,
           consentClient: null,
           cacheHeaders: null,
-          purge: null,
-          images: null,
         },
-        extensions: { packages: { run: null, result: null } },
+        extensions: {
+          purge: { run: null, result: null },
+          images: { run: null, result: null },
+          packages: { run: null, result: null },
+        },
       },
       watch: {
         watcher: null,

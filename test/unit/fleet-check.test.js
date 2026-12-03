@@ -15,10 +15,17 @@ import {
   compareHashes,
   compareWhole,
   compareReports,
+  copyEnv,
   exitCodeFor,
+  fleetExitCode,
   isInside,
   parseArgs,
+  parseSiteList,
+  reachDiffers,
+  reachOf,
+  reachWords,
   removeEnvFiles,
+  resolveSites,
   reportLine,
   resetSite,
   settledOrder,
@@ -54,6 +61,9 @@ describe('parseArgs', () => {
       out: null,
       entry: null,
       via: 'node',
+      sites: null,
+      only: null,
+      root: null,
       help: false,
       error: null,
     })
@@ -118,6 +128,363 @@ describe('parseArgs', () => {
 
   it('answers --help with nothing else required', () => {
     expect(parseArgs(['--help'])).toMatchObject({ help: true, error: null })
+  })
+
+  it('takes a site list instead of a site, with --only and --root', () => {
+    expect(
+      parseArgs([
+        '--sites',
+        'list.json',
+        '--base',
+        'main',
+        '--only',
+        'a,b',
+        '--root',
+        'C:/Code',
+      ]),
+    ).toMatchObject({
+      site: null,
+      sites: 'list.json',
+      only: 'a,b',
+      root: 'C:/Code',
+      error: null,
+    })
+  })
+
+  it('refuses a site folder and a list together, and --entry with a list', () => {
+    expect(parseArgs(['s', '--sites', 'l', '--base', 'main']).error).toMatch(
+      /not both/,
+    )
+    expect(
+      parseArgs(['--sites', 'l', '--base', 'main', '--entry', 'x.js']).error,
+    ).toMatch(/--entry belongs in the list/)
+  })
+
+  it('refuses --only or --root without a list', () => {
+    expect(parseArgs(['s', '--base', 'main', '--only', 'a']).error).toBe(
+      '--only needs --sites',
+    )
+    expect(parseArgs(['s', '--base', 'main', '--root', 'r']).error).toBe(
+      '--root needs --sites',
+    )
+  })
+})
+
+describe('parseSiteList', () => {
+  const list = (sites) => JSON.stringify({ sites })
+
+  it('reads every site with its optional keys', () => {
+    expect(
+      parseSiteList(
+        list([
+          { name: 'a', dir: 'kiss/a' },
+          {
+            name: 'b',
+            dir: 'kiss/b',
+            entry: 'router.js production',
+            ref: 'refs/remotes/origin/main',
+            data: { run: 'npm run get-data', env: 'a' },
+          },
+        ]),
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('refuses a path that is absolute or leaves the root: the list is public', () => {
+    for (const dir of ['C:/Code/kiss/a', '/home/x/a', '../a', 'kiss/../../a'])
+      expect(() => parseSiteList(list([{ name: 'a', dir }]))).toThrow(
+        /never absolute/,
+      )
+  })
+
+  it('refuses a key the runner would ignore, at the top of a site and in data', () => {
+    expect(() =>
+      parseSiteList(list([{ name: 'a', dir: 'a', entyr: 'x.js' }])),
+    ).toThrow(/unknown key "entyr"/)
+    expect(() =>
+      parseSiteList(
+        list([{ name: 'a', dir: 'a', data: { run: 'x', evn: 'a' } }]),
+      ),
+    ).toThrow(/unknown key "data.evn"/)
+  })
+
+  it('refuses a name listed twice, a data block without a command, and an env naming no site', () => {
+    expect(() =>
+      parseSiteList(
+        list([
+          { name: 'a', dir: 'a' },
+          { name: 'a', dir: 'b' },
+        ]),
+      ),
+    ).toThrow(/listed twice/)
+    expect(() =>
+      parseSiteList(list([{ name: 'a', dir: 'a', data: {} }])),
+    ).toThrow(/data.run/)
+    expect(() =>
+      parseSiteList(
+        list([{ name: 'a', dir: 'a', data: { run: 'x', env: 'zz' } }]),
+      ),
+    ).toThrow(/names no site in the list: zz/)
+  })
+
+  it('refuses a list that is not JSON or has no sites', () => {
+    expect(() => parseSiteList('{')).toThrow(/not JSON/)
+    expect(() => parseSiteList('{"sites": []}')).toThrow(/non-empty/)
+  })
+
+  it('merges the local list by name: a dir that may not be published, or a site', () => {
+    const sites = parseSiteList(
+      list([
+        { name: 'a', dir: 'kiss/a' },
+        { name: 'p', entry: 'x.js --package', ref: 'refs/remotes/origin/main' },
+      ]),
+      list([
+        { name: 'p', dir: 'private/p' },
+        { name: 'z', dir: 'kiss/z' },
+      ]),
+    )
+    expect(sites).toEqual([
+      { name: 'a', dir: 'kiss/a' },
+      {
+        name: 'p',
+        entry: 'x.js --package',
+        ref: 'refs/remotes/origin/main',
+        dir: 'private/p',
+      },
+      { name: 'z', dir: 'kiss/z' },
+    ])
+    // The local list is held to the same rules.
+    expect(() =>
+      parseSiteList(list([{ name: 'p' }]), list([{ name: 'p', dir: '/abs' }])),
+    ).toThrow(/never absolute/)
+  })
+
+  it('reads a site with no dir, and refuses it only when it is chosen', () => {
+    const sites = parseSiteList(
+      list([{ name: 'a', dir: 'kiss/a' }, { name: 'p' }]),
+    )
+    expect(resolveSites(sites, '/r', 'a').map((s) => s.name)).toEqual(['a'])
+    expect(() => resolveSites(sites, '/r', 'p')).toThrow(
+      /site "p" has no "dir": give it in the local list/,
+    )
+  })
+
+  it('reads the committed list', () => {
+    const text = fs.readFileSync(
+      fileURLToPath(new URL('../../scripts/fleet-sites.json', import.meta.url)),
+      'utf8',
+    )
+    const sites = parseSiteList(text)
+    expect(sites.map((s) => s.name)).toContain('a1k9training')
+    // The one site that builds learning packages is built from a ref of its
+    // own repository, its checkout being another session's branch.
+    expect(sites.some((s) => s.ref)).toBe(true)
+  })
+})
+
+describe('resolveSites', () => {
+  const sites = [
+    { name: 'medulla', dir: 'kiss/medulla', data: { run: 'npm run get-data' } },
+    {
+      name: 'metacarpus',
+      dir: 'kiss/metacarpus',
+      entry: 'new-cohort.js 2026-sept',
+      data: { run: 'npm run get-data', env: 'medulla' },
+    },
+    { name: 'plain', dir: 'kiss/plain' },
+  ]
+  const root = path.resolve('/fleet-root')
+
+  it('resolves each folder against the root, and data.env to that site’s folder', () => {
+    const [medulla, metacarpus, plain] = resolveSites(sites, root)
+    expect(medulla.data.envFrom).toBe(path.join(root, 'kiss/medulla'))
+    expect(metacarpus).toMatchObject({
+      folder: path.join(root, 'kiss/metacarpus'),
+      entry: 'new-cohort.js 2026-sept',
+      data: {
+        run: 'npm run get-data',
+        envFrom: path.join(root, 'kiss/medulla'),
+      },
+    })
+    expect(plain).toMatchObject({ entry: null, ref: null, data: null })
+  })
+
+  it('keeps list order under --only, and refuses a name not in the list', () => {
+    expect(
+      resolveSites(sites, root, 'plain, medulla').map((s) => s.name),
+    ).toEqual(['medulla', 'plain'])
+    expect(() => resolveSites(sites, root, 'medula')).toThrow(/medula/)
+  })
+
+  // An empty selection ran no site and exited 0: a check that checked nothing.
+  it('refuses an --only that names no site', () => {
+    expect(() => resolveSites(sites, root, ',')).toThrow(/--only names no site/)
+    expect(() => resolveSites(sites, root, '  ')).toThrow(
+      /--only names no site/,
+    )
+  })
+})
+
+// A file link needs a privilege Windows may not grant; the test runs where it can.
+const canLinkFiles = (() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-link-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'target'), '')
+    fs.symlinkSync(path.join(dir, 'target'), path.join(dir, 'link'), 'file')
+    return true
+  } catch {
+    return false
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})()
+
+describe('copyEnv', () => {
+  it.skipIf(!canLinkFiles)(
+    'replaces a .env link in the copy rather than writing through it',
+    () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-env-'))
+      try {
+        const original = path.join(root, 'original.env')
+        const chosen = path.join(root, 'chosen.env')
+        const site = path.join(root, 'site')
+        fs.mkdirSync(site)
+        fs.writeFileSync(original, 'ORCHARD_SECRET=original')
+        fs.writeFileSync(chosen, 'ORCHARD_SECRET=chosen')
+        fs.symlinkSync(original, path.join(site, '.env'), 'file')
+
+        copyEnv(chosen, site)
+
+        expect(fs.readFileSync(original, 'utf8')).toBe(
+          'ORCHARD_SECRET=original',
+        )
+        expect(fs.lstatSync(path.join(site, '.env')).isSymbolicLink()).toBe(
+          false,
+        )
+        expect(fs.readFileSync(path.join(site, '.env'), 'utf8')).toBe(
+          'ORCHARD_SECRET=chosen',
+        )
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true })
+      }
+    },
+  )
+
+  // A hard link shares its bytes the same way and needs no privilege, so the
+  // promise is checked on every platform.
+  it('replaces a .env that shares its bytes with another file', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-env-'))
+    try {
+      const original = path.join(root, 'original.env')
+      const chosen = path.join(root, 'chosen.env')
+      const site = path.join(root, 'site')
+      fs.mkdirSync(site)
+      fs.writeFileSync(original, 'ORCHARD_SECRET=original')
+      fs.writeFileSync(chosen, 'ORCHARD_SECRET=chosen')
+      fs.linkSync(original, path.join(site, '.env'))
+
+      copyEnv(chosen, site)
+
+      expect(fs.readFileSync(original, 'utf8')).toBe('ORCHARD_SECRET=original')
+      expect(fs.readFileSync(path.join(site, '.env'), 'utf8')).toBe(
+        'ORCHARD_SECRET=chosen',
+      )
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('reachOf', () => {
+  it('reads purge from the log and the rest from the reports', () => {
+    const reach = reachOf(
+      [
+        {
+          pages: [{}, {}],
+          images: { requested: 12, encoded: 5, cached: 7 },
+          packages: [{}],
+          consent: null,
+        },
+        { pages: [{}], images: null, packages: null, consent: { version: 1 } },
+      ],
+      'Built 3 pages\nPurged css/site.css: 210.4 KB → 31.2 KB (85% removed)\n',
+    )
+    expect(reach).toEqual({
+      pages: 3,
+      purge: 1,
+      images: 12,
+      encoded: 5,
+      packages: 1,
+      consent: true,
+    })
+    expect(reachWords(reach)).toContain('{{image}} (12 variant(s), 5 encoded)')
+  })
+
+  it('says when every variant came from the cache, so nothing was encoded', () => {
+    const reach = reachOf(
+      [{ pages: [{}], images: { requested: 447, encoded: 0, cached: 447 } }],
+      '',
+    )
+    expect(reachWords(reach)).toBe(
+      '1 page(s); {{image}} (447 variant(s), all from the cache: no encode)',
+    )
+  })
+
+  it('reads a purge line the logger coloured, as a site’s check log has it', () => {
+    expect(
+      reachOf(
+        [{ pages: [{}] }],
+        '\x1b[90mPurged css/site.css: 72.0 KB → 53.5 KB (26% removed)\x1b[39m\n',
+      ).purge,
+    ).toBe(1)
+  })
+
+  it('reaches nothing when nothing ran', () => {
+    expect(reachOf([{ pages: [] }], '')).toEqual({
+      pages: 0,
+      purge: 0,
+      images: 0,
+      encoded: 0,
+      packages: 0,
+      consent: false,
+    })
+    expect(reachWords(reachOf([{ pages: [{}] }], ''))).toBe(
+      '1 page(s); none of purge, {{image}}, packages, consent',
+    )
+  })
+})
+
+describe('reachDiffers', () => {
+  const side = {
+    pages: 20,
+    purge: 1,
+    images: 447,
+    encoded: 0,
+    packages: 0,
+    consent: false,
+  }
+  const same = { equal: true, differs: false }
+
+  it('fails the check when the branch stopped reaching a feature, the bytes equal', () => {
+    // A move that dropped the `Purged …` line would read this way.
+    const reach = { base: side, branch: { ...side, purge: 0 } }
+    expect(reachDiffers(reach)).toBe(true)
+    expect(exitCodeFor(same, same, null, reach)).toBe(1)
+  })
+
+  it('passes when both sides reached the same, and without a reach', () => {
+    expect(
+      exitCodeFor(same, same, null, { base: side, branch: { ...side } }),
+    ).toBe(0)
+    expect(exitCodeFor(same, same)).toBe(0)
+  })
+})
+
+describe('fleetExitCode', () => {
+  it('is 2 when any site could not run, else 1 when any differs', () => {
+    expect(fleetExitCode([0, 1, 2])).toBe(2)
+    expect(fleetExitCode([0, 1, 0])).toBe(1)
+    expect(fleetExitCode([0, 0])).toBe(0)
   })
 })
 
@@ -700,6 +1067,57 @@ describe('summaryLines', () => {
     expect(text).toContain(
       '1 differ as bytes, 0 still differ with the version string taken out',
     )
+  })
+
+  it('names the site’s source and what each side reached, and a side that built nothing', () => {
+    const pages = [['docs/index.html', 'h']]
+    const none = {
+      pages: 0,
+      purge: 0,
+      images: 0,
+      encoded: 0,
+      packages: 0,
+      consent: false,
+    }
+    const text = summaryLines({
+      site: 'a1k9training',
+      base: { ref: 'main', sha: 'abcdef0123', version: '2.13.2' },
+      branch: { ref: 'HEAD', sha: '1234567890', version: '2.14.0' },
+      reports: compareReports([report(pages)], [report(pages)]),
+      folders: compareFolders(new Map(), new Map(), '2.13.2', '2.14.0'),
+      source: 'git clone --local, master at 1a2b3c4',
+      reach: {
+        base: { ...none, pages: 20, purge: 1, images: 34 },
+        branch: none,
+      },
+    })
+    expect(text).toContain(
+      '- Site source: git clone --local, master at 1a2b3c4.',
+    )
+    expect(text).toContain(
+      '- Reached: base 20 page(s); purge (1 stylesheet(s)), {{image}} (34 variant(s), all from the cache: no encode); branch 0 page(s); none of purge, {{image}}, packages, consent. The two sides reached different features: DIFFERS.',
+    )
+    expect(text.split('\n')[0]).toMatch(/: DIFFERS\.$/)
+  })
+
+  it('says a side with no page is not evidence when both reached the same', () => {
+    const none = {
+      pages: 0,
+      purge: 0,
+      images: 0,
+      encoded: 0,
+      packages: 0,
+      consent: false,
+    }
+    const text = summaryLines({
+      site: 's',
+      base: { ref: 'main', sha: 'abcdef0123', version: '2.13.2' },
+      branch: { ref: 'HEAD', sha: '1234567890', version: '2.14.0' },
+      reports: compareReports([], []),
+      folders: compareFolders(new Map(), new Map(), '2.13.2', '2.14.0'),
+      reach: { base: none, branch: { ...none } },
+    })
+    expect(text).toContain('A side built no page: not evidence.')
   })
 })
 

@@ -17,7 +17,8 @@ The state holds nine parts:
   `generateRequested`.
 - **`extensions`**, each built-in extension's state for the instance, by name
   (`freshExtensionInstanceState()`, `lib/extensions.js`), written by its own steps and never reset
-  by a replay: `packages.devNoticed`, the once-per-instance dev notice.
+  by a replay: `images.outputs`, the variants the last encode wrote, so the next removes the ones
+  no page asks for now; `packages.devNoticed`, the once-per-instance dev notice.
 - **`staging`**, written by `lib/staging.js` (`stagingDir` and `oldDir` first set by the folder
   setup in `lib/kiss.js`): `stagingDir`, `oldDir`, `buildTarget`, `settled`, `promotedFrom`.
 - **`failures`**, pushed by every producer (`kiss.js`, `page-registry.js`, `asset-copy.js`,
@@ -41,9 +42,8 @@ The state holds nine parts:
   helper names, snapshotted before the registrar runs), and the two readiness promises
   `generate()` and a scoped re-render await, `helpersReady` and `transformsReady`.
 - **`assets`**, written by `lib/asset-copy.js` (`outputs`, `manifest` and `defaultCopy` filled by
-  the constructor, `pipeline` by the start, `imageOutputs` by the images step in
-  `lib/build-finish.js`): `outputs` (the `OutputRegistry`), `manifest`
-  (the asset manifest), `imageOutputs` (the variants the last encode wrote), `defaultCopy` (the
+  the constructor, `pipeline` by the start): `outputs` (the `OutputRegistry`), `manifest`
+  (the asset manifest), `defaultCopy` (the
   default asset copy, `folders.assets` → `folders.build`, with its directory of construction),
   `copySources` (every source folder this instance has copied), `pipeline` (the
   `config.assets.pipeline` runner, created at the start), `sassFailures` (the failures each copy
@@ -53,11 +53,12 @@ The state holds nine parts:
   `assetQueue`, `idIndex`, `idNoticed`, `startedAt`, `debugWritten`, `finishedAt`, `report`,
   `pipelineResults`, `paths` (`sitemap`, `llms`, `feed`, `redirects`, `redirectsJson`),
   `redirectsFormats`, `redirectsFiles`, `redirectsUnset`, `results` (`links`, `audit`, `robots`,
-  `redirects`, `purge`, `images`, `cacheHeaders`, `aikb`), `runs` (the six latched core settle
-  writers: `redirects`, `bannerRegistry`, `consentClient`, `cacheHeaders`, `purge`, `images`) and
-  `extensions` (each built-in extension's state for this build, by name, from
-  `freshExtensionBuildState()`: `packages.run`, the step's latch, and `packages.result`, the
-  report's `packages`).
+  `redirects`, `cacheHeaders`, `aikb`), `runs` (the four latched core settle writers:
+  `redirects`, `bannerRegistry`, `consentClient`, `cacheHeaders`) and `extensions` (each
+  built-in extension's state for this build, by name, from `freshExtensionBuildState()`:
+  `purge.run` and `purge.result`, the purge step's latch and what it purged; `images.run` and
+  `images.result`, the image encode's latch and the report's `images`; `packages.run`, the
+  step's latch, and `packages.result`, the report's `packages`).
 - **`watch`**, written by `lib/rebuild.js` (and by `lib/kiss.js`'s start and `close()`, for the
   server): `watcher`, `devServer`, `inFlight` (the rebuild queue's in-flight slot), the pending
   slot (`pendingReplay`, `pendingTargets`, `pendingAssets`) and `unswept` (the paths a replay
@@ -146,9 +147,10 @@ the state through `test/helpers/state.js` (`stateOf`, and `watcherReady(kiss)` a
   (`resetBuild`), so a reader reads `state.build.stack` or `state.build.results.links` at the
   point of use, never a held array or object. `render.graph` is cleared in place (`clear()`), never
   replaced, because the partials hold it; `render.imageIndex` is reset in place (`reset()`) for
-  the same reason, because the `{{image}}` helper holds it. `assets.imageOutputs` is replaced by
-  each encode and kept by a replay: it is what lets the next encode remove the variants no page
-  asks for now.
+  the same reason, because the `{{image}}` helper holds it. The images extension's
+  `extensions.images.outputs` (instance state, `lib/responsive-images.js`) is replaced by each
+  encode and kept by a replay: it is what lets the next encode remove the variants no page asks
+  for now.
 - **`registry` is not reset by a replay.** The registrations are what a replay re-issues, and
   `seq` keeps counting across builds; the four `requests` are re-recorded by the replay's own
   calls.

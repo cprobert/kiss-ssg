@@ -90,15 +90,14 @@
  * @property {string[]} redirectsFormats which redirect format ran: with `redirectsFiles`, the two facts a reader of the report needs to know what was actually emitted. `format` is `'custom'` for a writer function — naming the function would put a source-code detail in a machine-readable report
  * @property {string[]} redirectsFiles every file the redirects writer wrote
  * @property {boolean} redirectsUnset whether this build's redirects writer had aliases and no format chosen: the audit's `host-unset` reads it
- * @property {{ links: import('./build-report.js').BuildLinks|null, audit: import('./build-report.js').BuildAudit|null, robots: import('./build-report.js').BuildRobots|null, redirects: import('./build-report.js').BuildRedirects|null, purge: import('./css-purge.js').PurgeResult[]|null, images: import('./build-report.js').BuildImages|null, cacheHeaders: import('./build-report.js').BuildCacheHeaders|null, aikb: import('./build-report.js').BuildAikb|null }} results what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `images` when no `{{image}}` was rendered or the encode did not run; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
- * @property {{ redirects: Promise<void>|null, bannerRegistry: Promise<void>|null, consentClient: Promise<void>|null, cacheHeaders: Promise<void>|null, purge: Promise<void>|null, images: Promise<void>|null }} runs the one run of each settle writer in this build, held as its promise so the two complete() calls of the nested pattern cannot write a file twice — the second of them would be writing into a staging folder the first has already discarded, recreating it
- * @property {{ packages: import('./learning-packages.js').PackagesBuildState }} extensions each extension's state for this build, by name (`lib/extensions.js`): its settle step's latch and result, reset with the rest of the part
+ * @property {{ links: import('./build-report.js').BuildLinks|null, audit: import('./build-report.js').BuildAudit|null, robots: import('./build-report.js').BuildRobots|null, redirects: import('./build-report.js').BuildRedirects|null,cacheHeaders: import('./build-report.js').BuildCacheHeaders|null, aikb: import('./build-report.js').BuildAikb|null }} results what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
+ * @property {{ redirects: Promise<void>|null, bannerRegistry: Promise<void>|null, consentClient: Promise<void>|null, cacheHeaders: Promise<void>|null }} runs the one run of each settle writer in this build, held as its promise so the two complete() calls of the nested pattern cannot write a file twice — the second of them would be writing into a staging folder the first has already discarded, recreating it
+ * @property {{ purge: import('./purge.js').PurgeBuildState, images: import('./responsive-images.js').ImagesBuildState, packages: import('./learning-packages.js').PackagesBuildState }} extensions each extension's state for this build, by name (`lib/extensions.js`): its settle step's latch and result, reset with the rest of the part
  */
 /**
  * @typedef {Object} AssetsPart
  * @property {import('./output-registry.js').OutputRegistry} outputs which writer owns each written file
  * @property {ReturnType<typeof import('./asset-manifest.js').createAssetManifest>} manifest what each asset copy emitted, read back by the `asset` helper. Per instance for the same reason the Handlebars environment is: two sites in one process must never link each other's files
- * @property {Set<string>} imageOutputs every variant the last encode wrote, absolute: the next one removes those no page asks for any more
  * @property {{sourceDir: string, targetDir: string, directory: string}} defaultCopy the default asset copy, `folders.assets` → `folders.build`, resolved in the directory of construction
  * @property {Set<string>} copySources every source folder this instance has been asked to copy, resolved: the default asset copy and each `.copyAssets()`. `kiss-ssg images` reads it so a photo in a folder only copied still keeps the width this instance's `{{image}}` recipe needs
  * @property {ReturnType<typeof import('./pipeline.js').createPipeline>|null} pipeline the site's `config.assets.pipeline`. The object owns the watch processes too, so it outlives one build and is torn down in close()
@@ -120,12 +119,12 @@
  * @typedef {Object} BuildState
  * @property {SitePart} site filled by the constructor (`lib/kiss.js`) and fixed after; everything reads it
  * @property {LifecyclePart} lifecycle written by `lib/kiss.js`
- * @property {{ packages: import('./learning-packages.js').PackagesInstanceState }} extensions each extension's state for this instance, by name (`lib/extensions.js`), written by its own steps and kept across builds: never reset by a replay
+ * @property {{ images: import('./responsive-images.js').ImagesInstanceState, packages: import('./learning-packages.js').PackagesInstanceState }} extensions each extension's state for this instance, by name (`lib/extensions.js`), written by its own steps and kept across builds: never reset by a replay
  * @property {StagingPart} staging written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check; `stagingDir` and `oldDir` are first set by the folder setup in `lib/kiss.js`
  * @property {FailuresPart} failures pushed by every producer (`kiss.js`, `page-registry.js`, `asset-copy.js`, `site-helpers.js`, the settle steps in `build-finish.js`), filtered by a replay (`rebuild.js`) and by the ledger functions below
  * @property {RegistryPart} registry written by `lib/page-registry.js`; the standing requests by `lib/kiss.js`, `replaying` by `lib/rebuild.js`
  * @property {RenderPart} render written by `lib/kiss.js` (setup), `lib/site-helpers.js` (the site's helpers) and `lib/rebuild.js` (a helpers reload); `graph` and `transformFailures` are also written through the references `lib/partials.js` and the helpers hold
- * @property {AssetsPart} assets written by `lib/asset-copy.js`; `outputs`, `manifest` and `defaultCopy` filled by the constructor, `pipeline` by the start, `imageOutputs` by the images step (`lib/build-finish.js`)
+ * @property {AssetsPart} assets written by `lib/asset-copy.js`; `outputs`, `manifest` and `defaultCopy` filled by the constructor, `pipeline` by the start
  * @property {BuildPart} build one build's work, written by its producers across `lib/`; reset by a replay (`resetBuild`)
  * @property {WatchPart} watch written by `lib/rebuild.js`; the watcher and dev server first set by the start (`lib/kiss.js`)
  */
@@ -503,15 +502,13 @@ export type BuildPart = {
      */
     redirectsUnset: boolean;
     /**
-     * what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `images` when no `{{image}}` was rendered or the encode did not run; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
+     * what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
      */
     results: {
         links: import("./build-report.js").BuildLinks | null;
         audit: import("./build-report.js").BuildAudit | null;
         robots: import("./build-report.js").BuildRobots | null;
         redirects: import("./build-report.js").BuildRedirects | null;
-        purge: import("./css-purge.js").PurgeResult[] | null;
-        images: import("./build-report.js").BuildImages | null;
         cacheHeaders: import("./build-report.js").BuildCacheHeaders | null;
         aikb: import("./build-report.js").BuildAikb | null;
     };
@@ -523,13 +520,13 @@ export type BuildPart = {
         bannerRegistry: Promise<void> | null;
         consentClient: Promise<void> | null;
         cacheHeaders: Promise<void> | null;
-        purge: Promise<void> | null;
-        images: Promise<void> | null;
     };
     /**
      * each extension's state for this build, by name (`lib/extensions.js`): its settle step's latch and result, reset with the rest of the part
      */
     extensions: {
+        purge: import("./purge.js").PurgeBuildState;
+        images: import("./responsive-images.js").ImagesBuildState;
         packages: import("./learning-packages.js").PackagesBuildState;
     };
 };
@@ -542,10 +539,6 @@ export type AssetsPart = {
      * what each asset copy emitted, read back by the `asset` helper. Per instance for the same reason the Handlebars environment is: two sites in one process must never link each other's files
      */
     manifest: ReturnType<typeof import("./asset-manifest.js").createAssetManifest>;
-    /**
-     * every variant the last encode wrote, absolute: the next one removes those no page asks for any more
-     */
-    imageOutputs: Set<string>;
     /**
      * the default asset copy, `folders.assets` → `folders.build`, resolved in the directory of construction
      */
@@ -628,6 +621,7 @@ export type BuildState = {
      * each extension's state for this instance, by name (`lib/extensions.js`), written by its own steps and kept across builds: never reset by a replay
      */
     extensions: {
+        images: import("./responsive-images.js").ImagesInstanceState;
         packages: import("./learning-packages.js").PackagesInstanceState;
     };
     /**
@@ -647,7 +641,7 @@ export type BuildState = {
      */
     render: RenderPart;
     /**
-     * written by `lib/asset-copy.js`; `outputs`, `manifest` and `defaultCopy` filled by the constructor, `pipeline` by the start, `imageOutputs` by the images step (`lib/build-finish.js`)
+     * written by `lib/asset-copy.js`; `outputs`, `manifest` and `defaultCopy` filled by the constructor, `pipeline` by the start
      */
     assets: AssetsPart;
     /**
