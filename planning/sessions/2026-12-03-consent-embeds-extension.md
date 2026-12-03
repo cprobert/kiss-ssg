@@ -146,6 +146,44 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-
     - **Out:** as at pulse 1.
   - **Decision: continue to slice 4.**
 
+- **2026-12-03, pulse 3 (after slice 4, `d265f98`, budgets `efac0dc`).** No commits behind `origin/main`; scope check clean; budgets check exit 0.
+  - **Criteria:**
+    - **Design first: met** (pulse 1).
+    - **Consent: met.** Its config (two keys, `embeds` through `tools.resolved`), helpers, wiring check (a new `pageChecks` slot), two steps, both state homes and report `collect` go through the contract. `grep -ln "from './(consent|consent-client|consent-gate|consent-ui|consent-record|embed)\.js'" lib/*.js` lists only `audit.js` (out: audit checks move later), the leaves themselves and `consent-manager.js`.
+    - **Embeds and `{{image}}`: met as amended.** `config.js`, `handlebars-helpers.js` and `build-state.js` import no `embed.js`. `build-state.js` keeps `createImageIndex` (Amendment 1, operator kept it at pulse 1).
+    - **Report slot: met as amended.** Packages, images and consent collect through the slot. Their mapping and summary stay in `build-report.js`, which imports only `node:path`.
+    - **Settle order: met.** `SETTLE_ORDER` unchanged; `test/unit/build-finish.test.js` and `test/unit/extensions.test.js` pass.
+    - **Fleet: met.** All 10 sites in `scripts/fleet-sites.json`, branch at `efac0dc`, `identical`, whole reports equal, durations aside:
+      - Reaching the moved code: a1k9training (purge; `{{image}}` 447 variants, cached; `{{embed}}` with a poster, read from the build at pulse 2), k9-solutions (`{{image}}` 36), diploma-msc (purge; 673 pages), packages-site (packages 96).
+      - Reaching none of purge, `{{image}}`, packages or consent: pro-plumbing (7 pages), swan-love (11), oxford-medical (402), learna-kiss (151), medulla (1,148), metacarpus (101). Their pages still render through the new helper registry and page check, but they are not evidence for the moved features.
+      - No `.env` copy was left in the temp folders (`find`, no output).
+    - **Example 14: met.** `Fleet check: 14-consent, main (09502e0, 2.21.1) against HEAD (efac0dc, 2.21.1): identical.` 5 pages, consent reached, 20 files byte for byte (the client file and `cache-headers.json` among them), whole reports equal. It sets no `endpoint`, so `consent-banners.json` is not among them; `test/integration/consent.test.js` covers that file.
+    - **Operator's look: met** (below, and pulse 2).
+    - **Review: met for the mid-branch rounds.** Codex round 3 on the branch diff against main: "No actionable regressions were found in the extension extraction or its integration with rendering, build state, and reporting. A read-only smoke check confirmed configuration resolution, helper registration, and embed rendering; the full test suite was not run." Three rounds in a row with no P1/P2. The close's round is still owed.
+    - **Gates: partial.**
+      - `npm test` exit 0 (5,447 passed, 48 skipped); typecheck exit 0; format exit 0; lint has the three older warnings in `consent-client.js` and `embed.js`.
+      - CI on #113 at `efac0dc`: all four legs pass, including ubuntu 24 (14m33s), the leg owed since pulse 2.
+      - The full `npm run gates` runs at the close.
+    - **Pins seen to fail under scratch edits, each restored with Edit:**
+      - the wiring pin, with the check returning `null` (2 tests failed);
+      - a new cache-header pin (`names the cached client immutable in the cache headers`), with the client step's `clientName` record removed.
+    - **Budgets:** `coreLines` +107, re-recorded in `efac0dc`.
+  - **Eyeball: looked** (the operator, on their own device). Example 14's "Watch a roast" page from the branch's final build at 390 px, before and after Accept all, sent with `SendUserFile`. The client script loaded; after the tap the page said "Your cookie choice is saved." and the embed loaded the frame; no failed request or page error. The operator's word: "Looked: it's right".
+  - **Offer:** core's cache-header step reads the client's name from `state.build.extensions.consent.clientName` instead of computing it. Operator: **keep**.
+  - **Version: patch, 2.21.2** (operator, the recommendation). The public closure is unchanged, and no config key, helper, message or output changed.
+  - **Close's finders, run here:**
+    - **docs sweep:** the triggered docs are this branch's `AIKB/` edits, each updated in its slice. `llms.txt`, `GUIDE.md` and `README.md` are untouched, because no public API moved.
+    - **corpse scan:** 9 rows, none this branch's:
+      - `test/unit/kiss.test.js` is named as absent on purpose;
+      - `/code-review` is a built-in skill;
+      - `config.nav` and `config.business` are a site's own keys in `GUIDE.md` examples.
+    - Check 8 (AIKB behind modules) clean.
+  - **Open items:** none in the branch's theme. **Out:**
+    - the roadmap's "its section of the build report" question goes to the contract write-up;
+    - Dependabot #18;
+    - the remaining Phase 4 moves (writing the contract down, audit checks, host adapters, model schemas), each a later branch the operator opens.
+  - **Decision: ready to close.** `/branch-close` is the operator's to type.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
