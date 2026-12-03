@@ -1,0 +1,38 @@
+{
+  "about": "Every site that installs kiss-ssg, for `node scripts/fleet-check.mjs --sites scripts/fleet-sites.json --base <ref>`. Paths start from the root (--root, KISS_FLEET_ROOT, else the folder this repository sits in) and are never absolute: this repository is public. `entry` is there only when package.json's build script is not a bare `kiss-ssg build` or `node <script>`; `ref` builds a ref of the site's own repository instead of the branch its checkout is on; `data` fetches a CMS site's content once, with the named site's .env, before either side builds. metacarpus's entry names its current intake (`currentIntake('./handbooks')` in its lib/workflow/intakes.js): any other existing intake is refused as read-only.",
+  "sites": [
+    { "name": "a1k9training", "dir": "kiss/a1k9training" },
+    { "name": "k9-solutions", "dir": "kiss/k9-solutions" },
+    { "name": "pro-plumbing", "dir": "kiss/pro-plumbing" },
+    { "name": "swan-love", "dir": "kiss/swan-love" },
+    {
+      "name": "oxford-medical",
+      "dir": "kiss/oxford-medical",
+      "entry": "router.js"
+    },
+    {
+      "name": "diploma-msc",
+      "dir": "kiss/diploma-msc",
+      "entry": "router.js production",
+      "data": { "run": "npm run get-data" }
+    },
+    {
+      "name": "learna-kiss",
+      "dir": "kiss/learna-kiss",
+      "entry": "router.js production",
+      "data": { "run": "npm run get-data" }
+    },
+    {
+      "name": "medulla",
+      "dir": "kiss/medulla",
+      "entry": "router.js production",
+      "data": { "run": "npm run get-data" }
+    },
+    {
+      "name": "metacarpus",
+      "dir": "kiss/metacarpus",
+      "entry": "new-cohort.js 2026-sept",
+      "data": { "run": "npm run get-data", "env": "medulla" }
+    }
+  ]
+}

@@ -135,6 +135,7 @@ node scripts/base-branch.mjs               # the integration branch this work me
 node scripts/scope-check.mjs               # changed files outside the session file's scope:; exit 1 if any
 node scripts/red-first.mjs <test file>     # run a new test against the base; exit 0 = it failed there (wanted)
 node scripts/fleet-check.mjs <site> --base <ref> [--via command]   # build a real site from the base and the branch (the branch through `kiss-ssg build` under `--via command`); exit 1 if they or their build exit codes differ
+node scripts/fleet-check.mjs --sites scripts/fleet-sites.json --base <ref> [--only <names>]   # every kiss site in turn, CMS data fetched; each verdict says what the run reached
 node scripts/budgets.mjs [--record|--check] [--bench <file>]   # the roadmap's budgets against planning/budgets.json
 node scripts/arms.mjs setup|run|summarise  # measure a skill: one headless arm on a site at a commit
 node scripts/sync-plugin-versions.mjs      # carry package.json's version into every plugin manifest (npm version runs it)

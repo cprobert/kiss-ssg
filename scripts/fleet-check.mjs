@@ -7,11 +7,16 @@
 //   node scripts/fleet-check.mjs <site folder> --base <ref> [--branch <ref>]
 //                                [--out <folder>] [--entry "<script> [args]"]
 //                                [--via <node|command>]
+//   node scripts/fleet-check.mjs --sites scripts/fleet-sites.json --base <ref>
+//                                [--only <name,…>] [--root <folder>] [...]
 //
 // What it does, in order:
 //   1. Copies the site into <out>/site: `git clone --local` when the site is a
-//      git repository (its committed state), otherwise a copy without
-//      node_modules and .git. The site's own folder is never written to.
+//      git repository (its committed state, or the list's `ref` fetched from
+//      it), otherwise a copy without node_modules and .git. The site's own
+//      folder is never written to. A site the list gives `data` then has the
+//      named `.env` copied in, `npm ci --ignore-scripts` and its data command
+//      run, once, before either side builds.
 //   2. Packs each ref from THIS repository without touching its working tree:
 //      `git archive <ref>` into <out>/<label>/src, then `npm pack` there. A ref
 //      is its committed content, so uncommitted work is not what is checked.
@@ -32,8 +37,16 @@
 //      folders byte for byte, then again with each engine's version string
 //      replaced by `<version>`.
 //
+// Each verdict says what each side reached: its page count, and the Phase 4
+// features the run went through (purge, `{{image}}`, learning packages,
+// consent), read from the reports and the check's log, never declared. A
+// site that reaches none of the changed code is identical without being
+// evidence. With --sites, every site in the list runs in turn (in
+// <out>/<name>), and a last block holds one verdict line per site.
+//
 // Exit 0 when nothing differs, 1 when something does, 2 when the check could
-// not run (a usage error, a failed clone, pack or install, no report). The
+// not run (a usage error, a failed clone, pack or install, no report); over a
+// list, 2 when any site could not run, else 1 when any differs. The
 // decisions live in the exported functions, tested in
 // test/unit/fleet-check.test.js; the git, npm and node calls are thin.
 import fs from 'node:fs'
@@ -53,8 +66,13 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 export const USAGE = `Usage: node scripts/fleet-check.mjs <site folder> --base <ref> [--branch <ref>] [--out <folder>] [--entry "<script> [args]"] [--via <node|command>]
+       node scripts/fleet-check.mjs --sites <list.json> --base <ref> [--only <name,…>] [--root <folder>] [--branch <ref>] [--out <folder>] [--via <node|command>]
 
   <site folder>  a kiss site; it is copied, never written to
+  --sites <file> every site in the list, one after another (scripts/fleet-sites.json)
+  --only <names> with --sites: only these, comma-separated
+  --root <dir>   with --sites: the folder the list's paths start from (default
+                 KISS_FLEET_ROOT, else the folder this repository sits in)
   --base <ref>   the ref of this repository to compare against (e.g. main)
   --branch <ref> the ref under test (default HEAD; committed content only)
   --out <folder> where the copy, tarballs and build folders go (default: a new
@@ -76,6 +94,9 @@ included. Exit 2: the check could not run.`
  * @property {string|null} out
  * @property {string|null} entry
  * @property {string} via `node` or `command`
+ * @property {string|null} sites the site list, instead of one site
+ * @property {string|null} only with `sites`: the names to run, comma-separated
+ * @property {string|null} root with `sites`: the folder its paths start from
  * @property {boolean} help
  * @property {string|null} error
  */
@@ -86,6 +107,9 @@ const VALUED = {
   '--out': 'out',
   '--entry': 'entry',
   '--via': 'via',
+  '--sites': 'sites',
+  '--only': 'only',
+  '--root': 'root',
 }
 
 const VIAS = ['node', 'command']
@@ -103,6 +127,9 @@ export function parseArgs(argv = []) {
     out: null,
     entry: null,
     via: 'node',
+    sites: null,
+    only: null,
+    root: null,
     help: false,
     error: null,
   }
@@ -131,7 +158,16 @@ export function parseArgs(argv = []) {
     parsed.site = arg
   }
   if (parsed.help) return parsed
-  if (!parsed.site) return fail('name the site folder')
+  if (parsed.sites) {
+    if (parsed.site)
+      return fail(`a site folder or --sites, not both: ${parsed.site}`)
+    // Each site's entry comes from the list.
+    if (parsed.entry) return fail('--entry belongs in the list under --sites')
+  } else {
+    if (parsed.only || parsed.root)
+      return fail(`${parsed.only ? '--only' : '--root'} needs --sites`)
+    if (!parsed.site) return fail('name the site folder, or --sites <list>')
+  }
   if (!parsed.base) return fail('--base <ref> is required')
   if (!VIAS.includes(parsed.via))
     return fail(`--via is node or command, not ${parsed.via}`)
@@ -510,16 +546,203 @@ export function exitCodeFor(reports, folders, builds = null) {
 }
 
 /**
+ * @typedef {Object} ListedSite one entry of the site list
+ * @property {string} name
+ * @property {string} dir its folder, relative to the root
+ * @property {string} [entry] `--entry`, when package.json's build script is not a bare one
+ * @property {string} [ref] a ref of the site's own repository to build instead of its checked-out HEAD
+ * @property {{ run: string, env?: string }} [data] the command that fetches its content, and the site whose `.env` it needs (its own by default)
+ */
+
+const SITE_KEYS = new Set(['name', 'dir', 'entry', 'ref', 'data'])
+const DATA_KEYS = new Set(['run', 'env'])
+
+/**
+ * The site list, checked: every entry a name and a relative folder, no key
+ * the runner would ignore (a typo would otherwise build the site the wrong
+ * way and still say "identical"), and every `data.env` the name of a site in
+ * the list.
+ *
+ * @param {string} text the list file's contents
+ * @returns {ListedSite[]}
+ */
+export function parseSiteList(text) {
+  let json
+  try {
+    json = JSON.parse(text)
+  } catch (err) {
+    throw new Error(`the site list is not JSON: ${err.message}`, {
+      cause: err,
+    })
+  }
+  const sites = json?.sites
+  if (!Array.isArray(sites) || sites.length === 0)
+    throw new Error('the site list needs a non-empty "sites" array')
+  const names = new Set()
+  for (const site of sites) {
+    const at = `site ${JSON.stringify(site?.name ?? site)}`
+    if (!site || typeof site !== 'object')
+      throw new Error(`${at}: not an object`)
+    for (const key of Object.keys(site))
+      if (!SITE_KEYS.has(key)) throw new Error(`${at}: unknown key "${key}"`)
+    if (typeof site.name !== 'string' || !/^[\w.-]+$/.test(site.name))
+      throw new Error(`${at}: "name" must be letters, digits, ".", "_" or "-"`)
+    if (names.has(site.name)) throw new Error(`${at}: listed twice`)
+    names.add(site.name)
+    if (
+      typeof site.dir !== 'string' ||
+      site.dir === '' ||
+      path.isAbsolute(site.dir) ||
+      /^[a-z]:/i.test(site.dir) ||
+      site.dir.split(/[\\/]/).includes('..')
+    )
+      throw new Error(
+        `${at}: "dir" must be a path inside the root, never absolute (the list is committed to a public repository)`,
+      )
+    for (const key of ['entry', 'ref'])
+      if (
+        site[key] !== undefined &&
+        (typeof site[key] !== 'string' || !site[key])
+      )
+        throw new Error(`${at}: "${key}" must be a non-empty string`)
+    if (site.data !== undefined) {
+      if (!site.data || typeof site.data !== 'object')
+        throw new Error(`${at}: "data" must be an object`)
+      for (const key of Object.keys(site.data))
+        if (!DATA_KEYS.has(key))
+          throw new Error(`${at}: unknown key "data.${key}"`)
+      if (typeof site.data.run !== 'string' || !site.data.run)
+        throw new Error(
+          `${at}: "data.run" must be the command that fetches its content`,
+        )
+    }
+  }
+  for (const site of sites)
+    if (site.data?.env !== undefined && !names.has(site.data.env))
+      throw new Error(
+        `site "${site.name}": "data.env" names no site in the list: ${site.data.env}`,
+      )
+  return sites
+}
+
+/**
+ * The listed sites to run, in list order, with their folders resolved against
+ * the root and each `data.env` turned into the folder whose `.env` is copied.
+ *
+ * @param {ListedSite[]} sites
+ * @param {string} root
+ * @param {string|null} [only] comma-separated names
+ */
+export function resolveSites(sites, root, only = null) {
+  const folder = (/** @type {string} */ dir) => path.resolve(root, dir)
+  const byName = new Map(sites.map((site) => [site.name, site]))
+  let chosen = sites
+  if (only) {
+    const names = only
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+    const unknown = names.filter((name) => !byName.has(name))
+    if (unknown.length > 0)
+      throw new Error(`--only names no site in the list: ${unknown.join(', ')}`)
+    chosen = sites.filter((site) => names.includes(site.name))
+  }
+  return chosen.map((site) => ({
+    name: site.name,
+    folder: folder(site.dir),
+    entry: site.entry ?? null,
+    ref: site.ref ?? null,
+    data: site.data
+      ? {
+          run: site.data.run,
+          envFrom: folder(
+            /** @type {ListedSite} */ (byName.get(site.data.env ?? site.name))
+              .dir,
+          ),
+        }
+      : null,
+  }))
+}
+
+/**
+ * What one side's run went through, read from what it produced: the pages it
+ * reported, and the Phase 4 features (purge, from the check's log, since the
+ * report carries no purge section; `{{image}}`, learning packages and consent,
+ * from the reports). A fleet check that reaches none of the code a branch
+ * changed is identical without being evidence of it.
+ *
+ * @param {any[]} reports
+ * @param {string} checkLog the check run's stdout and stderr
+ */
+export function reachOf(reports = [], checkLog = '') {
+  let pages = 0
+  let images = 0
+  let packages = 0
+  let consent = false
+  for (const report of reports) {
+    pages += Array.isArray(report?.pages) ? report.pages.length : 0
+    images += report?.images ? Number(report.images.requested) || 0 : 0
+    packages += Array.isArray(report?.packages) ? report.packages.length : 0
+    consent ||= Boolean(report?.consent)
+  }
+  // The colour codes taken out first: kiss's logger colours the line even
+  // under NO_COLOR (`\x1b[90mPurged …`, seen in a1k9training's check log), and
+  // an escape's trailing `m` sits against the `P` with no word boundary.
+  // eslint-disable-next-line no-control-regex
+  const plain = checkLog.replace(/\x1b\[[0-9;]*m/g, '')
+  const purge = (plain.match(/^\s*Purged \S.*: [\d.]+ KB → /gm) ?? []).length
+  return { pages, purge, images, packages, consent }
+}
+
+/**
+ * One side's reach as words.
+ *
+ * @param {ReturnType<typeof reachOf>} reach
+ */
+export function reachWords(reach) {
+  const parts = [
+    reach.purge > 0 ? `purge (${reach.purge} stylesheet(s))` : null,
+    reach.images > 0 ? `{{image}} (${reach.images} variant(s))` : null,
+    reach.packages > 0 ? `packages (${reach.packages})` : null,
+    reach.consent ? 'consent' : null,
+  ].filter(Boolean)
+  return `${reach.pages} page(s); ${parts.length > 0 ? parts.join(', ') : 'none of purge, {{image}}, packages, consent'}`
+}
+
+/**
+ * The exit code over a list: 2 when any site could not run, else 1 when any
+ * differs, else 0.
+ *
+ * @param {number[]} codes
+ * @returns {0|1|2}
+ */
+export function fleetExitCode(codes) {
+  if (codes.includes(2)) return 2
+  return codes.includes(1) ? 1 : 0
+}
+
+/**
  * The few lines a person pastes into a pulse log.
  *
  * @param {{ site: string, base: { ref: string, sha: string, version: string },
  *   branch: { ref: string, sha: string, version: string },
  *   reports: ReturnType<typeof compareReports>,
  *   folders: ReturnType<typeof compareFolders>,
- *   builds?: { base: { via: string, status: number|null }, branch: { via: string, status: number|null } } }} input
+ *   builds?: { base: { via: string, status: number|null }, branch: { via: string, status: number|null } },
+ *   source?: string,
+ *   reach?: { base: ReturnType<typeof reachOf>, branch: ReturnType<typeof reachOf> } }} input
  * @returns {string}
  */
-export function summaryLines({ site, base, branch, reports, folders, builds }) {
+export function summaryLines({
+  site,
+  base,
+  branch,
+  reports,
+  folders,
+  builds,
+  source,
+  reach,
+}) {
   const h = reports.hashes
   const verdict =
     exitCodeFor(reports, folders, builds) === 0 ? 'identical' : 'DIFFERS'
@@ -531,9 +754,19 @@ export function summaryLines({ site, base, branch, reports, folders, builds }) {
             : ', DIFFER.'),
       ]
     : []
+  const reachLine = reach
+    ? [
+        `- Reached: base ${reachWords(reach.base)}; branch ${reachWords(reach.branch)}` +
+          (reach.base.pages === 0 || reach.branch.pages === 0
+            ? '. A side built no page: not evidence.'
+            : '.'),
+      ]
+    : []
   return [
     `Fleet check: ${site}, ${base.ref} (${base.sha.slice(0, 7)}, ${base.version}) against ${branch.ref} (${branch.sha.slice(0, 7)}, ${branch.version}): ${verdict}.`,
+    ...(source ? [`- Site source: ${source}.`] : []),
     ...buildLine,
+    ...reachLine,
     `- Reports: ${reports.baseLines.length} on base, ${reports.branchLines.length} on branch; ` +
       `${reports.linesDiffer ? 'summary counts differ' : 'summary counts equal'}; ` +
       `${reports.diffs.every(diffIsEmpty) ? 'diffReports moved nothing' : 'diffReports moved something'}; ` +
@@ -582,15 +815,40 @@ function git(args, cwd = ROOT, extra = {}) {
   return run('git', args, { cwd, ...extra })
 }
 
-function copySite(site, dest) {
+// `ref` is a ref of the site's own repository (`refs/remotes/origin/main`),
+// fetched into the clone and checked out there, so a site whose checkout is on
+// another session's branch is built from the ref the list names without its
+// own checkout being touched. core.longpaths for a site with deep paths on
+// Windows (oxford-medical's clone failed "Filename too long" without it).
+function copySite(site, dest, ref = null) {
   const isRepo =
     git(['rev-parse', '--is-inside-work-tree'], site).stdout.trim() ===
       'true' &&
     path.resolve(git(['rev-parse', '--show-toplevel'], site).stdout.trim()) ===
       path.resolve(site)
   if (isRepo) {
-    must(git(['clone', '--quiet', '--local', site, dest], ROOT), 'git clone')
-    return 'git clone --local (committed state)'
+    const longpaths = ['-c', 'core.longpaths=true']
+    must(
+      git([...longpaths, 'clone', '--quiet', '--local', site, dest], ROOT),
+      'git clone',
+    )
+    if (ref) {
+      must(
+        git([...longpaths, 'fetch', '--quiet', site, ref], dest),
+        `git fetch ${ref}`,
+      )
+      must(
+        git(
+          [...longpaths, 'checkout', '--quiet', '--detach', 'FETCH_HEAD'],
+          dest,
+        ),
+        `git checkout ${ref}`,
+      )
+    }
+    const sha = git(['rev-parse', '--short', 'HEAD'], dest).stdout.trim()
+    const named =
+      ref ?? (git(['branch', '--show-current'], site).stdout.trim() || 'HEAD')
+    return `git clone --local, ${named} at ${sha}`
   }
   // A build folder in the copy is harmless: each build's folder is removed
   // before the build that writes it.
@@ -599,6 +857,34 @@ function copySite(site, dest) {
     filter: (src) => !['node_modules', '.git'].includes(path.basename(src)),
   })
   return 'copy without node_modules and .git (not a git repository)'
+}
+
+// A CMS site's content, fetched once into the copy before either side builds,
+// so both build the same records: its `.env` (or the named site's) copied in,
+// its locked dependencies installed, its data command run. Any failure is the
+// check not running, never "identical". The `.env` is removed with the
+// out-folder's others, whatever happens.
+function prepareData(siteDir, data, out) {
+  const envFile = path.join(data.envFrom, '.env')
+  if (!fs.existsSync(envFile))
+    throw new FleetError(`no .env to fetch the content with: ${envFile}`)
+  fs.copyFileSync(envFile, path.join(siteDir, '.env'))
+  const log = (name, r) =>
+    fs.writeFileSync(
+      path.join(out, `data-${name}.log`),
+      `${r.stdout ?? ''}\n${r.stderr ?? ''}`,
+    )
+  const ci = npm(['ci', '--ignore-scripts', '--no-audit', '--no-fund'], siteDir)
+  log('ci', ci)
+  must(ci, 'npm ci')
+  const fetched = run(data.run, [], {
+    cwd: siteDir,
+    shell: true,
+    env: { ...process.env, NO_COLOR: '1' },
+    timeout: 1200000,
+  })
+  log('fetch', fetched)
+  must(fetched, `the data command (${data.run})`)
 }
 
 // `git archive` piped into `tar` run in the target folder: no path is handed
@@ -729,6 +1015,7 @@ function buildWith(engine, label, siteDir, entry, out, via = 'node') {
     files,
     checkStatus: check.status,
     buildStatus: build.status,
+    reach: reachOf(reports, `${check.stdout ?? ''}\n${check.stderr ?? ''}`),
   }
 }
 
@@ -742,13 +1029,6 @@ function main(argv) {
     console.error(`fleet-check: ${args.error}\n\n${USAGE}`)
     return 2
   }
-  const named = path.resolve(/** @type {string} */ (args.site))
-  if (!fs.existsSync(named))
-    throw new FleetError(`no such site folder: ${named}`)
-  // The real folder, so the copy is of the files: a site named through a link
-  // would otherwise be copied as the link, and the builds and the .env
-  // cleanup would then run in the site itself.
-  const site = fs.realpathSync(named)
   const out = args.out
     ? path.resolve(args.out)
     : fs.mkdtempSync(path.join(os.tmpdir(), 'kiss-fleet-'))
@@ -756,10 +1036,66 @@ function main(argv) {
     throw new FleetError(`--out ${out} is not empty`)
   fs.mkdirSync(out, { recursive: true })
 
+  if (!args.sites) {
+    const site = {
+      name: path.basename(path.resolve(/** @type {string} */ (args.site))),
+      folder: path.resolve(/** @type {string} */ (args.site)),
+      entry: args.entry,
+      ref: null,
+      data: null,
+    }
+    return checkSite(site, out, args).code
+  }
+
+  let listed
+  try {
+    listed = resolveSites(
+      parseSiteList(fs.readFileSync(path.resolve(args.sites), 'utf8')),
+      path.resolve(
+        args.root ?? process.env.KISS_FLEET_ROOT ?? path.dirname(ROOT),
+      ),
+      args.only,
+    )
+  } catch (err) {
+    throw new FleetError(err.message)
+  }
+  // One after another: a CMS rate-limits back-to-back fetches (Orchard's
+  // Cloudflare answers 429), and each site's builds are timed by nobody else.
+  const verdicts = []
+  for (const site of listed) {
+    console.error(`\nfleet-check: ${site.name}`)
+    const dir = path.join(out, site.name)
+    fs.mkdirSync(dir)
+    try {
+      verdicts.push(checkSite(site, dir, args))
+    } catch (err) {
+      if (!(err instanceof FleetError)) throw err
+      console.error(`fleet-check: ${site.name}: ${err.message}`)
+      verdicts.push({
+        code: 2,
+        summary: `Fleet check: ${site.name}: COULD NOT RUN: ${err.message.split('\n')[0]}`,
+      })
+    }
+  }
+  console.log(`\n=== Fleet: ${verdicts.length} site(s)\n`)
+  for (const { summary } of verdicts) console.log(`${summary}\n`)
+  console.log(`Kept in ${out}`)
+  return fleetExitCode(verdicts.map((v) => v.code))
+}
+
+// One site, in its own out-folder: everything after the folder exists, with
+// the copied credentials removed afterwards whether it returns or throws.
+function checkSite(site, out, args) {
+  if (!fs.existsSync(site.folder))
+    throw new FleetError(`no such site folder: ${site.folder}`)
+  // The real folder, so the copy is of the files: a site named through a link
+  // would otherwise be copied as the link, and the builds and the .env
+  // cleanup would then run in the site itself.
+  const real = fs.realpathSync(site.folder)
   const siteDir = path.join(out, 'site')
   const pristine = path.join(out, 'site-pristine')
   try {
-    return compareSite(site, out, siteDir, pristine, args)
+    return compareSite({ ...site, folder: real }, out, siteDir, pristine, args)
   } finally {
     // Whatever happened, no credential stays in the folder kept for reading.
     for (const file of removeEnvFiles([siteDir, pristine]))
@@ -769,16 +1105,17 @@ function main(argv) {
   }
 }
 
-// main's body once the out-folder exists: copy, pack, build both sides,
-// compare and print. Split out so main can clean the out-folder after it,
-// whether it returns or throws.
-function compareSite(site, out, siteDir, pristine, args) {
-  const how = copySite(site, siteDir)
+// checkSite's body: copy, fetch data, pack, build both sides, compare and
+// print.
+function compareSite(listed, out, siteDir, pristine, args) {
+  const site = listed.folder
+  const how = copySite(site, siteDir, listed.ref)
+  if (listed.data) prepareData(siteDir, listed.data, out)
   const pkgPath = path.join(siteDir, 'package.json')
   const pkg = fs.existsSync(pkgPath)
     ? JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
     : null
-  const entry = siteEntry(pkg, args.entry)
+  const entry = siteEntry(pkg, listed.entry)
   if (!entry)
     throw new FleetError(
       `could not tell how ${site} builds: name it with --entry "<script> [args]"`,
@@ -836,10 +1173,18 @@ function compareSite(site, out, siteDir, pristine, args) {
     console.log(`  base:   ${JSON.stringify(d.a)}`)
     console.log(`  branch: ${JSON.stringify(d.b)}`)
   }
-  console.log(
-    `\n${summaryLines({ site, base, branch, reports, folders, builds })}\n\nKept in ${out}`,
-  )
-  return exitCodeFor(reports, folders, builds)
+  const summary = summaryLines({
+    site,
+    base,
+    branch,
+    reports,
+    folders,
+    builds,
+    source: how,
+    reach: { base: a.reach, branch: b.reach },
+  })
+  console.log(`\n${summary}\n\nKept in ${out}`)
+  return { code: exitCodeFor(reports, folders, builds), summary }
 }
 
 if (isMain(import.meta.filename)) {
