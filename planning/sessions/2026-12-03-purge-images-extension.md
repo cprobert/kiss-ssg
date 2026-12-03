@@ -121,3 +121,14 @@ _A Claude Code session is supervised collaboration: Claude generates, the human 
 - [x] **Gates green; AIKB updated** — `npm run gates` all six passed at the close; the AIKB siblings found stale were fixed in `58d5a9c`, `1479806` and `908277b`.
 
 **Measurable impact:** two more features out of the core and behind one contract, `coreLines` up 105 (+43 purge, +62 images, each re-recorded in its own commit); a fleet check that is one command over ten sites and says what each one exercised. **Open:** step 3 (consent and embeds, and with them `{{image}}`'s markup and index); consent's fleet evidence; Dependabot alert #18 / PR #107; no release until Phase 4 is complete (operator, 2026-12-03).
+
+### Addendum — the PR review round (2026-12-03)
+
+Copilot's review of `db04772` found two defects in the fleet check's own inputs, neither in `lib/`, both missed by this branch's Codex passes, which read the engine move rather than the tooling:
+
+- **A copied `.env` link was written through.** `prepareData` copied the chosen `.env` with `copyFileSync` onto whatever the site's copy held at `.env`; `cpSync` copies a link as a link, so the write landed on the original site's credentials. `copyEnv` now removes the entry first (`6f7759b`). Seen failing with the removal taken out (hard-link test, every platform); the symlink test is skipped on this Windows account (no file-link privilege) and runs on CI's Ubuntu legs.
+- **`--only ','` checked nothing and exited 0.** An empty name list is now a usage error; seen failing against `db04772`.
+
+The operator asked for the close to be re-run (resume rule). Secrets scan clean, security-path set unchanged (the earlier "Skip it" stands); docs current; gates six of six on `6f7759b`'s tree; Codex over `db04772..6f7759b`: "No actionable defects" (read-only, no tests run).
+
+- **Claude — a tool that copies credentials gets the same review as the engine.** The fleet check handles every site's `.env`, and both Codex passes were scoped to the move. When a branch's tooling touches secrets, name it in the review's scope.
