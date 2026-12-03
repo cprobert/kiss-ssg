@@ -184,6 +184,31 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-
     - the remaining Phase 4 moves (writing the contract down, audit checks, host adapters, model schemas), each a later branch the operator opens.
   - **Decision: ready to close.** `/branch-close` is the operator's to type.
 
+- **2026-12-03, pulse 4 (the advisor's read of where we landed, `51c9d75`, budgets `a49fafe`).** The operator asked the advisor whether anything was left before wrapping up.
+  - **One blocker found and fixed.** `lib/consent-manager.js` had no `test/unit/` sibling, and the close's coverage gate would have stopped on it. No pulse ran `/test-coverage-check` after the module was added.
+    - `test/unit/consent-manager.test.js` covers every slot.
+    - One assertion was seen to fail with `embeds` ignoring the resolved consent, then restored.
+    - `test/unit/responsive-images.test.js` gained the images extension's `provides`, `helpers` and `report` slots.
+    - The added-module check now lists only `consent-manager.js`, and its test exists.
+  - **Docs the sweeps missed, fixed:**
+    - `consent-manager.js`'s header (written at slice 3) now names slice 4's slots.
+    - `AIKB/responsive-images.md` and `AIKB/learning-packages.md` list their new slots. The latter no longer says consent lives in `handlebars-helpers.js`.
+    - A grep of `consentClientName|consentClientSource|loadMinifier` across `AIKB/` found nothing else stale.
+  - **The contract gains a dated "built as" note:** `provides` takes `(hbs, context)`; the bare-caller `images` default is built in the provider; the helper context's actual fields; and the rest the write-up should start from.
+  - **Evidence:**
+    - `npm test` exit 0 (5,459 passed, 48 skipped); typecheck exit 0; format exit 0; lint has the three older warnings.
+    - Budgets re-recorded (`coreLines` +6, the header).
+  - **CI at `a49fafe`:**
+    - the first run failed one test on ubuntu floor: `test/integration/run-dev.test.js`, "serves the built page on the port, and when the command is killed outright the child goes with it". The log carries no assertion detail.
+    - The same push passed the other three legs, `efac0dc` passed all four, and the push changed only a comment in `lib/` plus tests and docs, none of them the dev command.
+    - The test passed 3 of 3 locally (Windows), and the re-run of the failed job passed. All four legs are green.
+    - **Recorded as a flake, not investigated.** There is no prior flake of this test on record. If it recurs, it earns a look under the dev-watcher rule (`AIKB/rebuild.md` Known knowns).
+  - **Open, for the operator; not this branch's:**
+    - **The Phase 4 exit question.** Do sitemap, `llms.txt`, feed, robots and the dev server count as feature modules under "`lib/kiss.js` imports no feature module"? It sizes the rest of the phase.
+    - **Dependabot #18** (high) on `main`, before `/kiss-publish`.
+    - **From PR #112:** Copilot's two threads have no reply. Whether the symlink test runs on Ubuntu CI is not confirmable from the logs, which carry no per-file test output.
+  - **Decision: ready to close.**
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
