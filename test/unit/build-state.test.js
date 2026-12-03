@@ -124,14 +124,13 @@ describe('createBuildState', () => {
         },
         runs: {
           redirects: null,
-          bannerRegistry: null,
-          consentClient: null,
           cacheHeaders: null,
         },
         extensions: {
           purge: { run: null, result: null },
           images: { run: null, result: null },
           packages: { run: null, result: null },
+          consent: { registry: null, client: null, clientName: null },
         },
       },
       watch: {

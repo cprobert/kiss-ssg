@@ -376,6 +376,23 @@ describe('a consent site, built', () => {
     expect(report.links.broken).toEqual([])
   })
 
+  // The cache headers name the client immutable: it is named by its hash.
+  // The name reaches the cache-header step from the consent extension's
+  // client step, which runs before it (`SETTLE_ORDER`).
+  it('names the cached client immutable in the cache headers', async () => {
+    site = await makeSite(CONSENT_FILES)
+    const { errors } = await build(config())
+    expect(errors).toEqual([])
+    const [name] = (await fs.readdir(site.build)).filter((f) =>
+      /^kiss-consent\.[0-9a-f]{10}\.js$/.test(f),
+    )
+    const headers = JSON.parse(await site.read('public/cache-headers.json'))
+    expect(
+      headers.rules.find((/** @type {any} */ r) => r.path === `/${name}`)
+        ?.headers,
+    ).toEqual({ 'Cache-Control': 'public, max-age=31536000, immutable' })
+  })
+
   // The stopgap review (2026-11-03, P2): the split made every consent page
   // depend on fetching the client, and a root-relative or siteUrl-absolute
   // URL fetched it from the wrong place wherever a page is served from

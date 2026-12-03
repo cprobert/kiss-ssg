@@ -3,12 +3,9 @@
  *
  * @param {string} key
  * @param {unknown} supplied the site's value for it
- * @param {{ defaults: any, withoutUndefined: <T extends Record<string, any>>(object: T) => Partial<T> }} tools
+ * @param {ConfigTools} tools
  */
-export function resolveExtensionConfig(key: string, supplied: unknown, tools: {
-    defaults: any;
-    withoutUndefined: <T extends Record<string, any>>(object: T) => Partial<T>;
-}): any;
+export function resolveExtensionConfig(key: string, supplied: unknown, tools: ConfigTools): any;
 /**
  * The first problem any extension finds with a page's options, or `null`.
  *
@@ -16,6 +13,15 @@ export function resolveExtensionConfig(key: string, supplied: unknown, tools: {
  * @returns {string|null}
  */
 export function pageOptionProblem(options: Record<string, any>): string | null;
+/**
+ * The first problem any extension's page check finds with a rendered HTML
+ * page's bytes, or `null`. `lib/kiss-page.js` appends the view and fails the
+ * page, or warns in dev.
+ *
+ * @param {string} output
+ * @returns {string|null}
+ */
+export function pageCheckProblem(output: string): string | null;
 /**
  * The facts this page needs read from its written bytes.
  *
@@ -70,6 +76,7 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @property {typeof import('./page-registry.js').stackForRecord} stackForRecord
  * @property {typeof import('./staging.js').writeRoot} writeRoot
  * @property {typeof import('./build-report.js').packageSize} packageSize
+ * @property {typeof import('./kiss-page.js').loadMinifier} loadMinifier the pages' own minifier, loaded once
  */
 /**
  * @typedef {Object} ExtensionStep
@@ -132,13 +139,30 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @typedef {HelperContext & { state: any, provided: Record<string, any> }} ExtensionHelperContext
  */
 /**
+ * What `config.js` hands an extension's config resolver: core's default for
+ * the key where it has one, `withoutUndefined`, and `resolved`, the config as
+ * resolved so far, read-only, for a key derived from another (`embeds`, from
+ * the resolved `consent`).
+ *
+ * @typedef {{ defaults?: any, withoutUndefined?: <T extends Record<string, any>>(object: T) => Partial<T>, resolved?: Record<string, any> }} ConfigTools
+ */
+/**
+ * One config key an extension resolves. `key` is its path, dotted for a
+ * nested key (`'assets.purge'`), matched as a string.
+ *
+ * @typedef {Object} ConfigKey
+ * @property {string} key
+ * @property {(supplied: any, tools: ConfigTools) => any} resolve
+ */
+/**
  * A built-in extension. Every slot is optional.
  *
  * @typedef {Object} Extension
  * @property {string} name
- * @property {{ key: string, resolve: (supplied: any, tools: { defaults: any, withoutUndefined: <T extends Record<string, any>>(object: T) => Partial<T> }) => any }} [config] resolves a config key core declares; `key` is its path, dotted for a nested key (`'assets.purge'`), matched as a string
+ * @property {ConfigKey|ConfigKey[]} [config] resolves a config key core declares, or several
  * @property {Record<string, (value: unknown) => string|null>} [pageOptions] per page option, the problem with its value, or `null`
  * @property {PageFact[]} [pageFacts]
+ * @property {((output: string) => string|null)[]} [pageChecks] each a problem with a rendered HTML page's bytes, before anything is added to them, or `null`; core appends the view and fails the page, or warns in dev
  * @property {Record<string, (hbs: typeof import('handlebars'), context: HelperContext) => unknown>} [provides] a capability other extensions' helpers use, built once before any helper and handed to all of them as `context.provided[name]`
  * @property {(hbs: typeof import('handlebars'), context: ExtensionHelperContext) => Record<string, import('handlebars').HelperDelegate>} [helpers] its helpers by name; the registry registers them in `HELPER_ORDER`
  * @property {ExtensionStep[]} [steps]
@@ -171,6 +195,10 @@ export type StepContext = {
     stackForRecord: typeof import("./page-registry.js").stackForRecord;
     writeRoot: typeof import("./staging.js").writeRoot;
     packageSize: typeof import("./build-report.js").packageSize;
+    /**
+     * the pages' own minifier, loaded once
+     */
+    loadMinifier: typeof import("./kiss-page.js").loadMinifier;
 };
 export type ExtensionStep = {
     /**
@@ -287,25 +315,42 @@ export type ExtensionHelperContext = HelperContext & {
     provided: Record<string, any>;
 };
 /**
+ * What `config.js` hands an extension's config resolver: core's default for
+ * the key where it has one, `withoutUndefined`, and `resolved`, the config as
+ * resolved so far, read-only, for a key derived from another (`embeds`, from
+ * the resolved `consent`).
+ */
+export type ConfigTools = {
+    defaults?: any;
+    withoutUndefined?: <T extends Record<string, any>>(object: T) => Partial<T>;
+    resolved?: Record<string, any>;
+};
+/**
+ * One config key an extension resolves. `key` is its path, dotted for a
+ * nested key (`'assets.purge'`), matched as a string.
+ */
+export type ConfigKey = {
+    key: string;
+    resolve: (supplied: any, tools: ConfigTools) => any;
+};
+/**
  * A built-in extension. Every slot is optional.
  */
 export type Extension = {
     name: string;
     /**
-     * resolves a config key core declares; `key` is its path, dotted for a nested key (`'assets.purge'`), matched as a string
+     * resolves a config key core declares, or several
      */
-    config?: {
-        key: string;
-        resolve: (supplied: any, tools: {
-            defaults: any;
-            withoutUndefined: <T extends Record<string, any>>(object: T) => Partial<T>;
-        }) => any;
-    };
+    config?: ConfigKey | ConfigKey[];
     /**
      * per page option, the problem with its value, or `null`
      */
     pageOptions?: Record<string, (value: unknown) => string | null>;
     pageFacts?: PageFact[];
+    /**
+     * each a problem with a rendered HTML page's bytes, before anything is added to them, or `null`; core appends the view and fails the page, or warns in dev
+     */
+    pageChecks?: ((output: string) => string | null)[];
     /**
      * a capability other extensions' helpers use, built once before any helper and handed to all of them as `context.provided[name]`
      */

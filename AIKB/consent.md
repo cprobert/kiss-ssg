@@ -16,7 +16,7 @@ It writes no markup and runs nothing in a browser. The gated tags are `lib/conse
 
 ## Public interface
 
-- **`resolveConsent(input)` → `KissConsent | null`.** `config.consent`, resolved and checked; `undefined`, `null` and `false` give `null`. `lib/config.js`'s `resolveConfig` calls it for `config.consent`.
+- **`resolveConsent(input)` → `KissConsent | null`.** `config.consent`, resolved and checked; `undefined`, `null` and `false` give `null`. The consent extension's config slot (`lib/consent-manager.js`) calls it for `config.consent`, through `resolveExtensionConfig` from `lib/config.js`'s `resolveConfig`.
   - **Unknown keys:** every level refuses them, naming the valid keys. The exception is a service's own extra keys, which are placeholder values (`gtm: { id: 'GTM-X' }`) and must be strings or numbers.
   - **The consent log's name is kiss's:** a service whose cookies or storage name `<cookie.name>_log` exactly is refused (D8 of `planning/specs/2026-11-03-kiss-consent.md`), because it would be listed as that service's and deleted with it. A pattern that matches it is allowed; the client never deletes the log.
   - **The resolved block:** `{ version, categories, inUse, services, cookie, google, endpoint, ui }`. `ui` is `{ position, logo, partial, policy, history, text, theme }`: `policy` (default `'cookies'`) and `history` (default `null`, the page with `{{consentRecord}}`) are page ids or `null`, and `text` holds the banner's, the dialog's, the embed's and the history page's (`history…`) wording.

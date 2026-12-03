@@ -59,14 +59,6 @@ export function runAudit(state: Pick<BuildState, "site" | "staging" | "failures"
     quiet?: boolean;
 }): import("./audit.js").AuditResult;
 /**
- * @param {Pick<BuildState, 'site'|'staging'|'failures'|'extensions'|'assets'|'build'>} state
- */
-export function writeBannerRegistry(state: Pick<BuildState, "site" | "staging" | "failures" | "extensions" | "assets" | "build">): Promise<void>;
-/**
- * @param {Pick<BuildState, 'site'|'staging'|'failures'|'assets'|'build'>} state
- */
-export function writeConsentClient(state: Pick<BuildState, "site" | "staging" | "failures" | "assets" | "build">): Promise<void>;
-/**
  * @param {Pick<BuildState, 'site'|'staging'|'failures'|'build'>} state
  */
 export function checkPageIntegrity(state: Pick<BuildState, "site" | "staging" | "failures" | "build">): void;

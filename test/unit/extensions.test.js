@@ -8,6 +8,7 @@ import {
   extensionSteps,
   freshExtensionBuildState,
   freshExtensionInstanceState,
+  pageCheckProblem,
   pageOptionProblem,
   registerExtensionHelpers,
   resolveExtensionConfig,
@@ -87,6 +88,34 @@ describe('wantedPageFacts', () => {
   })
 })
 
+describe('a config slot with two keys', () => {
+  it('resolves each key, the second from the config resolved so far', () => {
+    expect(resolveExtensionConfig('consent', undefined, {})).toBeNull()
+    // The site's words, merged over the defaults.
+    expect(
+      resolveExtensionConfig(
+        'embeds',
+        { text: { embedLoad: 'Load it' } },
+        { resolved: { consent: null } },
+      )?.text.embedLoad,
+    ).toBe('Load it')
+  })
+})
+
+describe('pageCheckProblem', () => {
+  it('is null for a page with nothing an extension checks', () => {
+    expect(pageCheckProblem('<p>hi</p>')).toBeNull()
+  })
+
+  it('is the first problem, without the view core appends', () => {
+    expect(
+      pageCheckProblem(
+        '<script type="text/plain" data-kiss-service="maps" data-src="https://m.example/x.js"></script>',
+      ),
+    ).toMatch(/^consent: the page gates maps but has no \{\{consentHead\}\}/)
+  })
+})
+
 describe('collectReportSection', () => {
   const context = { stackForRecord: () => [] }
 
@@ -94,7 +123,7 @@ describe('collectReportSection', () => {
     const keys = BUILT_IN_EXTENSIONS.flatMap((ext) =>
       ext.report ? [ext.report.key] : [],
     )
-    expect(keys).toEqual(['images', 'packages'])
+    expect(keys).toEqual(['images', 'packages', 'consent'])
   })
 
   it('reads the section from the extension that fills the key', () => {
@@ -179,6 +208,7 @@ describe('extension state', () => {
       purge: { run: null, result: null },
       images: { run: null, result: null },
       packages: { run: null, result: null },
+      consent: { registry: null, client: null, clientName: null },
     })
     expect(a.purge).not.toBe(b.purge)
     expect(a.images).not.toBe(b.images)

@@ -43,7 +43,7 @@ The consent manager's server side:
 
 ## Depended on by
 
-`lib/consent-manager.js` (`consentScript`); `lib/kiss-page.js` (`consentWiringProblems`). Tests: `test/unit/consent-gate.test.js`, and `test/integration/consent.test.js`, which builds `test/helpers/consent-site.js`.
+`lib/consent-manager.js` (`consentScript`, and `consentWiringProblems` as the extension's page check, which `lib/kiss-page.js` runs through `pageCheckProblem`). Tests: `test/unit/consent-gate.test.js`, and `test/integration/consent.test.js`, which builds `test/helpers/consent-site.js`.
 
 ## Non-obvious behavior
 

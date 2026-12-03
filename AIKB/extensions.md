@@ -7,9 +7,10 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 ## Public interface
 
 - `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, learningPackages, consent]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/learning-packages.js`, `lib/consent-manager.js`). Settle order is `SETTLE_ORDER`'s and helper order is `HELPER_ORDER`'s, so this list's order decides only the order of the other per-slot loops.
-- An extension's config slot names the key by its path, dotted for a nested key (`'assets.purge'`); `resolveExtensionConfig` matches it as a string, and core still owns where the key sits and its default.
+- An extension's config slot names the key by its path, dotted for a nested key (`'assets.purge'`); `resolveExtensionConfig` matches it as a string, and core still owns where the key sits and its default. The slot may be an array of keys: the consent extension resolves `consent` and `embeds`, the second from the first through `tools.resolved`, the config resolved so far.
 - `SETTLE_ORDER`: every settle step's name, core's and each extension's, in the order `complete()` walks them. `lib/build-finish.js` builds `SETTLE_STEPS` from it.
-- `resolveExtensionConfig(key, supplied, { defaults, withoutUndefined })`: the extension that owns `config.<key>` resolves it. Throws `no extension resolves config.<key>` for a key none owns.
+- `resolveExtensionConfig(key, supplied, { defaults?, withoutUndefined?, resolved? })`: the extension that owns `config.<key>` resolves it. Throws `no extension resolves config.<key>` for a key none owns.
+- `pageCheckProblem(output)` → `string|null`: the first problem any extension's `pageChecks` finds with a rendered HTML page's bytes, before anything is added to them. `lib/kiss-page.js` appends ` (<view>)` and fails the page, or warns in dev. The consent wiring is the one check.
 - `pageOptionProblem(options)` → `string|null`: the first problem any extension's `pageOptions` validator finds, without the view. `lib/page-registry.js` appends ` (<view>)`, logs it and fails the page.
 - `wantedPageFacts({ dev, options })` → `PageFact[]`: the facts this page needs read from its written bytes. `lib/kiss-page.js`'s `describeOutput` extracts them into `page.facts`.
 - `HELPER_ORDER`: every extension helper's name, in registration order: `scormBridge, consentHead, consentBanner, consentScript, image, embed, consentSettings, consentTable, consentRecord`, the order core registered them in after `env`. `kiss.handlebars.helpers` is public and its key order follows registration (pinned in `test/integration/extension-pins.test.js`). One key the list cannot move: handlebars-layouts registers an `embed` before kiss's helpers, and kiss's `{{embed}}` overrides it, so that key keeps layouts' place.
@@ -17,7 +18,7 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 - `collectReportSection(key, state, { stackForRecord })` → the raw value of the report key an extension fills (its `report: { key, collect }` slot). `lib/build-finish.js`'s `reportInputs` calls it at that key's place. Throws `no extension fills report.<key>` for a key none fills.
 - `extensionSteps()` → every extension's settle steps.
 - `freshExtensionBuildState()` / `freshExtensionInstanceState()` → `{ [name]: state }`: the two state homes, for `state.build.extensions` (reset with the build) and `state.extensions` (kept for the instance).
-- Typedefs: `Extension`, `ExtensionStep`, `PageFact`, `StepContext`, `ReportSection`, `ReportContext`, `ImageDeps`, `HelperContext`, `ExtensionHelperContext`.
+- Typedefs: `Extension`, `ConfigKey`, `ConfigTools`, `ExtensionStep`, `PageFact`, `StepContext`, `ReportSection`, `ReportContext`, `ImageDeps`, `HelperContext`, `ExtensionHelperContext`.
 
 ## Depends on
 
@@ -25,12 +26,12 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 
 ## Depended on by
 
-`lib/config.js` (`resolveExtensionConfig`), `lib/page-registry.js` (`pageOptionProblem`), `lib/kiss-page.js` (`wantedPageFacts`), `lib/handlebars-helpers.js` (`registerExtensionHelpers`), `lib/build-finish.js` (`SETTLE_ORDER`, `extensionSteps`, `collectReportSection`), `lib/build-state.js` (the two state builders). `test/unit/extensions.test.js`.
+`lib/config.js` (`resolveExtensionConfig`), `lib/page-registry.js` (`pageOptionProblem`), `lib/kiss-page.js` (`wantedPageFacts`, `pageCheckProblem`), `lib/handlebars-helpers.js` (`registerExtensionHelpers`), `lib/build-finish.js` (`SETTLE_ORDER`, `extensionSteps`, `collectReportSection`), `lib/build-state.js` (the two state builders). `test/unit/extensions.test.js`.
 
 ## Non-obvious behavior
 
 - **Nothing is validated at module load.** `test/unit/extensions.test.js` holds the registry to its rules: extension names are unique, `SETTLE_STEPS`' names equal `SETTLE_ORDER`, and every extension step is in `SETTLE_ORDER`. `build-finish.js` leaves out an order name nothing claims rather than throwing at load.
-- **An extension file imports only leaf modules** (the contract's §2). Anything it needs from core is handed in: `StepContext` (`stackForRecord`, `writeRoot`, `packageSize`) by `build-finish.js`, `defaults` and `withoutUndefined` by `config.js`. A core import would close a cycle through this module, and `BUILT_IN_EXTENSIONS` or `SETTLE_STEPS` would be read before it exists. `test/integration/esm.test.js` imports each of `learning-packages.js`, `purge.js`, `responsive-images.js`, `extensions.js`, `config.js`, `build-finish.js` and `kiss.js` first in a fresh process to catch that.
+- **An extension file imports only leaf modules** (the contract's §2). Anything it needs from core is handed in: `StepContext` (`stackForRecord`, `writeRoot`, `packageSize`, `loadMinifier`) and `ReportContext` (`stackForRecord`) by `build-finish.js`, `defaults`, `withoutUndefined` and `resolved` by `config.js`, and `HelperContext` by `handlebars-helpers.js`. A core import would close a cycle through this module, and `BUILT_IN_EXTENSIONS` or `SETTLE_STEPS` would be read before it exists. `test/integration/esm.test.js` imports each of `learning-packages.js`, `purge.js`, `responsive-images.js`, `consent-manager.js`, `extensions.js`, `handlebars-helpers.js`, `config.js`, `build-finish.js` and `kiss.js` first in a fresh process to catch that.
 - **The registry skips nothing for a disabled extension.** Each slot's function decides for itself from what it reads, as the code did before the move: packages' `references` fact is still extracted for a member page when `config.packages` is `false`.
 - **Files stay flat in `lib/`.** `test/aikb.test.js` and `scripts/budgets.mjs` read only the top level of `lib/`, so a `lib/extensions/` folder would escape the AIKB rule and the `coreLines` budget.
 - **The report slot is `collect` only** (the contract's 2026-12-03 consent section, §4.7). An extension supplies its section's raw value; core keeps the key's position (`reportInputs`), and `lib/build-report.js` keeps the mapping out of staging, each section's failure rule, the summary lines and `packageSize`. `build-report.js` must not import this module: `bin/kiss-ssg.js` imports `formatReport` at its top, so a registry import there would load every extension into every command. `lib/check.js` keeps the packages and consent diffs (commands are reserved).
