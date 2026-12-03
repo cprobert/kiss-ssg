@@ -549,9 +549,15 @@ imports none of `css-purge.js`, `image-encode.js`, `images-sweep.js`.
 
 #### Core's remaining reader of the moved state
 
-| Reader                             | Reads                      | Why it stays in core for 2.22                      |
-| ---------------------------------- | -------------------------- | -------------------------------------------------- |
-| The report (`build-finish.js:183`) | images' per-build `result` | §4.7: the report section is reserved until consent |
+| Reader                             | Reads                       | Why it stays in core for 2.22                                                                                 |
+| ---------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| The report (`build-finish.js:183`) | images' per-build `result`  | §4.7: the report section is reserved until consent                                                            |
+| The asset copy (`assets.js:279`)   | `config.assets.purge.files` | a file the purge will rewrite is not minified at copy time; the purge minifies it after (`AIKB/css-purge.md`) |
+
+The second row was found at the purge slice's pulse (2026-12-03), not by the critique: core reads
+purge's resolved setting at copy time, before the settle, because "purged first, minified once"
+needs the copy to hold back. It reads the config value, as `{{link}}` reads `config.packages`
+(§4.2), not the extension's state.
 
 The image index's core readers (cache headers `build-finish.js:835`, the watch rebuild
 `rebuild.js:663`, the helper deps `kiss.js:756–764`) read core state, not the extension's.

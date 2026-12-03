@@ -46,8 +46,12 @@ function* files(rel) {
   if (!fs.existsSync(abs)) return
   const stat = fs.statSync(abs)
   if (stat.isFile()) {
-    // A gitignored `*.local.json` is this machine's, never committed.
-    if (TEXT.test(abs) && abs !== self && !/\.local\.json$/.test(abs)) yield abs
+    // The gitignored `scripts/*.local.json` is this machine's, never
+    // committed (.gitignore). Only there: `examples/` ships.
+    const local =
+      path.dirname(abs) === path.join(root, 'scripts') &&
+      /\.local\.json$/.test(abs)
+    if (TEXT.test(abs) && abs !== self && !local) yield abs
     return
   }
   for (const entry of fs.readdirSync(abs)) {

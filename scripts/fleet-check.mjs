@@ -1236,7 +1236,9 @@ function compareSite(listed, out, siteDir, pristine, args) {
     console.log(`  branch: ${JSON.stringify(d.b)}`)
   }
   const summary = summaryLines({
-    site,
+    // The list's name, not the folder: a verdict is pasted into a public
+    // log, and a folder can say whose site it is.
+    site: listed.name,
     base,
     branch,
     reports,

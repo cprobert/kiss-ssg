@@ -94,7 +94,7 @@ Go through the success criteria one at a time. For each, state **met / partial /
   node scripts/red-first.mjs test/unit/<new test>.test.js
   ```
 
-- **The intent has a fleet criterion** (a real site built from the base and from the branch, `/branch-open` Step 3) → run it through the script, after committing, because it packs refs and never the working tree. It runs every site in `scripts/fleet-sites.json` in turn (CMS content fetched once per site, `--only <names>` for fewer), prints one verdict per site to paste into Step 7's entry, and exits 1 when anything differs; each difference gets explained there. It takes well over ten minutes, so run it in the background:
+- **The intent has a fleet criterion** (a real site built from the base and from the branch, `/branch-open` Step 3) → run it through the script, after committing, because it packs refs and never the working tree. It runs every site in `scripts/fleet-sites.json` in turn (CMS content fetched once per site, `--only <names>` for fewer), prints one verdict per site to paste into Step 7's entry, and exits 1 when anything differs; each difference gets explained there. A site whose folder may not be published is listed by a neutral name and gets its `dir` from the gitignored `scripts/fleet-sites.local.json`, so a fresh clone or worktree recreates that file first, or the run refuses that site. It takes well over ten minutes, so run it in the background:
 
   ```bash
   BASE=$(node scripts/base-branch.mjs) || exit 1
