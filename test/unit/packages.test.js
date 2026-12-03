@@ -366,7 +366,7 @@ describe('packageMembers', () => {
   })
 })
 
-// A member page's references are parked at its write (`KissPage.references`),
+// A member page's references are parked at its write (`KissPage.facts.references`),
 // and the packager walks those, not the file. Here the two disagree on
 // purpose, so the zip shows which one was read.
 describe('writePackages', () => {

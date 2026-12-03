@@ -17,31 +17,28 @@
  */
 export function withoutConfig(options: Record<string, any>): Record<string, any>;
 /**
- * What the link scan, the audit, the packager's walk and the integrity check
- * read from a page's written bytes, in one pass at the write. Both write
+ * What the link scan, the audit, the extensions' page facts and the integrity
+ * check read from a page's written bytes, in one pass at the write. Both write
  * sites call it (`generate()` and `replaceInOutput()`), so a purge rewrite
  * cannot leave one fact stale. `links` and `audit` come from the string as
- * rendered. `references` and `integrity` replace a read of the file, so they
+ * rendered. `facts` and `integrity` replace a read of the file, so they
  * come from what such a read gives back: the UTF-8 round trip, which turns a
  * lone surrogate into U+FFFD as the write does.
  *
  * @param {string} html the bytes written, as a string
  * @param {string} outputPath where they were written
- * @param {{ packaged: boolean, integrity: boolean }} wants `packaged`: the page
- *   is in a learning package; `integrity`: the build checks integrity (not dev)
- * @returns {{ links: string[], audit: import('./audit.js').PageFacts, references: { needs: string[], anchors: string[], base: string|null }|null, integrity: { ref: string, integrity: string }[]|null }}
+ * @param {{ facts: import('./extensions.js').PageFact[], integrity: boolean }} wants
+ *   `facts`: the extension facts this page needs (learning packages'
+ *   `references` for a member page); `integrity`: the build checks integrity (not dev)
+ * @returns {{ links: string[], audit: import('./audit.js').PageFacts, facts: Record<string, unknown>|null, integrity: { ref: string, integrity: string }[]|null }}
  */
 export function describeOutput(html: string, outputPath: string, wants: {
-    packaged: boolean;
+    facts: import("./extensions.js").PageFact[];
     integrity: boolean;
 }): {
     links: string[];
     audit: import("./audit.js").PageFacts;
-    references: {
-        needs: string[];
-        anchors: string[];
-        base: string | null;
-    } | null;
+    facts: Record<string, unknown> | null;
     integrity: {
         ref: string;
         integrity: string;
@@ -86,12 +83,8 @@ export class KissPage {
     links: string[] | null;
     /** @type {import('./audit.js').PageFacts|null} */
     audit: import("./audit.js").PageFacts | null;
-    /** @type {{ needs: string[], anchors: string[], base: string|null }|null} */
-    references: {
-        needs: string[];
-        anchors: string[];
-        base: string | null;
-    } | null;
+    /** @type {Record<string, any>|null} */
+    facts: Record<string, any> | null;
     /** @type {{ ref: string, integrity: string }[]|null} */
     integrity: {
         ref: string;

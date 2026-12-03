@@ -87,10 +87,6 @@ export function writeHostCacheHeaders(state: Pick<BuildState, "site" | "staging"
  */
 export function writeAliasRedirects(state: Pick<BuildState, "site" | "staging" | "failures" | "assets" | "build">): Promise<void>;
 /**
- * @param {Pick<BuildState, 'site'|'lifecycle'|'staging'|'failures'|'assets'|'build'>} state
- */
-export function writeLearningPackages(state: Pick<BuildState, "site" | "lifecycle" | "staging" | "failures" | "assets" | "build">): Promise<void>;
-/**
  * @param {Pick<BuildState, 'site'>} state
  */
 export function lastBuildRecord(state: Pick<BuildState, "site">): import("./build-report.js").BuildReport;
@@ -118,16 +114,9 @@ export function findRedirectChanges(state: Pick<BuildState, "site" | "staging" |
     }[];
 };
 /**
- * One step of the settle sequence.
- *
- * @typedef {Object} SettleStep
- * @property {string} name
- * @property {'finalise'|'verify'} stage
- * @property {(state: BuildState) => Promise<unknown>|void} run its own latch and its own skip conditions are inside it
- */
-/**
  * The settle sequence, in the order `complete()` walks it: after the drain,
  * above the three-way branch that discards or promotes the staging folder.
+ * Core's steps and each extension's, in `SETTLE_ORDER`, built once at load.
  * The steps share no skip rule; each keeps its own.
  *
  * @type {SettleStep[]}

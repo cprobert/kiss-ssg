@@ -359,7 +359,8 @@ describe('generate', () => {
 
 // `describeOutput`: what the packager and the integrity check used to read
 // back from disk is parked on the page at the write, each with its own null
-// rule (lib/kiss-page.js, the `references` and `integrity` fields).
+// rule (lib/kiss-page.js, the `facts` and `integrity` fields; learning
+// packages' `references` is `facts.references`).
 describe('the facts parked at the write', () => {
   let site
   afterEach(async () => {
@@ -376,7 +377,7 @@ describe('the facts parked at the write', () => {
       options: { package: 'a' },
     })
     await member.generate()
-    expect(member.references).toEqual({
+    expect(member.facts.references).toEqual({
       needs: ['/i.png', '/s.js'],
       anchors: ['/next.html'],
       base: null,
@@ -384,7 +385,7 @@ describe('the facts parked at the write', () => {
     const loose = make(body, { buildDir: site.build, slug: 'l' })
     await loose.generate()
     expect(loose.hash).not.toBeNull()
-    expect(loose.references).toBeNull()
+    expect(loose.facts).toBeNull()
     const data = make(body, {
       buildDir: site.build,
       slug: 'd',
@@ -393,7 +394,7 @@ describe('the facts parked at the write', () => {
     })
     await data.generate()
     expect(data.hash).not.toBeNull()
-    expect(data.references).toBeNull()
+    expect(data.facts).toBeNull()
     expect(data.integrity).toBeNull()
   })
 
@@ -412,7 +413,7 @@ describe('the facts parked at the write', () => {
     expect(dev.hash).not.toBeNull()
     expect(dev.integrity).toBeNull()
     // Nor references: the packager does not run in dev either.
-    expect(dev.references).toBeNull()
+    expect(dev.facts).toBeNull()
   })
 
   it('clears both with the hash when a re-render fails', async () => {
@@ -423,11 +424,11 @@ describe('the facts parked at the write', () => {
       options: { package: 'a' },
     })
     await p.generate()
-    expect(p.references).not.toBeNull()
+    expect(p.facts.references).not.toBeNull()
     expect(p.integrity).not.toBeNull()
     p._path = '../../escaped'
     await expect(p.generate()).rejects.toThrow(/build folder/)
-    expect(p.references).toBeNull()
+    expect(p.facts).toBeNull()
     expect(p.integrity).toBeNull()
   })
 
@@ -447,7 +448,7 @@ describe('the facts parked at the write', () => {
     expect(p.audit.title).toBe('Old /t.js')
     expect(p.links).toEqual(extractLinks(html))
     expect(p.audit).toEqual(extractPageFacts(html, p.outputPath))
-    expect(p.references).toEqual(extractPackageReferences(html))
+    expect(p.facts.references).toEqual(extractPackageReferences(html))
     expect(p.integrity).toEqual(extractIntegrity(html))
     expect(p.integrity).toEqual([{ ref: '/t.js', integrity: 'sha384-X' }])
   })
@@ -468,7 +469,7 @@ describe('the facts parked at the write', () => {
     await p.generate()
     const read = await fs.readFile(p.outputPath, 'utf8')
     expect(read).toContain('/x�.html')
-    expect(p.references).toEqual(extractPackageReferences(read))
+    expect(p.facts.references).toEqual(extractPackageReferences(read))
     expect(p.integrity).toEqual(extractIntegrity(read))
     expect(p.integrity).toEqual([{ ref: '/s�.js', integrity: 'sha384-�' }])
   })

@@ -37,8 +37,8 @@ describe('createBuildState', () => {
         closing: false,
         drainDepth: 0,
         generateRequested: false,
-        packagesDevNoticed: false,
       },
+      extensions: { packages: { devNoticed: false } },
       staging: {
         stagingDir: null,
         oldDir: null,
@@ -117,7 +117,6 @@ describe('createBuildState', () => {
           audit: null,
           robots: null,
           redirects: null,
-          packages: null,
           purge: null,
           images: null,
           cacheHeaders: null,
@@ -125,13 +124,13 @@ describe('createBuildState', () => {
         },
         runs: {
           redirects: null,
-          packages: null,
           bannerRegistry: null,
           consentClient: null,
           cacheHeaders: null,
           purge: null,
           images: null,
         },
+        extensions: { packages: { run: null, result: null } },
       },
       watch: {
         watcher: null,

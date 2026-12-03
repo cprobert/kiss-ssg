@@ -1,0 +1,109 @@
+import { describe, it, expect } from 'vitest'
+import Handlebars from 'handlebars'
+import {
+  BUILT_IN_EXTENSIONS,
+  SETTLE_ORDER,
+  extensionSteps,
+  freshExtensionBuildState,
+  freshExtensionInstanceState,
+  pageOptionProblem,
+  registerExtensionHelpers,
+  resolveExtensionConfig,
+  wantedPageFacts,
+} from '../../lib/extensions.js'
+import { SETTLE_STEPS } from '../../lib/build-finish.js'
+
+// Nothing in the registry is validated at module load (the contract's §3):
+// these are its checks.
+describe('the registry', () => {
+  it('names each extension once', () => {
+    const names = BUILT_IN_EXTENSIONS.map((ext) => ext.name)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('orders every settle step, core and extension alike, exactly once', () => {
+    expect(SETTLE_STEPS.map((step) => step.name)).toEqual([...SETTLE_ORDER])
+    expect(new Set(SETTLE_ORDER).size).toBe(SETTLE_ORDER.length)
+  })
+
+  it('puts every extension step in SETTLE_ORDER', () => {
+    for (const step of extensionSteps())
+      expect(SETTLE_ORDER).toContain(step.name)
+  })
+})
+
+describe('resolveExtensionConfig', () => {
+  const tools = {
+    defaults: {
+      format: 'imscp',
+      dir: 'packages',
+      title: null,
+      only: null,
+      schemas: false,
+    },
+    withoutUndefined: (o) =>
+      Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)),
+  }
+
+  it('resolves the key through the extension that owns it', () => {
+    expect(resolveExtensionConfig('packages', false, tools)).toBe(false)
+    expect(resolveExtensionConfig('packages', { dir: 'z' }, tools)).toEqual({
+      ...tools.defaults,
+      dir: 'z',
+    })
+  })
+
+  it('refuses a key no extension owns', () => {
+    expect(() => resolveExtensionConfig('nope', {}, tools)).toThrow(
+      'no extension resolves config.nope',
+    )
+  })
+})
+
+describe('pageOptionProblem', () => {
+  it('is null for options every extension accepts', () => {
+    expect(pageOptionProblem({})).toBeNull()
+    expect(pageOptionProblem({ package: 'a-1' })).toBeNull()
+  })
+
+  it('is the first extension problem, without the view core appends', () => {
+    expect(pageOptionProblem({ package: 'A' })).toBe(
+      "package must be a slug (lower-case letters, digits and hyphens), got 'A'",
+    )
+  })
+})
+
+describe('wantedPageFacts', () => {
+  it('asks for a fact only where its extension wants it', () => {
+    const names = (page) => wantedPageFacts(page).map((fact) => fact.name)
+    expect(names({ dev: false, options: { package: 'a' } })).toEqual([
+      'references',
+    ])
+    expect(names({ dev: true, options: { package: 'a' } })).toEqual([])
+    expect(names({ dev: false, options: {} })).toEqual([])
+    expect(names({ dev: false, options: undefined })).toEqual([])
+  })
+})
+
+describe('registerExtensionHelpers', () => {
+  it('registers each extension helper on the environment it is given', () => {
+    const hbs = Handlebars.create()
+    registerExtensionHelpers(hbs, {
+      config: /** @type {any} */ ({}),
+      logger: /** @type {any} */ ({ error: () => {} }),
+    })
+    expect(Object.keys(hbs.helpers)).toContain('scormBridge')
+  })
+})
+
+describe('extension state', () => {
+  it('builds a fresh object per call, by extension name', () => {
+    const a = freshExtensionBuildState()
+    const b = freshExtensionBuildState()
+    expect(a).toEqual({ packages: { run: null, result: null } })
+    expect(a.packages).not.toBe(b.packages)
+    expect(freshExtensionInstanceState()).toEqual({
+      packages: { devNoticed: false },
+    })
+  })
+})

@@ -7,6 +7,9 @@ import { silentLogger } from '../../lib/logger.js'
 import { formatReport, packageSize } from '../../lib/build-report.js'
 import { makeSite } from '../helpers/site.js'
 import { readZipEntries } from '../helpers/zip.js'
+import { stateOf } from '../helpers/state.js'
+import { resetBuild } from '../../lib/build-state.js'
+import { SETTLE_STEPS } from '../../lib/build-finish.js'
 
 let site
 let kiss
@@ -539,6 +542,70 @@ describe('learning packages', () => {
       zipAt('out/zips/l2.scorm12.zip').get('imsmanifest.xml').toString(),
     ).toContain('<title>l2: 2 pages</title>')
     expect(notice).toHaveBeenCalledWith(expect.stringMatching(/nope/))
+  })
+
+  // The step's two state homes have different lifetimes: its latch and
+  // result belong to one build, so a replay (`resetBuild`) writes the zips
+  // again; the dev notice belongs to the instance, so a replay says it once.
+  it('writes the zips again after a replay resets the build', async () => {
+    await build()
+    const state = stateOf(kiss)
+    const step = SETTLE_STEPS.find((s) => s.name === 'packages')
+    fs.rmSync(`${site.build}/packages`, { recursive: true })
+    await step.run(state)
+    expect(fs.existsSync(`${site.build}/packages`)).toBe(false)
+    // A replay re-registers its pages after the reset; the stack stands in.
+    const { stack } = state.build
+    resetBuild(state)
+    state.build.stack = stack
+    await step.run(state)
+    expect(fs.readdirSync(`${site.build}/packages`).sort()).toEqual([
+      'l1.imscp.zip',
+      'l2.imscp.zip',
+    ])
+  })
+
+  // The nested pattern: a generate() callback calls complete() while the
+  // outer complete() is settling. The step's latch makes the two calls share
+  // one write, into the one staging folder that is promoted.
+  it('writes each zip once for the nested complete() pattern', async () => {
+    site = await makeSite(FILES)
+    const info = vi.fn()
+    kiss = new Kiss({
+      folders: site.folders,
+      siteUrl: 'https://e.com/',
+      cleanBuild: 'atomic',
+      logger: { ...silentLogger, info },
+    })
+    let inner
+    lesson(lesson(kiss, 'l1'), 'l2').generate(function () {
+      inner = this.complete()
+    })
+    await kiss.complete()
+    await inner
+    const written = info.mock.calls.filter((call) =>
+      String(call[0]).startsWith('Package: '),
+    )
+    expect(written).toHaveLength(2)
+    expect(fs.readdirSync(`${site.build}/packages`).sort()).toEqual([
+      'l1.imscp.zip',
+      'l2.imscp.zip',
+    ])
+    expect(kiss.report().packages.map((p) => p.id)).toEqual(['l1', 'l2'])
+  })
+
+  it('says once per instance that dev writes no packages, across a replay', async () => {
+    const notice = vi.fn()
+    await build({ dev: true, logger: { ...silentLogger, notice } })
+    const devNotice = (call) => /written by one-shot builds/.test(call[0])
+    expect(notice.mock.calls.filter(devNotice)).toHaveLength(1)
+    const state = stateOf(kiss)
+    const { stack } = state.build
+    resetBuild(state)
+    state.build.stack = stack
+    await SETTLE_STEPS.find((s) => s.name === 'packages').run(state)
+    expect(notice.mock.calls.filter(devNotice)).toHaveLength(1)
+    expect(fs.existsSync(`${site.build}/packages`)).toBe(false)
   })
 
   it('never packs a stale file or an earlier zip, even when a page links to it', async () => {

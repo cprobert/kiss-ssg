@@ -8,7 +8,7 @@ It is one inline `<script>`, not a file: the `{{scormBridge}}` helper renders it
 
 ## Public interface
 
-- `scormBridgeScript({ complete = 'manual' })` → `string`: `<script>(<the bridge>)(window,<manual>)</script>`, where `<manual>` is `false` only for `complete: 'seen'`. The same bytes on every call. The option takes the helper's own words, so `{{scormBridge complete=…}}` passes its value straight through. The `scormBridge` helper (`AIKB/handlebars-helpers.md`) is its only caller in kiss.
+- `scormBridgeScript({ complete = 'manual' })` → `string`: `<script>(<the bridge>)(window,<manual>)</script>`, where `<manual>` is `false` only for `complete: 'seen'`. The same bytes on every call. The option takes the helper's own words, so `{{scormBridge complete=…}}` passes its value straight through. The `scormBridge` helper (`AIKB/handlebars-helpers.md`), registered by `lib/learning-packages.js`, is its only caller in kiss.
 - In the browser, `window.kissScorm`:
   - `available`: `true` while a session with an LMS is open.
   - `interaction({ id, type = 'choice', response, correct, result })`: one `cmi.interactions.n` entry at `n = cmi.interactions._count`: `id` first (SCORM 1.2 requires it of a new entry), then `type`, `student_response`, `correct_responses.n.pattern` (one per correct answer), `result` (`true` or `'correct'` is `correct`, anything else `wrong`) and `time` (CMITime, `HH:MM:SS`); then a commit. A `choice` answer is a letter: an option index (`0` is `a`) or a letter given; a `response` array is several, comma-separated (`c,a`). `correct` is a **pattern**, encoded apart from the response (`keys`): an array is a set every choice of which is required, `{a,c}` in SCORM 1.2's CMIFeedback, where a bare `a,c` means something else; `{ anyOf: [...] }` lists alternatives, each its own `correct_responses.n`, each a letter or a set. Before the Codex adversarial review of 2026-10-25 both went through one encoder, so a multi-select key was recorded as `a,c`. A non-`choice` type takes `{ anyOf }` the same way, each value as a string.
@@ -36,7 +36,7 @@ Nothing: the bridge runs in the browser, on `window` alone.
 
 ## Depended on by
 
-`lib/handlebars-helpers.js` (`scormBridge`). `test/unit/scorm-bridge.test.js` runs the script in Node's `vm` against a scripted SCORM 1.2 `API` and stub frames, as rendered and as minified.
+`lib/learning-packages.js` (the `scormBridge` helper). `test/unit/scorm-bridge.test.js` runs the script in Node's `vm` against a scripted SCORM 1.2 `API` and stub frames, as rendered and as minified.
 
 ## Non-obvious behavior
 

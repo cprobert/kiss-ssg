@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { pathToFileURL } from 'node:url'
 import Kiss, { ENTRY, utils } from '../helpers/kiss.js'
 import { makeSite } from '../helpers/site.js'
 
@@ -78,4 +79,29 @@ describe('package entry', () => {
     expect(typeof Kiss).toBe('function')
     expect(utils.toSlug('A B')).toBe('a-b')
   })
+})
+
+// An import cycle shows only in the order modules are first evaluated: a
+// binding read at load time before its module has run is a TDZ error. So each
+// module that a registry of extensions could join a cycle with is imported
+// first, alone, in a fresh process, as a script that imports it would.
+describe('module entry order', () => {
+  const lib = path.resolve(import.meta.dirname, '../../lib')
+  for (const name of [
+    'learning-packages.js',
+    'extensions.js',
+    'config.js',
+    'build-finish.js',
+    'kiss.js',
+  ]) {
+    it(`loads lib/${name} when it is the first module imported`, async () => {
+      const url = pathToFileURL(path.join(lib, name)).href
+      const { stdout } = await run(process.execPath, [
+        '--input-type=module',
+        '-e',
+        `const m = await import(${JSON.stringify(url)}); console.log(Object.keys(m).length > 0)`,
+      ])
+      expect(stdout.trim()).toBe('true')
+    })
+  }
 })

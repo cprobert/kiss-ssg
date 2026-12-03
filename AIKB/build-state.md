@@ -13,9 +13,11 @@ The state holds nine parts:
   `verbose` (the same values as `kiss.config`, `kiss.logger`, `kiss.handlebars` and
   `kiss.verbose`), `api` (the public instance), `run` (the frozen `RunRequest` the build was made
   under), `checkMode`, `ownsFolder`, `keepFolder`, `helpersExplicit` and `imageCacheDir`.
-- **`lifecycle`**, written by `lib/kiss.js` (`packagesDevNoticed` by the packages step in
-  `lib/build-finish.js`): `started`, `closing`, `drainDepth`, `generateRequested`,
-  `packagesDevNoticed`.
+- **`lifecycle`**, written by `lib/kiss.js`: `started`, `closing`, `drainDepth`,
+  `generateRequested`.
+- **`extensions`**, each built-in extension's state for the instance, by name
+  (`freshExtensionInstanceState()`, `lib/extensions.js`), written by its own steps and never reset
+  by a replay: `packages.devNoticed`, the once-per-instance dev notice.
 - **`staging`**, written by `lib/staging.js` (`stagingDir` and `oldDir` first set by the folder
   setup in `lib/kiss.js`): `stagingDir`, `oldDir`, `buildTarget`, `settled`, `promotedFrom`.
 - **`failures`**, pushed by every producer (`kiss.js`, `page-registry.js`, `asset-copy.js`,
@@ -51,9 +53,11 @@ The state holds nine parts:
   `assetQueue`, `idIndex`, `idNoticed`, `startedAt`, `debugWritten`, `finishedAt`, `report`,
   `pipelineResults`, `paths` (`sitemap`, `llms`, `feed`, `redirects`, `redirectsJson`),
   `redirectsFormats`, `redirectsFiles`, `redirectsUnset`, `results` (`links`, `audit`, `robots`,
-  `redirects`, `packages`, `purge`, `images`, `cacheHeaders`, `aikb`) and `runs` (the seven
-  latched settle writers: `redirects`, `packages`, `bannerRegistry`, `consentClient`,
-  `cacheHeaders`, `purge`, `images`).
+  `redirects`, `purge`, `images`, `cacheHeaders`, `aikb`), `runs` (the six latched core settle
+  writers: `redirects`, `bannerRegistry`, `consentClient`, `cacheHeaders`, `purge`, `images`) and
+  `extensions` (each built-in extension's state for this build, by name, from
+  `freshExtensionBuildState()`: `packages.run`, the step's latch, and `packages.result`, the
+  report's `packages`).
 - **`watch`**, written by `lib/rebuild.js` (and by `lib/kiss.js`'s start and `close()`, for the
   server): `watcher`, `devServer`, `inFlight` (the rebuild queue's in-flight slot), the pending
   slot (`pendingReplay`, `pendingTargets`, `pendingAssets`) and `unswept` (the paths a replay
@@ -109,7 +113,9 @@ The meaning of each field is on its `@property` in the typedefs.
 ## Depends on
 
 `lib/dependency-graph.js` and `lib/images.js` (`createImageIndex`) at run time, for the
-`render.graph` and `render.imageIndex` a new state starts with. Its typedefs import types from
+`render.graph` and `render.imageIndex` a new state starts with, and `lib/extensions.js`
+(`freshExtensionBuildState`, `freshExtensionInstanceState`) for `build.extensions` and
+`extensions`. Its typedefs import types from
 `lib/config.js`, `lib/logger.js`, `handlebars`, `lib/kiss.js`, `lib/kiss-page.js`,
 `lib/robots.js`, `lib/run-state.js`, `lib/output-registry.js`, `lib/asset-manifest.js`,
 `lib/build-report.js`, `lib/pipeline.js`, `lib/packages.js`, `lib/css-purge.js` and
