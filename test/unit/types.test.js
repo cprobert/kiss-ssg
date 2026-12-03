@@ -50,6 +50,53 @@ describe('types/ is what `npm run types` emits', () => {
   )
 })
 
+// The declarations a consuming site's editor reads: every file reachable from
+// the entry by an `import("./…")` or `from './…'`. The extension moves hold
+// these byte-identical to the base (planning/plans/
+// 2026-12-02-extension-contract.md §5 and §9), so the list is pinned here
+// rather than re-counted by hand at each move. A module joining or leaving
+// it is a public-surface change to decide, not a count to update.
+describe('the public type closure', () => {
+  const closure = () => {
+    const seen = new Set()
+    const queue = ['kiss.d.ts']
+    while (queue.length > 0) {
+      const file = /** @type {string} */ (queue.pop())
+      if (seen.has(file)) continue
+      seen.add(file)
+      const text = fs.readFileSync(path.join(checkedIn, file), 'utf8')
+      for (const match of text.matchAll(
+        /(?:import\(|from )['"]\.\/([^'"]+?)(?:\.js)?['"]/g,
+      ))
+        queue.push(`${match[1]}.d.ts`)
+    }
+    return [...seen].sort()
+  }
+
+  it('is the entry and the seventeen declarations it reaches', () => {
+    expect(closure()).toEqual([
+      'aikb.d.ts',
+      'audit.d.ts',
+      'build-report.d.ts',
+      'cache-headers.d.ts',
+      'config.d.ts',
+      'consent.d.ts',
+      'css-purge.d.ts',
+      'dependency-graph.d.ts',
+      'html-split.d.ts',
+      'images.d.ts',
+      'kiss.d.ts',
+      'output-registry.d.ts',
+      'packages.d.ts',
+      'partials.d.ts',
+      'pipeline.d.ts',
+      'redirects.d.ts',
+      'robots.d.ts',
+      'utils.d.ts',
+    ])
+  })
+})
+
 describe('the entry declaration keeps its load-bearing exports', () => {
   const entry = fs.readFileSync(path.join(checkedIn, 'kiss.d.ts'), 'utf8')
 

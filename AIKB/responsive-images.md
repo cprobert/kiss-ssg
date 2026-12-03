@@ -20,7 +20,7 @@ Not here, and still core's until embeds move (their poster is drawn by the same 
 
 ## Depended on by
 
-`lib/extensions.js`, its one importer; `lib/build-finish.js`'s `reportInputs` reads `state.build.extensions.images.result` for the report's `images` (the contract's remainder). `test/integration/images.test.js` drives it through a build; `test/unit/responsive-images.test.js` holds its slots.
+`lib/extensions.js`, its one importer; `lib/build-finish.js`'s `reportInputs` takes the report's `images` through this extension's `report.collect` (`state.build.extensions.images.result`); `lib/build-report.js` keeps the mapping. `test/integration/images.test.js` drives it through a build; `test/unit/responsive-images.test.js` holds its slots.
 
 ## Non-obvious behavior
 

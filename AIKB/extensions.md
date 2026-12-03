@@ -13,9 +13,10 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 - `pageOptionProblem(options)` → `string|null`: the first problem any extension's `pageOptions` validator finds, without the view. `lib/page-registry.js` appends ` (<view>)`, logs it and fails the page.
 - `wantedPageFacts({ dev, options })` → `PageFact[]`: the facts this page needs read from its written bytes. `lib/kiss-page.js`'s `describeOutput` extracts them into `page.facts`.
 - `registerExtensionHelpers(hbs, { config, logger })`: every extension's helpers, called by `registerHandlebarsHelpers` at `scormBridge`'s position.
+- `collectReportSection(key, state, { stackForRecord })` → the raw value of the report key an extension fills (its `report: { key, collect }` slot). `lib/build-finish.js`'s `reportInputs` calls it at that key's place. Throws `no extension fills report.<key>` for a key none fills.
 - `extensionSteps()` → every extension's settle steps.
 - `freshExtensionBuildState()` / `freshExtensionInstanceState()` → `{ [name]: state }`: the two state homes, for `state.build.extensions` (reset with the build) and `state.extensions` (kept for the instance).
-- Typedefs: `Extension`, `ExtensionStep`, `PageFact`, `StepContext`.
+- Typedefs: `Extension`, `ExtensionStep`, `PageFact`, `StepContext`, `ReportSection`, `ReportContext`.
 
 ## Depends on
 
@@ -23,7 +24,7 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 
 ## Depended on by
 
-`lib/config.js` (`resolveExtensionConfig`), `lib/page-registry.js` (`pageOptionProblem`), `lib/kiss-page.js` (`wantedPageFacts`), `lib/handlebars-helpers.js` (`registerExtensionHelpers`), `lib/build-finish.js` (`SETTLE_ORDER`, `extensionSteps`), `lib/build-state.js` (the two state builders). `test/unit/extensions.test.js`.
+`lib/config.js` (`resolveExtensionConfig`), `lib/page-registry.js` (`pageOptionProblem`), `lib/kiss-page.js` (`wantedPageFacts`), `lib/handlebars-helpers.js` (`registerExtensionHelpers`), `lib/build-finish.js` (`SETTLE_ORDER`, `extensionSteps`, `collectReportSection`), `lib/build-state.js` (the two state builders). `test/unit/extensions.test.js`.
 
 ## Non-obvious behavior
 
@@ -31,4 +32,4 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 - **An extension file imports only leaf modules** (the contract's §2). Anything it needs from core is handed in: `StepContext` (`stackForRecord`, `writeRoot`, `packageSize`) by `build-finish.js`, `defaults` and `withoutUndefined` by `config.js`. A core import would close a cycle through this module, and `BUILT_IN_EXTENSIONS` or `SETTLE_STEPS` would be read before it exists. `test/integration/esm.test.js` imports each of `learning-packages.js`, `purge.js`, `responsive-images.js`, `extensions.js`, `config.js`, `build-finish.js` and `kiss.js` first in a fresh process to catch that.
 - **The registry skips nothing for a disabled extension.** Each slot's function decides for itself from what it reads, as the code did before the move: packages' `references` fact is still extracted for a member page when `config.packages` is `false`.
 - **Files stay flat in `lib/`.** `test/aikb.test.js` and `scripts/budgets.mjs` read only the top level of `lib/`, so a `lib/extensions/` folder would escape the AIKB rule and the `coreLines` budget.
-- **The report section is a reserved slot**, specified when consent moves (roadmap Phase 4, step 3). Until then `lib/build-report.js` and `lib/check.js` keep packages' report and diff code (`lib/build-report.js` keeps images' report too), and `reportInputs` reads `state.build.extensions.packages.result` and `state.build.extensions.images.result`.
+- **The report slot is `collect` only** (the contract's 2026-12-03 consent section, §4.7). An extension supplies its section's raw value; core keeps the key's position (`reportInputs`), and `lib/build-report.js` keeps the mapping out of staging, each section's failure rule, the summary lines and `packageSize`. `build-report.js` must not import this module: `bin/kiss-ssg.js` imports `formatReport` at its top, so a registry import there would load every extension into every command. `lib/check.js` keeps the packages and consent diffs (commands are reserved).

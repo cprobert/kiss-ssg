@@ -37,6 +37,15 @@ export function registerExtensionHelpers(hbs: typeof import("handlebars"), conte
     config: import("./config.js").KissConfig;
     logger: ReturnType<typeof import("./logger.js").createLogger>;
 }): void;
+/**
+ * The raw value of the report key an extension fills.
+ *
+ * @param {string} key
+ * @param {Pick<BuildState, 'site'|'build'>} state
+ * @param {ReportContext} context
+ * @returns {unknown}
+ */
+export function collectReportSection(key: string, state: Pick<BuildState, "site" | "build">, context: ReportContext): unknown;
 /** @returns {ExtensionStep[]} every extension's settle steps */
 export function extensionSteps(): ExtensionStep[];
 /**
@@ -79,6 +88,22 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @property {(read: string) => unknown} extract from the bytes as a read of the file gives them back (the UTF-8 round trip)
  */
 /**
+ * What core hands an extension's report `collect`.
+ *
+ * @typedef {Object} ReportContext
+ * @property {typeof import('./page-registry.js').stackForRecord} stackForRecord
+ */
+/**
+ * An extension's section of the build report: the raw value core puts at
+ * `key`. Core keeps the key's position, the mapping out of staging, the
+ * failure rule and the summary lines (`lib/build-report.js`, which imports
+ * no extension, so no command loads one).
+ *
+ * @typedef {Object} ReportSection
+ * @property {string} key the report key it fills
+ * @property {(state: Pick<BuildState, 'site'|'build'>, context: ReportContext) => unknown} collect read at every assembly of the report, `refreshReport()` included
+ */
+/**
  * A built-in extension. Every slot is optional.
  *
  * @typedef {Object} Extension
@@ -89,6 +114,7 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @property {(hbs: typeof import('handlebars'), context: { config: import('./config.js').KissConfig, logger: ReturnType<typeof import('./logger.js').createLogger> }) => void} [helpers]
  * @property {ExtensionStep[]} [steps]
  * @property {{ build?: () => object, instance?: () => object }} [state] each build's state (reset with the build) and the instance's (kept)
+ * @property {ReportSection} [report]
  */
 /** @type {readonly Extension[]} */
 export const BUILT_IN_EXTENSIONS: readonly Extension[];
@@ -141,6 +167,28 @@ export type PageFact = {
     extract: (read: string) => unknown;
 };
 /**
+ * What core hands an extension's report `collect`.
+ */
+export type ReportContext = {
+    stackForRecord: typeof import("./page-registry.js").stackForRecord;
+};
+/**
+ * An extension's section of the build report: the raw value core puts at
+ * `key`. Core keeps the key's position, the mapping out of staging, the
+ * failure rule and the summary lines (`lib/build-report.js`, which imports
+ * no extension, so no command loads one).
+ */
+export type ReportSection = {
+    /**
+     * the report key it fills
+     */
+    key: string;
+    /**
+     * read at every assembly of the report, `refreshReport()` included
+     */
+    collect: (state: Pick<BuildState, "site" | "build">, context: ReportContext) => unknown;
+};
+/**
  * A built-in extension. Every slot is optional.
  */
 export type Extension = {
@@ -172,4 +220,5 @@ export type Extension = {
         build?: () => object;
         instance?: () => object;
     };
+    report?: ReportSection;
 };

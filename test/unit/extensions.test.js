@@ -3,6 +3,7 @@ import Handlebars from 'handlebars'
 import {
   BUILT_IN_EXTENSIONS,
   SETTLE_ORDER,
+  collectReportSection,
   extensionSteps,
   freshExtensionBuildState,
   freshExtensionInstanceState,
@@ -82,6 +83,40 @@ describe('wantedPageFacts', () => {
     expect(names({ dev: true, options: { package: 'a' } })).toEqual([])
     expect(names({ dev: false, options: {} })).toEqual([])
     expect(names({ dev: false, options: undefined })).toEqual([])
+  })
+})
+
+describe('collectReportSection', () => {
+  const context = { stackForRecord: () => [] }
+
+  it('names each report key once', () => {
+    const keys = BUILT_IN_EXTENSIONS.flatMap((ext) =>
+      ext.report ? [ext.report.key] : [],
+    )
+    expect(keys).toEqual(['images', 'packages'])
+  })
+
+  it('reads the section from the extension that fills the key', () => {
+    const state = /** @type {any} */ ({
+      build: {
+        extensions: {
+          packages: { result: [{ id: 'l1' }] },
+          images: { result: { requested: 1 } },
+        },
+      },
+    })
+    expect(collectReportSection('packages', state, context)).toEqual([
+      { id: 'l1' },
+    ])
+    expect(collectReportSection('images', state, context)).toEqual({
+      requested: 1,
+    })
+  })
+
+  it('refuses a key no extension fills', () => {
+    expect(() =>
+      collectReportSection('audit', /** @type {any} */ ({}), context),
+    ).toThrow('no extension fills report.audit')
   })
 })
 
