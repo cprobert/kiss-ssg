@@ -100,7 +100,11 @@ describe('extension state', () => {
   it('builds a fresh object per call, by extension name', () => {
     const a = freshExtensionBuildState()
     const b = freshExtensionBuildState()
-    expect(a).toEqual({ packages: { run: null, result: null } })
+    expect(a).toEqual({
+      purge: { run: null, result: null },
+      packages: { run: null, result: null },
+    })
+    expect(a.purge).not.toBe(b.purge)
     expect(a.packages).not.toBe(b.packages)
     expect(freshExtensionInstanceState()).toEqual({
       packages: { devNoticed: false },

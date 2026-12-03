@@ -71,10 +71,6 @@ export function writeConsentClient(state: Pick<BuildState, "site" | "staging" | 
  */
 export function checkPageIntegrity(state: Pick<BuildState, "site" | "staging" | "failures" | "build">): void;
 /**
- * @param {Pick<BuildState, 'site'|'staging'|'failures'|'assets'|'build'>} state
- */
-export function purgeAssets(state: Pick<BuildState, "site" | "staging" | "failures" | "assets" | "build">): Promise<void>;
-/**
  * @param {Pick<BuildState, 'site'|'staging'|'failures'|'render'|'assets'|'build'>} state
  */
 export function encodeImages(state: Pick<BuildState, "site" | "staging" | "failures" | "render" | "assets" | "build">): Promise<void>;

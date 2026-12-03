@@ -39,8 +39,8 @@ Remove the CSS no written page uses from the stylesheets a site names in `config
 
 ## Depended on by
 
-- `lib/build-finish.js` `purgeAssets(state)`, the **first** step of `SETTLE_STEPS` in `complete()`'s settle path, before the images and the redirects. It is latched on `build.runs.purge` and reset per build by a replay's `resetBuild`. It is skipped in dev and on a failed build. It rewrites each written HTML page from `from` to `to` (`KissPage.replaceInOutput`, which re-derives that page's `hash` and all four of its facts, `links`, `audit`, `references` and `integrity`, from the new bytes through `describeOutput`), and logs `Purged <name>: <before> KB → <after> KB`. A throw fails the build as `<purge>`.
-- `lib/config.js` `resolveConfig`, for `assets.purge`.
+- `lib/purge.js`, the `purge` extension (`AIKB/purge.md`): its `purgeAssets(state, context)` is the **first** step of `SETTLE_STEPS` in `complete()`'s settle path, before the images and the redirects. It is latched on `build.extensions.purge.run` and reset per build by a replay's `resetBuild`. It is skipped in dev and on a failed build. It rewrites each written HTML page from `from` to `to` (`KissPage.replaceInOutput`, which re-derives that page's `hash` and all four of its facts, `links`, `audit`, `references` and `integrity`, from the new bytes through `describeOutput`), and logs `Purged <name>: <before> KB → <after> KB`. A throw fails the build as `<purge>`.
+- `lib/purge.js`'s `config.resolve`, which `lib/config.js` `resolveConfig` reaches through `resolveExtensionConfig('assets.purge', …)`.
 
 ## Non-obvious behavior
 

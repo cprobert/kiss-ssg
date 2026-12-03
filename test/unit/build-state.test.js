@@ -117,7 +117,6 @@ describe('createBuildState', () => {
           audit: null,
           robots: null,
           redirects: null,
-          purge: null,
           images: null,
           cacheHeaders: null,
           aikb: null,
@@ -127,10 +126,12 @@ describe('createBuildState', () => {
           bannerRegistry: null,
           consentClient: null,
           cacheHeaders: null,
-          purge: null,
           images: null,
         },
-        extensions: { packages: { run: null, result: null } },
+        extensions: {
+          purge: { run: null, result: null },
+          packages: { run: null, result: null },
+        },
       },
       watch: {
         watcher: null,

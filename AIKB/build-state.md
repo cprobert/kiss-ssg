@@ -53,11 +53,11 @@ The state holds nine parts:
   `assetQueue`, `idIndex`, `idNoticed`, `startedAt`, `debugWritten`, `finishedAt`, `report`,
   `pipelineResults`, `paths` (`sitemap`, `llms`, `feed`, `redirects`, `redirectsJson`),
   `redirectsFormats`, `redirectsFiles`, `redirectsUnset`, `results` (`links`, `audit`, `robots`,
-  `redirects`, `purge`, `images`, `cacheHeaders`, `aikb`), `runs` (the six latched core settle
-  writers: `redirects`, `bannerRegistry`, `consentClient`, `cacheHeaders`, `purge`, `images`) and
-  `extensions` (each built-in extension's state for this build, by name, from
-  `freshExtensionBuildState()`: `packages.run`, the step's latch, and `packages.result`, the
-  report's `packages`).
+  `redirects`, `images`, `cacheHeaders`, `aikb`), `runs` (the five latched core settle writers:
+  `redirects`, `bannerRegistry`, `consentClient`, `cacheHeaders`, `images`) and `extensions` (each
+  built-in extension's state for this build, by name, from `freshExtensionBuildState()`:
+  `purge.run` and `purge.result`, the purge step's latch and what it purged; `packages.run`, the
+  step's latch, and `packages.result`, the report's `packages`).
 - **`watch`**, written by `lib/rebuild.js` (and by `lib/kiss.js`'s start and `close()`, for the
   server): `watcher`, `devServer`, `inFlight` (the rebuild queue's in-flight slot), the pending
   slot (`pendingReplay`, `pendingTargets`, `pendingAssets`) and `unswept` (the paths a replay
