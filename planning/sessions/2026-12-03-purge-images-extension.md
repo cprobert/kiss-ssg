@@ -1,7 +1,7 @@
 ---
 branch: refactor/purge-images-extension
 base: main
-status: open
+status: closed
 opened: 2026-12-03
 scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, .claude/skills/branch-pulse/**, .claude/skills/branch-open/**, .claude/skills/secrets-scan/**, .gitignore
 ---
@@ -72,3 +72,52 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, CHANGELOG.md
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-12-03: CSS purge and image encoding become built-in extensions
+
+_A Claude Code session is supervised collaboration: Claude generates, the human directs and judges. The session's quality is set by how actively the human supervised it. This reflection reads that supervision, as CPD for both._
+
+**What we shipped:** `lib/purge.js` (`427fe68`) and `lib/responsive-images.js` (`c765af2`) behind the extension contract, settle order unchanged; `scripts/fleet-check.mjs` running every kiss site from one list with what each run reached (`56b4c50`, `6a629de`, `32a3aa3`, `65bd728`); the contract amended and narrowed after an adversarial read (`3000370`, `9a121c7`); version 2.21.1 (`4c701c7`). Draft PR #112, 20 commits.
+
+## Reflect — what the session was
+
+**Between planned and emergent, as the open predicted.** The route was mapped by the contract's §7 table and the learning-packages precedent, and the plan held for purge. It moved in two places, both where the open said it might: the image index and `imageMarkup` turned out to be shared with `{{embed}}`'s poster, and the cache-safety check was built from `config.js`'s private helpers. Both were found from the contract alone, before code, and the move narrowed rather than the contract bending. The fleet tool was planned as a first slice and stayed one; the encode path and the course-naming problem were emergent, and each became an Amendment the same hour it appeared.
+
+## Evaluate — how the human supervised the AI
+
+**Verification & ownership, strong and layered.** Every claim of "identical" carried what the run reached: the first fleet run was logged as "the tool's proof and the baseline, not evidence about the move", and the advisor's read of it found that no side had encoded anything (all 483 variants came from the committed caches), which became Amendment 1 and a separate run with the cache emptied (447 encoded on both sides, byte-identical). The operator looked at a1k9training's home page from both builds ("Looked: fine") after first handing the look back, and then ran `/codex:review` over the whole branch themselves. Three independent readers who did not write the code each found something: the adversarial contract read (two blockers, before any code), the advisor (four over-reads of the fleet verdicts, the missing `assets.js` reader), and the fresh-context changelog check (four sentences wider than the code).
+
+**Pushback & steering, light but decisive where it counted.** The operator took the recommended option on almost every question. The two steers that changed the work were strategic, not tactical: "I don't want to publish until we've completed all the extension migrations" (which sets the release cadence for all of Phase 4), and, when the committed site list named the course, choosing a neutral name, a gitignored local list and a rewrite of unpushed history over leaving the name in a commit. That second one is the kind of call only the operator can make — it is about what the public repository says about their clients.
+
+**Learning engagement, thin.** Each pulse offered one decision to explain or overturn (the site's `ref` read without a fetch, the purge latch read off `state.build`, the encode outputs as instance state); all three were kept with no explanation asked. That is defensible on a behaviour-preserving move, but it means the operator's model of where state lives after this branch is Claude's summary, not something they interrogated.
+
+**Iteration discipline, the session's best dimension.** Three pulses for two engine slices and a tooling slice, a fleet run after each slice, the budgets re-recorded in their own commit each time, CI read on the pushed head before every decision. The close found no engine issue — only docs.
+
+**Where supervision was intended versus where it happened.** The docs criterion ("`AIKB/` docs for each moved module and for `extensions.md` updated in the same commits") was held for the docs Claude thought of and missed for the siblings: the third pulse and the close's sweep found ten stale sentences across eight docs (`extensions.md`, `config.md`, `css-purge.md`, `image-encode.md`, `images.md`, `build-report.md`, and `run-state.md`, the last wrong since before this branch). Each said `build-finish.js` or `config.js` still did what had moved. No human was meant to catch that; the finders did, at the pulse that the 2026-11-30 rule moved them to, which is the rule working — but a grep for `purgeAssets`/`encodeImages` across `AIKB/` at the commit that moved them would have found all of them then.
+
+**Competency level: Active supervisor.** Framed with `/branch-open`, pulsed three times by their own hand, looked at the rendered page, ran the independent review, and made the two privacy and release calls themselves. Not yet agentic engineering lead: the technical steering was delegated almost entirely to recommendations, and no explanation was asked for.
+
+## Feedback — recommendations for next session
+
+- **Claude — when a function moves modules, grep its name across `AIKB/`, `CLAUDE.md` and `lib/` comments in the same commit.** `purgeAssets`, `encodeImages`, `resolvePurge`, `resolveImages` and `imageOutputs` each named their old home in docs this branch never opened. `git grep -n '<name>' AIKB` before the commit that moves `<name>`, and the docs criterion holds at the slice instead of at the close.
+- **Claude — a site list or fixture name for a client project is neutral from its first commit.** The course name reached a commit message and the committed list; `test/unit/neutral.test.js` caught it only after it was widened to `scripts/`, and the fix needed a history rewrite. Name a client site by its role (`packages-site`) at the first write.
+- **Operator — ask for one explanation on the next engine move.** Step 3 (consent and embeds) moves the code this branch deliberately left in core (`imageMarkup`, the image index, the cache check). Asking at its first pulse how state is split between `state.build.extensions` and `state.extensions` would make the overturn option real rather than nominal.
+- **Process — the "what was reached" line is now the default fleet evidence; keep the encode-path pattern.** A cache that makes the expensive path unreachable makes "identical" cheap. When a step has a cached and an uncached path, the criterion names both, as Amendment 1 did.
+- **Both — consent has no fleet site.** No consuming site sets `config.consent` (grep, 2026-12-03). Step 3's open must decide what real site, or what fixture standing in for one, carries its fleet evidence.
+
+## Verdict — did we achieve the objective?
+
+**Brief:** Phase 4 step 2 — CSS purge and image encoding behind the extension contract, still in the box, with the fleet check made one command over every kiss consumer first. **Met**, with the image move narrowed by Amendment (good drift: the narrowing was found from the contract, before code, and leaves the shared code for the step that moves embeds).
+
+- [x] **Fleet tool, first slice** — `56b4c50`, `6a629de`, `32a3aa3`; `test/unit/fleet-check.test.js` green, red at main; 10 sites, CMS data fetched, no `.env` left, no absolute path committed (the local list is gitignored).
+- [x] **Each verdict says what it reached** — purge, `{{image}}` (with the encoded/cached split), packages, consent; a reach mismatch fails the check.
+- [x] **Purge is an extension** — `config.js` and `build-finish.js` import no `css-purge.js` (pulse 2).
+- [x] **Image encoding is an extension, as narrowed** — `config.js` and `build-finish.js` import no `images.js` / `image-encode.js` / `images-sweep.js`; `{{image}}`, `imageMarkup`, the index and the cache check stay in core until embeds move (Amendment, pulse 3).
+- [x] **The config slot learns a path** — `assets.purge`, `assets.images`; contract amended in place and adversarially read before code.
+- [x] **Settle order unchanged** — `SETTLE_ORDER` begins `purge, images`; report shape unchanged.
+- [x] **Fleet identical** — all 10 against `74d25c6`, plus the encode path with the cache emptied (447 encoded both sides, 0 differ as bytes).
+- [x] **Operator's own look** — "Looked: fine" (pulse 2); a second look for the images slice declined: "Byte-identical is enough" (pulse 3).
+- [x] **Independent review** — Codex at the first slice ("No actionable regressions") and the operator's `/codex:review` of the whole branch after `ad58739` (same); no `lib/` or `bin/` change since `74d25c6`.
+- [x] **Gates green; AIKB updated** — `npm run gates` all six passed at the close; the AIKB siblings found stale were fixed in `58d5a9c`, `1479806` and `908277b`.
+
+**Measurable impact:** two more features out of the core and behind one contract, `coreLines` up 105 (+43 purge, +62 images, each re-recorded in its own commit); a fleet check that is one command over ten sites and says what each one exercised. **Open:** step 3 (consent and embeds, and with them `{{image}}`'s markup and index); consent's fleet evidence; Dependabot alert #18 / PR #107; no release until Phase 4 is complete (operator, 2026-12-03).
