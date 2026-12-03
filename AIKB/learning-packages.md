@@ -4,7 +4,7 @@
 
 Learning packages as a built-in extension (`planning/plans/2026-12-02-extension-contract.md`): the behaviour packages owns, said in one object. `lib/packages.js`, `lib/package-manifest.js`, `lib/zip.js` and `lib/scorm-bridge.js` do the work; this file says where in a build each piece runs.
 
-Not here, and still core's in 2.21: what naming a `package` does to a page elsewhere (`{{link}}` and consent in `lib/handlebars-helpers.js`, the link scan and the audit through `lib/build-finish.js`), the report's `packages` mapping and summary lines and `check`'s diff (`lib/build-report.js`, `lib/check.js`; the extension supplies only the raw section, through `report.collect`), `DEFAULT_PACKAGES` and the key's place (`lib/config.js`), and where the step runs (`SETTLE_ORDER`, `lib/extensions.js`).
+Not here: what naming a `package` does to a page elsewhere (`{{link}}` in `lib/handlebars-helpers.js`, the consent helpers in `lib/consent-manager.js`, the link scan and the audit through `lib/build-finish.js`; each reads the core page option itself), the report's `packages` mapping and summary lines and `check`'s diff (`lib/build-report.js`, `lib/check.js`; the extension supplies only the raw section, through `report.collect`), `DEFAULT_PACKAGES` and the key's place (`lib/config.js`), and where the step runs (`SETTLE_ORDER`, `lib/extensions.js`).
 
 ## Public interface
 
@@ -12,9 +12,10 @@ Not here, and still core's in 2.21: what naming a `package` does to a page elsew
   - `config`: `{ key: 'packages', resolve: resolvePackages }`. `resolvePackages(packages, { defaults, withoutUndefined })` → the settings or `false`. It merges `config.packages` over `DEFAULT_PACKAGES` (which stays in `lib/config.js`) and throws for anything but settings, `true` or nothing, an unknown `format`, a non-string `dir`, a non-function `title`, an `only` that is not a list of strings, or a non-boolean `schemas`. `PACKAGE_FORMATS` (`imscp`, `scorm12`) lives here.
   - `pageOptions.package`: `checkPackageId(value)` → `null`, or `package must be a slug (lower-case letters, digits and hyphens), got '<value>'` when the value is set and is not a `PACKAGE_ID` string. Core appends the view.
   - `pageFacts`: `references`, wanted when the page is not in dev and `options.package` is a string; extracted with `packages.js`'s `extractReferences` from the read string. It lands at `page.facts.references`.
-  - `helpers`: registers `scormBridge` (`AIKB/handlebars-helpers.md`, `AIKB/scorm-bridge.md`).
+  - `helpers`: returns `scormBridge` (`AIKB/handlebars-helpers.md`, `AIKB/scorm-bridge.md`), which the registry registers first in `HELPER_ORDER`.
   - `steps`: `packages`, a `finalise` step, `writeLearningPackages(state, context)`.
   - `state`: `build: () => ({ run: null, result: null })` at `state.build.extensions.packages`; `instance: () => ({ devNoticed: false })` at `state.extensions.packages`.
+  - `report`: `{ key: 'packages', collect }`, the step's `result`, mapped by `lib/build-report.js` on a failed build too.
 - Typedefs `PackagesBuildState` and `PackagesInstanceState`, referenced from `lib/build-state.js`.
 
 ## Depends on

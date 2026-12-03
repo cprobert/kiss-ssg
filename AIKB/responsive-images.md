@@ -10,13 +10,16 @@ Here too: `{{image}}` (`helpers`) and `imageMarkup` (`provides`), which the regi
 
 - `images`, an `Extension` (`AIKB/extensions.md`):
   - `config`: `{ key: 'assets.images', resolve }`, a dotted key. `resolve` calls `images.js`'s `resolveImages` unchanged: the recipe merged over `DEFAULT_IMAGES`, one level deeper than the rest of `assets`, with the messages it always had.
+  - `provides`: `imageMarkup`, built once per helper environment by `makeImageMarkup(hbs, context)` from `context.images` (or, for a caller with no build, an `images` that locates nothing): `imageMarkup(asked, hash, options, label)` → the markup, its every message starting with `label`. It throws in a build and warns in dev.
+  - `helpers`: returns `image`, which calls `context.provided.imageMarkup(…, 'image')`.
   - `steps`: `images`, a `finalise` step, `encodeImages(state, context)`.
   - `state`: `build: () => ({ run: null, result: null })` at `state.build.extensions.images`; `instance: () => ({ outputs: new Set() })` at `state.extensions.images`.
+  - `report`: `{ key: 'images', collect }`, the step's `result`.
 - Typedefs `ImagesBuildState` and `ImagesInstanceState`, referenced from `lib/build-state.js`.
 
 ## Depends on
 
-`fs-extra`; `./images.js` (`resolveImages`), `./image-encode.js` (`encodeVariants`) and `./images-sweep.js` (`sweepLine`), all leaves. Core's `writeRoot` arrives in the step's `context`, never as an import. The step reads core state as packages' does: `state.render.imageIndex`, `state.site.imageCacheDir`, `state.site.run`, `state.assets.outputs`, `state.assets.defaultCopy` and `state.assets.copySources`.
+`fs-extra`; `./image-header.js` (`RASTER_EXTENSION`, `readImageHeader`), `./images.js` (`resolveImages`, `createImageIndex`, `fileDigest`, `imageArguments`, `pictureHtml`, `plainImgHtml`, `planImage`), `./image-encode.js` (`encodeVariants`) and `./images-sweep.js` (`sweepLine`), all leaves. Core's `writeRoot` arrives in the step's `context`, never as an import. The step reads core state as packages' does: `state.render.imageIndex`, `state.site.imageCacheDir`, `state.site.run`, `state.assets.outputs`, `state.assets.defaultCopy` and `state.assets.copySources`.
 
 ## Depended on by
 

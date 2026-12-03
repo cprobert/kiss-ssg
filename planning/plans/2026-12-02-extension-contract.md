@@ -844,3 +844,35 @@ None of the last four imports a consent module; the Phase 5 split has to know th
   covers some; read before relying on it) and an external `ui.logo` on a site with a path prefix
   (no test today, per the critique).
 - `npm run types`: no file in the public closure changed.
+
+#### Built as (2026-12-03, `4722d76` to `d265f98`)
+
+Where the code settled the section's details, or differs from what it says. The write-up of the
+contract (the roadmap's next item) works from this, not from the draft above.
+
+- **`provides` is `(hbs, context) → value`**, the helpers' signature, not `(context)`. It receives
+  the core `HelperContext` without `state` or `provided`.
+- **The bare-caller `images` default is built inside the provider** (`makeImageMarkup` in
+  `lib/responsive-images.js`), not by the registry. It is still built once, because the provider
+  runs once per helper environment and `{{image}}` and the poster both call what it returns.
+- **The helper context has no `assetUrl` and no `trailingSlash`.** It is `{ config, logger,
+askedBy, lookupPage, assets, images?, extensions? }`. Consent copies `NOT_OURS` and `splitSuffix`
+  and reads `config.links.trailingSlash` itself.
+- **`HELPER_ORDER` is applied by `registerExtensionHelpers`**, which collects every extension's
+  returned helpers and registers them in that order. A name no extension returns is skipped, and
+  `test/unit/extensions.test.js` holds the list equal to what the extensions return.
+- **`pageChecks` sits in `lib/extensions.js` as `pageCheckProblem(output)`**, the first problem
+  or `null`, on the pattern of `pageOptionProblem`.
+- **The config slot may be an array** of `{ key, resolve }` (`ConfigKey`), and `ConfigTools`
+  gained `resolved`. `config.js` passes `{}` for `consent` and `{ resolved: config }` for `embeds`.
+- **The consent per-build state is `{ registry, client, clientName }`**, as drafted. `clientName`
+  is set as the client step's first statement inside its async body, which runs synchronously
+  until the first `await`.
+- **`StepContext` gained `loadMinifier`**, and a `ReportContext` (`{ stackForRecord }`) was added
+  for `collect`.
+- **The slice order was re-cut at slice 3** (above): the helpers moved together.
+- **Coverage added beside the moves:**
+  - `test/unit/consent-manager.test.js`;
+  - the `provides`, `helpers` and `report` slots in `test/unit/responsive-images.test.js`;
+  - the cache-header pin for the client's name (`test/integration/consent.test.js`);
+  - the external-logo pin.
