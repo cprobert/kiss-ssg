@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Encode the variants `{{image}}` asked for into the build, with `sharp`, or copy them from the committed encode cache. It does not decide when it runs (`lib/build-finish.js` `encodeImages` does) and it never prunes the cache (`lib/images-sweep.js` does).
+Encode the variants `{{image}}` asked for into the build, with `sharp`, or copy them from the committed encode cache. It does not decide when it runs (`lib/responsive-images.js` `encodeImages` does) and it never prunes the cache (`lib/images-sweep.js` does).
 
 ## Public interface
 
@@ -28,4 +28,4 @@ Encode the variants `{{image}}` asked for into the build, with `sharp`, or copy 
 - **The cache folder is made on the first miss.** A site with no `{{image}}`, or one served wholly from the cache, never gets a `.kiss-cache` folder: `kiss-ssg check` promises to write nothing for such a site (`test/integration/check.test.js` caught the folder appearing).
 - **An unwritable cache warns once and is skipped**: the build still writes every variant, and the next build encodes them again.
 - **A cache hit is a whole image, not just a non-empty file.** Before copying, the entry must be the variant's format and width, and structurally complete (`lib/image-header.js` `isWholeImageFile`: header plus a few bytes, never a decode). A file cut short, a Git LFS pointer that was never pulled, or another variant's bytes is a miss: encoded again and written over the bad entry (Codex adversarial review, 2026-11-05). A body corrupted in place behind an intact header and ending is not detected, since only a decode would see it; git's own object checks cover a committed file.
-- **A failed source fails only its own variants.** The others are still written, and `lib/build-finish.js` turns each failure into a `failures.list` entry naming the pages. A cache-hit copy that throws is that source's failure too, and `encodeVariants` returns only once every source has settled (`bounded` waits for all its workers before rethrowing). Otherwise one throw ended the call while other sources were still writing, and the build discarded its staging folder under them (Codex adversarial review, 2026-11-05).
+- **A failed source fails only its own variants.** The others are still written, and `lib/responsive-images.js` turns each failure into a `failures.list` entry naming the pages. A cache-hit copy that throws is that source's failure too, and `encodeVariants` returns only once every source has settled (`bounded` waits for all its workers before rethrowing). Otherwise one throw ended the call while other sources were still writing, and the build discarded its staging folder under them (Codex adversarial review, 2026-11-05).
