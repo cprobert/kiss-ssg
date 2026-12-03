@@ -90,6 +90,7 @@ describe('module entry order', () => {
   for (const name of [
     'learning-packages.js',
     'purge.js',
+    'responsive-images.js',
     'extensions.js',
     'config.js',
     'build-finish.js',

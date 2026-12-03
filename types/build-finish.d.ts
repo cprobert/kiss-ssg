@@ -73,10 +73,6 @@ export function checkPageIntegrity(state: Pick<BuildState, "site" | "staging" | 
 /**
  * @param {Pick<BuildState, 'site'|'staging'|'failures'|'render'|'assets'|'build'>} state
  */
-export function encodeImages(state: Pick<BuildState, "site" | "staging" | "failures" | "render" | "assets" | "build">): Promise<void>;
-/**
- * @param {Pick<BuildState, 'site'|'staging'|'failures'|'render'|'assets'|'build'>} state
- */
 export function writeHostCacheHeaders(state: Pick<BuildState, "site" | "staging" | "failures" | "render" | "assets" | "build">): Promise<void>;
 /**
  * @param {Pick<BuildState, 'site'|'staging'|'failures'|'assets'|'build'>} state

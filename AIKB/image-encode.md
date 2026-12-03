@@ -17,7 +17,7 @@ Encode the variants `{{image}}` asked for into the build, with `sharp`, or copy 
 
 ## Depended on by
 
-`lib/build-finish.js` `encodeImages(state)`, the `images` step of `SETTLE_STEPS` in `complete()`'s settle path, straight after the purge.
+`lib/responsive-images.js` `encodeImages(state, context)`, the images extension's step (`AIKB/responsive-images.md`), in `complete()`'s settle path straight after the purge.
 
 ## Non-obvious behavior
 

@@ -103,6 +103,7 @@ Detailed per-module notes live in `AIKB/` — read the relevant doc before chang
 | SCORM 1.2 bridge (`{{scormBridge}}`)                | `lib/scorm-bridge.js`        | `AIKB/scorm-bridge.md`        |
 | Learning packages, as a built-in extension          | `lib/learning-packages.js`   | `AIKB/learning-packages.md`   |
 | CSS purge, as a built-in extension                  | `lib/purge.js`               | `AIKB/purge.md`               |
+| Image encoding, as a built-in extension             | `lib/responsive-images.js`   | `AIKB/responsive-images.md`   |
 | Built-in extensions (the registry, settle order)    | `lib/extensions.js`          | `AIKB/extensions.md`          |
 | Dev server                                          | `lib/dev-server.js`          | `AIKB/dev-server.md`          |
 | File watcher                                        | `lib/watcher.js`             | `AIKB/watcher.md`             |

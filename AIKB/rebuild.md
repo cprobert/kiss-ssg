@@ -72,10 +72,10 @@ first build has settled. Tests call the module functions with `stateOf(kiss)`.
   After the asset re-copy, `runRebuildQueue` asks `imagePagesFor` which pages used the edited
   files. In dev those pages are re-rendered (their markup carries the image's size). Outside
   dev the queue replays the whole site instead, because the variants' names changed and only a
-  settled build encodes; a scoped re-render never settles. The replay resets `build.runs.images`,
-  `build.results.images` and the image index (`render.imageIndex.reset()`) beside the purge's
-  latch, and keeps `assets.imageOutputs`, which is what lets the replay's encode remove the
-  variants no page asks for now.
+  settled build encodes; a scoped re-render never settles. The replay resets `build.extensions.images`
+  (the images extension's latch and result) and the image index (`render.imageIndex.reset()`)
+  beside the purge's latch, and keeps the extension's `extensions.images.outputs`, which is what
+  lets the replay's encode remove the variants no page asks for now.
 
 - `replaySession` resets `build.runs.cacheHeaders`, `build.results.cacheHeaders` and `build.redirectsUnset` with the redirects latch, so a non-dev replay writes the cache-header files again and the audit's `host-unset` reads this build's answer, not the last one's.
 - `replaySession` resets `build.runs.bannerRegistry` and `build.runs.consentClient` with the redirects latch, so a replay writes `consent-banners.json` again; `render.bannerTexts` is kept, since only the hashes the new pages carry are written.

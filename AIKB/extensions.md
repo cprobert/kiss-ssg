@@ -6,7 +6,7 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 
 ## Public interface
 
-- `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, learningPackages]` (`lib/purge.js`, `lib/learning-packages.js`). Settle order is `SETTLE_ORDER`'s, so this list's order decides only the order of the per-slot loops.
+- `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, learningPackages]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/learning-packages.js`). Settle order is `SETTLE_ORDER`'s, so this list's order decides only the order of the per-slot loops.
 - An extension's `config.key` is the key's path, dotted for a nested key (`'assets.purge'`); `resolveExtensionConfig` matches it as a string, and core still owns where the key sits and its default.
 - `SETTLE_ORDER`: every settle step's name, core's and each extension's, in the order `complete()` walks them. `lib/build-finish.js` builds `SETTLE_STEPS` from it.
 - `resolveExtensionConfig(key, supplied, { defaults, withoutUndefined })`: the extension that owns `config.<key>` resolves it. Throws `no extension resolves config.<key>` for a key none owns.

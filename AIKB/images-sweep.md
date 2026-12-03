@@ -23,7 +23,7 @@ Every decision behind `npx kiss-ssg images <script>`, the encode cache's mainten
 ## Depended on by
 
 - `bin/kiss-ssg.js` `images`, covered by `test/integration/images-sweep.test.js`; it starts the script with `lib/run-script.js`.
-- `lib/run-state.js`, for `sweepRequest`; `lib/build-finish.js` `encodeImages`, for `sweepLine`.
+- `lib/run-state.js`, for `sweepRequest`; `lib/responsive-images.js` `encodeImages`, for `sweepLine`.
 
 ## Non-obvious behavior
 
