@@ -28,7 +28,7 @@ It exists because of the 2026-11-04 clean room (`planning/reviews/2026-11-04-emb
 
 ## Depended on by
 
-`lib/handlebars-helpers.js` (`embed`). Tests: `test/unit/embed.test.js` (which also registers the real helpers to test the dev and build behaviour of a refused URL); `test/integration/consent.test.js` ("{{embed}} on a site with no config.consent", and the consent site from `test/helpers/consent-site.js`); `test/browser/consent.test.js` ("{{embed}} without config.consent, in Chromium").
+`lib/consent-manager.js` (`embed`). Tests: `test/unit/embed.test.js` (which also registers the real helpers to test the dev and build behaviour of a refused URL); `test/integration/consent.test.js` ("{{embed}} on a site with no config.consent", and the consent site from `test/helpers/consent-site.js`); `test/browser/consent.test.js` ("{{embed}} without config.consent, in Chromium").
 
 ## Non-obvious behavior
 

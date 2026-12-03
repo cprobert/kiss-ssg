@@ -61,7 +61,6 @@
 /**
  * @typedef {Object} RenderPart
  * @property {DependencyGraph} graph which pages rendered which partials, learned from rendering. Read by `handleChange` to scope a partial edit; cleared by a replay, never replaced, because the partials hold it
- * @property {Map<string, string>} bannerTexts each consent banner's text, by hash
  * @property {ReturnType<typeof createImageIndex>} imageIndex what this build's `{{image}}` calls asked for (`lib/images.js`), reset when a replay starts a new build. One object for the life of the instance, because the helpers hold it
  * @property {string[]} partialNames the names the last `registerPartials()` pass registered, so the next one can unregister whatever has since left disk: Handlebars keeps a registration forever otherwise
  * @property {Map<string, Error>} transformFailures the extensions whose `setup` failed. Shared with every registered partial, which reads it when it renders: registration is synchronous, the setups settle later, and a page renders only after they have
@@ -119,7 +118,7 @@
  * @typedef {Object} BuildState
  * @property {SitePart} site filled by the constructor (`lib/kiss.js`) and fixed after; everything reads it
  * @property {LifecyclePart} lifecycle written by `lib/kiss.js`
- * @property {{ images: import('./responsive-images.js').ImagesInstanceState, packages: import('./learning-packages.js').PackagesInstanceState }} extensions each extension's state for this instance, by name (`lib/extensions.js`), written by its own steps and kept across builds: never reset by a replay
+ * @property {{ images: import('./responsive-images.js').ImagesInstanceState, packages: import('./learning-packages.js').PackagesInstanceState, consent: import('./consent-manager.js').ConsentInstanceState }} extensions each extension's state for this instance, by name (`lib/extensions.js`), written by its own steps and kept across builds: never reset by a replay
  * @property {StagingPart} staging written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check; `stagingDir` and `oldDir` are first set by the folder setup in `lib/kiss.js`
  * @property {FailuresPart} failures pushed by every producer (`kiss.js`, `page-registry.js`, `asset-copy.js`, `site-helpers.js`, the settle steps in `build-finish.js`), filtered by a replay (`rebuild.js`) and by the ledger functions below
  * @property {RegistryPart} registry written by `lib/page-registry.js`; the standing requests by `lib/kiss.js`, `replaying` by `lib/rebuild.js`
@@ -392,10 +391,6 @@ export type RenderPart = {
      */
     graph: DependencyGraph;
     /**
-     * each consent banner's text, by hash
-     */
-    bannerTexts: Map<string, string>;
-    /**
      * what this build's `{{image}}` calls asked for (`lib/images.js`), reset when a replay starts a new build. One object for the life of the instance, because the helpers hold it
      */
     imageIndex: ReturnType<typeof createImageIndex>;
@@ -623,6 +618,7 @@ export type BuildState = {
     extensions: {
         images: import("./responsive-images.js").ImagesInstanceState;
         packages: import("./learning-packages.js").PackagesInstanceState;
+        consent: import("./consent-manager.js").ConsentInstanceState;
     };
     /**
      * written by `lib/staging.js`, under `cleanBuild: 'atomic'` and check; `stagingDir` and `oldDir` are first set by the folder setup in `lib/kiss.js`

@@ -6,21 +6,22 @@ The registry of built-in extensions (`planning/plans/2026-12-02-extension-contra
 
 ## Public interface
 
-- `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, learningPackages]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/learning-packages.js`). Settle order is `SETTLE_ORDER`'s, so this list's order decides only the order of the per-slot loops.
+- `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, learningPackages, consent]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/learning-packages.js`, `lib/consent-manager.js`). Settle order is `SETTLE_ORDER`'s and helper order is `HELPER_ORDER`'s, so this list's order decides only the order of the other per-slot loops.
 - An extension's config slot names the key by its path, dotted for a nested key (`'assets.purge'`); `resolveExtensionConfig` matches it as a string, and core still owns where the key sits and its default.
 - `SETTLE_ORDER`: every settle step's name, core's and each extension's, in the order `complete()` walks them. `lib/build-finish.js` builds `SETTLE_STEPS` from it.
 - `resolveExtensionConfig(key, supplied, { defaults, withoutUndefined })`: the extension that owns `config.<key>` resolves it. Throws `no extension resolves config.<key>` for a key none owns.
 - `pageOptionProblem(options)` → `string|null`: the first problem any extension's `pageOptions` validator finds, without the view. `lib/page-registry.js` appends ` (<view>)`, logs it and fails the page.
 - `wantedPageFacts({ dev, options })` → `PageFact[]`: the facts this page needs read from its written bytes. `lib/kiss-page.js`'s `describeOutput` extracts them into `page.facts`.
-- `registerExtensionHelpers(hbs, { config, logger })`: every extension's helpers, called by `registerHandlebarsHelpers` at `scormBridge`'s position.
+- `HELPER_ORDER`: every extension helper's name, in registration order: `scormBridge, consentHead, consentBanner, consentScript, image, embed, consentSettings, consentTable, consentRecord`, the order core registered them in after `env`. `kiss.handlebars.helpers` is public and its key order follows registration (pinned in `test/integration/extension-pins.test.js`). One key the list cannot move: handlebars-layouts registers an `embed` before kiss's helpers, and kiss's `{{embed}}` overrides it, so that key keeps layouts' place.
+- `registerExtensionHelpers(hbs, context)`: builds every extension's `provides` once, then registers every extension's helpers in `HELPER_ORDER`. `registerHandlebarsHelpers` calls it after `env`. `context` is a `HelperContext`: `{ config, logger, askedBy, lookupPage, assets, images?, extensions? }`. Each extension's `helpers(hbs, context)` returns its helpers by name and receives the context plus `state` (its own instance state, from `extensions`, or a fresh one for a caller with no build state) and `provided` (every capability any extension provides). Images provides `imageMarkup`, which `{{image}}` and `{{embed}}`'s poster both call.
 - `collectReportSection(key, state, { stackForRecord })` → the raw value of the report key an extension fills (its `report: { key, collect }` slot). `lib/build-finish.js`'s `reportInputs` calls it at that key's place. Throws `no extension fills report.<key>` for a key none fills.
 - `extensionSteps()` → every extension's settle steps.
 - `freshExtensionBuildState()` / `freshExtensionInstanceState()` → `{ [name]: state }`: the two state homes, for `state.build.extensions` (reset with the build) and `state.extensions` (kept for the instance).
-- Typedefs: `Extension`, `ExtensionStep`, `PageFact`, `StepContext`, `ReportSection`, `ReportContext`.
+- Typedefs: `Extension`, `ExtensionStep`, `PageFact`, `StepContext`, `ReportSection`, `ReportContext`, `ImageDeps`, `HelperContext`, `ExtensionHelperContext`.
 
 ## Depends on
 
-`./purge.js`, `./responsive-images.js` and `./learning-packages.js`, the three extensions. Nothing else: the extension files are leaves, so this module is safe to import first from `config.js`, `build-state.js`, `build-finish.js`, `kiss-page.js`, `page-registry.js` and `handlebars-helpers.js`.
+`./purge.js`, `./responsive-images.js`, `./learning-packages.js` and `./consent-manager.js`, the four extensions. Nothing else: the extension files are leaves, so this module is safe to import first from `config.js`, `build-state.js`, `build-finish.js`, `kiss-page.js`, `page-registry.js` and `handlebars-helpers.js`.
 
 ## Depended on by
 

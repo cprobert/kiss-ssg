@@ -808,8 +808,14 @@ None of the last four imports a consent module; the Phase 5 split has to know th
    through `packages-site` (`scripts/fleet-sites.json`, entry `--package`; §6's "no fleet site"
    was written before that site joined the list) and images through a1k9training and k9-solutions.
    The public-closure walk becomes a test here.
-3. **`HELPER_ORDER`, `provides` and `{{image}}`** into the images extension, with the roster test.
-4. **Consent and embeds**: config, helpers, `pageChecks`, steps, state, report `collect`.
+3. **Every extension helper at once**: `HELPER_ORDER`, `provides`, `{{image}}` into the images
+   extension, and consent's six helpers and `{{embed}}` into `lib/consent-manager.js` with the
+   banner texts as its instance state, with the roster test. Re-cut at the slice (2026-12-03):
+   `{{image}}` sits between `consentScript` and `embed` in the key order, so the registry could
+   not register it while core still registered the consent helpers after it, without moving
+   `image` ahead of `consentHead`. The helpers move together, or the order pin fails.
+4. **Consent's remainder**: config (`consent`, `embeds`), `pageChecks`, the two steps and their
+   state, report `collect`.
 
 #### The suite and docs that move with it
 

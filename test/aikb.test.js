@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, it, expect } from 'vitest'
 import Kiss from '../lib/kiss.js'
 import { resolveConfig } from '../lib/config.js'
+import { HELPER_ORDER } from '../lib/extensions.js'
 
 const root = path.resolve(import.meta.dirname, '..')
 const strip = (ext) => (f) =>
@@ -109,21 +110,18 @@ describe('llms.txt documents the public API', () => {
 // docs that enumerate the roster (llms.txt § Helpers and the AIKB doc) are the
 // ones a new helper is quietly left out of. Read off
 // `registerHelper('<name>'` rather than a hand-kept list, so the source is the
-// only place the roster lives. The built-in extensions register theirs from
-// their own files (`lib/extensions.js` imports each), so those are read too.
-const extensionFiles = [
-  ...fs
-    .readFileSync(path.join(root, 'lib', 'extensions.js'), 'utf8')
-    .matchAll(/^import .* from '\.\/([^']+\.js)'/gm),
-].map((match) => match[1])
-const helperNames = ['handlebars-helpers.js', ...extensionFiles].flatMap(
-  (file) =>
-    [
-      ...fs
-        .readFileSync(path.join(root, 'lib', file), 'utf8')
-        .matchAll(/registerHelper\('([^']+)'/g),
-    ].map((match) => match[1]),
-)
+// only place the roster lives. The built-in extensions return theirs, and the
+// registry registers every one of them in `HELPER_ORDER`
+// (`lib/extensions.js`), which `test/unit/extensions.test.js` holds equal to
+// what the extensions return: that list is their roster.
+const helperNames = [
+  ...[
+    ...fs
+      .readFileSync(path.join(root, 'lib', 'handlebars-helpers.js'), 'utf8')
+      .matchAll(/registerHelper\('([^']+)'/g),
+  ].map((match) => match[1]),
+  ...HELPER_ORDER,
+]
 const helpersDoc = fs.readFileSync(
   path.join(root, 'AIKB', 'handlebars-helpers.md'),
   'utf8',
@@ -148,9 +146,9 @@ describe('every built-in helper is documented', () => {
     expect(helperNames.length).toBeGreaterThan(5)
   })
 
-  it('finds the extensions’ helpers in their own files', () => {
-    expect(extensionFiles).toContain('learning-packages.js')
-    expect(helperNames).toContain('scormBridge')
+  it('finds the extensions’ helpers through HELPER_ORDER', () => {
+    for (const name of ['scormBridge', 'image', 'embed', 'consentHead'])
+      expect(helperNames).toContain(name)
   })
 
   it.each(helperNames)('llms.txt § Helpers documents %s', (name) => {

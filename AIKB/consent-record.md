@@ -17,11 +17,11 @@ The visitor's consent history: what `{{consentRecord}}` writes on a site's priva
 
 ## Depends on
 
-`./consent-ui.js` (`escapeHtml`), `./consent-client.js` (`inlineJson`, the same script-safe JSON the head client's config uses). `lib/handlebars-helpers.js`'s `consentRecord` helper calls `recordHtml` and returns nothing on a packaged page.
+`./consent-ui.js` (`escapeHtml`), `./consent-client.js` (`inlineJson`, the same script-safe JSON the head client's config uses). `lib/consent-manager.js`'s `consentRecord` helper calls `recordHtml` and returns nothing on a packaged page.
 
 ## Depended on by
 
-`lib/handlebars-helpers.js` (`{{consentRecord}}`). `test/unit/consent-record.test.js` runs the markup and the script in a domino DOM with a fake `localStorage`, as rendered and terser-minified. `test/integration/consent.test.js` builds a site with the viewer on its privacy page (its own script on that page alone, the Markdown copy), and `test/browser/consent.test.js` follows the dialog's `ui.history` link in Chromium and reads the rows.
+`lib/consent-manager.js` (`{{consentRecord}}`). `test/unit/consent-record.test.js` runs the markup and the script in a domino DOM with a fake `localStorage`, as rendered and terser-minified. `test/integration/consent.test.js` builds a site with the viewer on its privacy page (its own script on that page alone, the Markdown copy), and `test/browser/consent.test.js` follows the dialog's `ui.history` link in Chromium and reads the rows.
 
 ## Non-obvious behavior
 

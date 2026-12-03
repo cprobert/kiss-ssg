@@ -18,7 +18,7 @@ Read what a raster image says about itself in its header, synchronously and with
 
 ## Depended on by
 
-- `lib/handlebars-helpers.js` `image`: the size, the orientation swap, the animation refusal.
+- `lib/responsive-images.js` `imageMarkup` (behind `image` and `embed`'s poster): the size, the orientation swap, the animation refusal.
 - `lib/audit.js`: `image-location-metadata`, from the build-folder walk, and `RASTER_EXTENSION` for `image-oversized` and `img-not-responsive`.
 - `lib/images-sweep.js` `findOriginals`: the originals carrying GPS or wider than the recipe.
 - `lib/image-encode.js` `encodeVariants`: `isWholeImageFile`, whether a cache entry is a hit.

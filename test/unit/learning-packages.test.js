@@ -59,13 +59,15 @@ describe('learningPackages', () => {
     })
   })
 
-  it('registers scormBridge, which refuses an unknown complete', () => {
+  it('returns scormBridge, which refuses an unknown complete', () => {
     const hbs = Handlebars.create()
     const error = vi.fn()
-    learningPackages.helpers?.(hbs, {
-      config: /** @type {any} */ ({}),
-      logger: /** @type {any} */ ({ error }),
-    })
+    const helpers = learningPackages.helpers?.(
+      hbs,
+      /** @type {any} */ ({ config: {}, logger: { error } }),
+    )
+    expect(Object.keys(helpers ?? {})).toEqual(['scormBridge'])
+    hbs.registerHelper(helpers ?? {})
     expect(hbs.compile('{{scormBridge}}')({})).toMatch(/^<script>/)
     expect(hbs.compile('{{scormBridge complete="never"}}')({})).toBe('')
     expect(error).toHaveBeenCalledWith(

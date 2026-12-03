@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import Handlebars from 'handlebars'
 import {
   BUILT_IN_EXTENSIONS,
+  HELPER_ORDER,
   SETTLE_ORDER,
   collectReportSection,
   extensionSteps,
@@ -121,13 +122,52 @@ describe('collectReportSection', () => {
 })
 
 describe('registerExtensionHelpers', () => {
-  it('registers each extension helper on the environment it is given', () => {
+  const context = {
+    config: /** @type {any} */ ({}),
+    logger: /** @type {any} */ ({ error: () => {}, warn: () => {} }),
+    askedBy: () => 'x.hbs / /x',
+    lookupPage: () => null,
+    assets: /** @type {any} */ ({ lookup: () => null }),
+  }
+  const returned = () => {
     const hbs = Handlebars.create()
-    registerExtensionHelpers(hbs, {
-      config: /** @type {any} */ ({}),
-      logger: /** @type {any} */ ({ error: () => {} }),
-    })
-    expect(Object.keys(hbs.helpers)).toContain('scormBridge')
+    const provided = Object.fromEntries(
+      BUILT_IN_EXTENSIONS.flatMap((ext) =>
+        Object.entries(ext.provides ?? {}).map(([name, make]) => [
+          name,
+          make(hbs, context),
+        ]),
+      ),
+    )
+    return BUILT_IN_EXTENSIONS.flatMap((ext) =>
+      Object.keys(
+        ext.helpers?.(hbs, { ...context, state: {}, provided }) ?? {},
+      ),
+    )
+  }
+
+  it('registers every extension helper, in HELPER_ORDER', () => {
+    const hbs = Handlebars.create()
+    const before = Object.keys(hbs.helpers)
+    registerExtensionHelpers(hbs, context)
+    expect(
+      Object.keys(hbs.helpers).filter((name) => !before.includes(name)),
+    ).toEqual([...HELPER_ORDER])
+  })
+
+  // The order list and what the extensions return must name the same
+  // helpers, each once: a helper missing from the list would never be
+  // registered, and a name in it no extension returns is a stale entry.
+  it('names in HELPER_ORDER exactly the helpers the extensions return, each once', () => {
+    expect([...returned()].sort()).toEqual([...HELPER_ORDER].sort())
+    expect(new Set(HELPER_ORDER).size).toBe(HELPER_ORDER.length)
+  })
+
+  it('names each provided capability once', () => {
+    const names = BUILT_IN_EXTENSIONS.flatMap((ext) =>
+      Object.keys(ext.provides ?? {}),
+    )
+    expect(names).toEqual(['imageMarkup'])
   })
 })
 
@@ -147,6 +187,7 @@ describe('extension state', () => {
     expect(one).toEqual({
       images: { outputs: new Set() },
       packages: { devNoticed: false },
+      consent: { bannerTexts: new Map() },
     })
     // Each instance its own set: two sites in one process never remove each
     // other's variants.
