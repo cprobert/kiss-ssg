@@ -89,6 +89,35 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-
      criteria status + evidence + the continue/adjust/amend/close decision.
      Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
 
+- **2026-12-03, pulse 1 (after slice 2, `4722d76`).** No commits behind `origin/main`; scope check clean.
+  - **Criteria:**
+    - **Design first: met.** The section was drafted (`fc028aa`), then read by a fresh-context agent (0 blockers, 3 majors, 7 minors). It was revised after the operator chose collect-only (`43df409`). The criteria that moved are in the Amendment.
+    - **Consent: not yet. Embeds and `{{image}}`: not yet.**
+    - **Report slot: partial.** Packages and images collect their own sections (`4722d76`); consent's comes in slice 4.
+    - **Settle order: holding.** `test/unit/extensions.test.js` passes.
+    - **Fleet: partial.** Three sites reaching the changed path:
+      - `Fleet check: a1k9training, main (09502e0, 2.21.1) against HEAD (4722d76, 2.21.1): identical.` Reached: 20 pages; purge (1 stylesheet); `{{image}}` (447 variants, all from the cache).
+      - `Fleet check: k9-solutions, … identical.` Reached: 11 pages; `{{image}}` (36 variants, all from the cache).
+      - `Fleet check: packages-site, … identical.` Reached: 48 pages; packages (96).
+      - All three: "diffReports moved nothing; whole reports equal, durations aside", so the `packages` and `images` keys came through `collect` unchanged.
+    - **Example 14: not yet.**
+    - **Review: round 1 clean.** Codex reviewed the branch diff against `main`: "No actionable regressions were identified. Tests were not run".
+    - **Gates: partial.**
+      - `npm test` exit 0 (5,433 passed, 48 skipped), with typecheck, lint and format clean locally.
+      - CI on draft #113 failed `budgets` on all four legs (`coreLines` +54). It was re-recorded in `9d91e06` and pushed; the re-run is read at the next pulse.
+      - My local run skipped `budgets`, which is why CI found it.
+    - `red-first`: `test/integration/extension-pins.test.js PASSED at main (09502e0), 2026-12-03, so it proves nothing`. That is a pin's expected result. The helper and report pins were seen to fail under scratch edits, restored before `5b7c897`.
+  - **Draft PR: yes** (operator), #113, after a clean cheap secrets scan.
+  - **Codex stop rule** (operator, against the recommendation): act on any P1/P2 Codex reports until a round has none. Reason, verbatim: "I want comprehensive cover for the code review. Code quality is more important than time or tokens".
+  - **Eyeball: looked, by the advisor** (the operator could not look). The question: is it acceptable that `build-report.js` keeps three extensions' mapping, failure rules and summary lines into Phase 5 (contract §4.7)? Verdict: acceptable. The roadmap's Phase 5 table puts "the report" in `@kiss-ssg/core`, and the exit test is an import test that `build-report.js` passes. Carried forward: the roadmap says an extension declares "its section of the build report", which collect-only half-meets. That is a question for the "write the contract down" step. This is the fourth advisor look in a row across branches, so **the next look goes to the operator first**: example 14's consent page, sent to their phone.
+  - **Offer:** the image index stays core state (`build-state.js` keeps `createImageIndex`). Operator: **keep**.
+  - **Open items:**
+    - **Done in slice 4:** see the wiring-check pin fail under a scratch edit.
+    - **Done before slice 4:** pins for an external `ui.logo` on a site with a path prefix, and for a packaged page using the consent helpers (read `consent.test.js:643–671` first).
+    - **Done at the next pulse:** read #113's CI after `9d91e06`.
+    - **Out:** the roadmap's "its section of the build report" question goes to the contract write-up (a non-goal here); Dependabot #18 is outside this branch.
+  - **Decision: continue to slice 3.**
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
