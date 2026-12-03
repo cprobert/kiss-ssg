@@ -15,6 +15,7 @@ import {
   compareHashes,
   compareWhole,
   compareReports,
+  copyEnv,
   exitCodeFor,
   fleetExitCode,
   isInside,
@@ -313,6 +314,84 @@ describe('resolveSites', () => {
       resolveSites(sites, root, 'plain, medulla').map((s) => s.name),
     ).toEqual(['medulla', 'plain'])
     expect(() => resolveSites(sites, root, 'medula')).toThrow(/medula/)
+  })
+
+  // An empty selection ran no site and exited 0: a check that checked nothing.
+  it('refuses an --only that names no site', () => {
+    expect(() => resolveSites(sites, root, ',')).toThrow(/--only names no site/)
+    expect(() => resolveSites(sites, root, '  ')).toThrow(
+      /--only names no site/,
+    )
+  })
+})
+
+// A file link needs a privilege Windows may not grant; the test runs where it can.
+const canLinkFiles = (() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-link-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'target'), '')
+    fs.symlinkSync(path.join(dir, 'target'), path.join(dir, 'link'), 'file')
+    return true
+  } catch {
+    return false
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})()
+
+describe('copyEnv', () => {
+  it.skipIf(!canLinkFiles)(
+    'replaces a .env link in the copy rather than writing through it',
+    () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-env-'))
+      try {
+        const original = path.join(root, 'original.env')
+        const chosen = path.join(root, 'chosen.env')
+        const site = path.join(root, 'site')
+        fs.mkdirSync(site)
+        fs.writeFileSync(original, 'ORCHARD_SECRET=original')
+        fs.writeFileSync(chosen, 'ORCHARD_SECRET=chosen')
+        fs.symlinkSync(original, path.join(site, '.env'), 'file')
+
+        copyEnv(chosen, site)
+
+        expect(fs.readFileSync(original, 'utf8')).toBe(
+          'ORCHARD_SECRET=original',
+        )
+        expect(fs.lstatSync(path.join(site, '.env')).isSymbolicLink()).toBe(
+          false,
+        )
+        expect(fs.readFileSync(path.join(site, '.env'), 'utf8')).toBe(
+          'ORCHARD_SECRET=chosen',
+        )
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true })
+      }
+    },
+  )
+
+  // A hard link shares its bytes the same way and needs no privilege, so the
+  // promise is checked on every platform.
+  it('replaces a .env that shares its bytes with another file', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-env-'))
+    try {
+      const original = path.join(root, 'original.env')
+      const chosen = path.join(root, 'chosen.env')
+      const site = path.join(root, 'site')
+      fs.mkdirSync(site)
+      fs.writeFileSync(original, 'ORCHARD_SECRET=original')
+      fs.writeFileSync(chosen, 'ORCHARD_SECRET=chosen')
+      fs.linkSync(original, path.join(site, '.env'))
+
+      copyEnv(chosen, site)
+
+      expect(fs.readFileSync(original, 'utf8')).toBe('ORCHARD_SECRET=original')
+      expect(fs.readFileSync(path.join(site, '.env'), 'utf8')).toBe(
+        'ORCHARD_SECRET=chosen',
+      )
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 })
 

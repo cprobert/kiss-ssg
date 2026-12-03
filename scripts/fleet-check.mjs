@@ -674,6 +674,8 @@ export function resolveSites(sites, root, only = null) {
       .split(',')
       .map((name) => name.trim())
       .filter(Boolean)
+    // An empty selection would check nothing and exit 0.
+    if (names.length === 0) throw new Error('--only names no site')
     const unknown = names.filter((name) => !byName.has(name))
     if (unknown.length > 0)
       throw new Error(`--only names no site in the list: ${unknown.join(', ')}`)
@@ -909,6 +911,20 @@ function copySite(site, dest, ref = null) {
   return 'copy without node_modules and .git (not a git repository)'
 }
 
+/**
+ * Copy a `.env` into the site's copy. Whatever the copy already holds at
+ * `.env` is removed first: a link copied from the site would otherwise be
+ * written through, onto the original or a shared credentials file.
+ *
+ * @param {string} envFile
+ * @param {string} siteDir
+ */
+export function copyEnv(envFile, siteDir) {
+  const dest = path.join(siteDir, '.env')
+  fs.rmSync(dest, { force: true })
+  fs.copyFileSync(envFile, dest)
+}
+
 // A CMS site's content, fetched once into the copy before either side builds,
 // so both build the same records: its `.env` (or the named site's) copied in,
 // its locked dependencies installed, its data command run. Any failure is the
@@ -918,7 +934,7 @@ function prepareData(siteDir, data, out) {
   const envFile = path.join(data.envFrom, '.env')
   if (!fs.existsSync(envFile))
     throw new FleetError(`no .env to fetch the content with: ${envFile}`)
-  fs.copyFileSync(envFile, path.join(siteDir, '.env'))
+  copyEnv(envFile, siteDir)
   const log = (name, r) =>
     fs.writeFileSync(
       path.join(out, `data-${name}.log`),
