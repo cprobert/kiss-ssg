@@ -555,7 +555,7 @@ export function exitCodeFor(reports, folders, builds = null, reach = null) {
 /**
  * @typedef {Object} ListedSite one entry of the site list
  * @property {string} name
- * @property {string} dir its folder, relative to the root
+ * @property {string} [dir] its folder, relative to the root; may come from the local list alone
  * @property {string} [entry] `--entry`, when package.json's build script is not a bare one
  * @property {string} [ref] a ref of the site's own repository to build instead of its checked-out HEAD
  * @property {{ run: string, env?: string }} [data] the command that fetches its content, and the site whose `.env` it needs (its own by default)
@@ -573,14 +573,29 @@ const DATA_KEYS = new Set(['run', 'env'])
  * @param {string} text the list file's contents
  * @returns {ListedSite[]}
  */
-export function parseSiteList(text) {
-  let json
-  try {
-    json = JSON.parse(text)
-  } catch (err) {
-    throw new Error(`the site list is not JSON: ${err.message}`, {
-      cause: err,
-    })
+export function parseSiteList(text, localText = null) {
+  const read = (/** @type {string} */ body, /** @type {string} */ what) => {
+    try {
+      return JSON.parse(body)
+    } catch (err) {
+      throw new Error(`${what} is not JSON: ${err.message}`, { cause: err })
+    }
+  }
+  const json = read(text, 'the site list')
+  // The local list (gitignored, beside the committed one) adds keys to a
+  // listed site by name, or adds a site: what may not be published, such as
+  // a folder whose name says whose site it is.
+  if (localText !== null) {
+    const local = read(localText, 'the local site list')
+    if (!Array.isArray(local?.sites))
+      throw new Error('the local site list needs a "sites" array')
+    const sites = Array.isArray(json?.sites) ? [...json.sites] : []
+    for (const extra of local.sites) {
+      const at = sites.findIndex((site) => site?.name === extra?.name)
+      if (at === -1) sites.push(extra)
+      else sites[at] = { ...sites[at], ...extra }
+    }
+    json.sites = sites
   }
   const sites = json?.sites
   if (!Array.isArray(sites) || sites.length === 0)
@@ -596,12 +611,15 @@ export function parseSiteList(text) {
       throw new Error(`${at}: "name" must be letters, digits, ".", "_" or "-"`)
     if (names.has(site.name)) throw new Error(`${at}: listed twice`)
     names.add(site.name)
+    // No `dir` is allowed here and refused when the site is chosen
+    // (`resolveSites`): its folder may live only in the local list.
     if (
-      typeof site.dir !== 'string' ||
-      site.dir === '' ||
-      path.isAbsolute(site.dir) ||
-      /^[a-z]:/i.test(site.dir) ||
-      site.dir.split(/[\\/]/).includes('..')
+      site.dir !== undefined &&
+      (typeof site.dir !== 'string' ||
+        site.dir === '' ||
+        path.isAbsolute(site.dir) ||
+        /^[a-z]:/i.test(site.dir) ||
+        site.dir.split(/[\\/]/).includes('..'))
     )
       throw new Error(
         `${at}: "dir" must be a path inside the root, never absolute (the list is committed to a public repository)`,
@@ -641,8 +659,15 @@ export function parseSiteList(text) {
  * @param {string|null} [only] comma-separated names
  */
 export function resolveSites(sites, root, only = null) {
-  const folder = (/** @type {string} */ dir) => path.resolve(root, dir)
   const byName = new Map(sites.map((site) => [site.name, site]))
+  const folder = (/** @type {string} */ name) => {
+    const dir = byName.get(name)?.dir
+    if (!dir)
+      throw new Error(
+        `site "${name}" has no "dir": give it in the local list beside the committed one (fleet-sites.local.json, gitignored)`,
+      )
+    return path.resolve(root, dir)
+  }
   let chosen = sites
   if (only) {
     const names = only
@@ -656,17 +681,11 @@ export function resolveSites(sites, root, only = null) {
   }
   return chosen.map((site) => ({
     name: site.name,
-    folder: folder(site.dir),
+    folder: folder(site.name),
     entry: site.entry ?? null,
     ref: site.ref ?? null,
     data: site.data
-      ? {
-          run: site.data.run,
-          envFrom: folder(
-            /** @type {ListedSite} */ (byName.get(site.data.env ?? site.name))
-              .dir,
-          ),
-        }
+      ? { run: site.data.run, envFrom: folder(site.data.env ?? site.name) }
       : null,
   }))
 }
@@ -1081,7 +1100,10 @@ function main(argv) {
   let listed
   try {
     listed = resolveSites(
-      parseSiteList(fs.readFileSync(path.resolve(args.sites), 'utf8')),
+      parseSiteList(
+        fs.readFileSync(path.resolve(args.sites), 'utf8'),
+        localListText(path.resolve(args.sites)),
+      ),
       path.resolve(
         args.root ?? process.env.KISS_FLEET_ROOT ?? path.dirname(ROOT),
       ),
@@ -1112,6 +1134,15 @@ function main(argv) {
   for (const { summary } of verdicts) console.log(`${summary}\n`)
   console.log(`Kept in ${out}`)
   return fleetExitCode(verdicts.map((v) => v.code))
+}
+
+// The gitignored local list beside the committed one (`x.json` →
+// `x.local.json`), or null when there is none.
+function localListText(list) {
+  const local = list.replace(/\.json$/i, '.local.json')
+  return local !== list && fs.existsSync(local)
+    ? fs.readFileSync(local, 'utf8')
+    : null
 }
 
 // One site, in its own out-folder: everything after the folder exists, with

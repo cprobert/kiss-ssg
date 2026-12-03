@@ -231,13 +231,53 @@ describe('parseSiteList', () => {
     expect(() => parseSiteList('{"sites": []}')).toThrow(/non-empty/)
   })
 
+  it('merges the local list by name: a dir that may not be published, or a site', () => {
+    const sites = parseSiteList(
+      list([
+        { name: 'a', dir: 'kiss/a' },
+        { name: 'p', entry: 'x.js --package', ref: 'refs/remotes/origin/main' },
+      ]),
+      list([
+        { name: 'p', dir: 'private/p' },
+        { name: 'z', dir: 'kiss/z' },
+      ]),
+    )
+    expect(sites).toEqual([
+      { name: 'a', dir: 'kiss/a' },
+      {
+        name: 'p',
+        entry: 'x.js --package',
+        ref: 'refs/remotes/origin/main',
+        dir: 'private/p',
+      },
+      { name: 'z', dir: 'kiss/z' },
+    ])
+    // The local list is held to the same rules.
+    expect(() =>
+      parseSiteList(list([{ name: 'p' }]), list([{ name: 'p', dir: '/abs' }])),
+    ).toThrow(/never absolute/)
+  })
+
+  it('reads a site with no dir, and refuses it only when it is chosen', () => {
+    const sites = parseSiteList(
+      list([{ name: 'a', dir: 'kiss/a' }, { name: 'p' }]),
+    )
+    expect(resolveSites(sites, '/r', 'a').map((s) => s.name)).toEqual(['a'])
+    expect(() => resolveSites(sites, '/r', 'p')).toThrow(
+      /site "p" has no "dir": give it in the local list/,
+    )
+  })
+
   it('reads the committed list', () => {
     const text = fs.readFileSync(
       fileURLToPath(new URL('../../scripts/fleet-sites.json', import.meta.url)),
       'utf8',
     )
-    const names = parseSiteList(text).map((s) => s.name)
-    expect(names).toContain('a1k9training')
+    const sites = parseSiteList(text)
+    expect(sites.map((s) => s.name)).toContain('a1k9training')
+    // The one site that builds learning packages is built from a ref of its
+    // own repository, its checkout being another session's branch.
+    expect(sites.some((s) => s.ref)).toBe(true)
   })
 })
 
