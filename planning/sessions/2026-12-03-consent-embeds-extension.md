@@ -1,0 +1,87 @@
+---
+branch: refactor/consent-embeds-extension
+base: main
+status: open
+opened: 2026-12-03
+scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-consent/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, README.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json
+---
+
+# Session — 2026-12-03: Consent and embeds become built-in extensions
+
+## Intent (captured at /branch-open)
+
+**Objective:** Phase 4, step 3 of the roadmap: consent and click-to-load embeds move behind the extension contract (`lib/extensions.js`), still in the box. With them go everything earlier steps parked for this one: `{{image}}`, `imageMarkup` and the image index, which embed's poster shares; the report-section slot, specified here; and packages' and images' report sections, which then leave core for it.
+
+**Success criteria:**
+
+- [ ] **Design first.** The report-section slot, the derived config key (`embeds` resolved from the resolved `consent`), the widened helpers' context (`lookupPage`, the banner hashes) and the seam that lets `{{embed}}` draw its poster with `{{image}}`'s code are written into `planning/plans/2026-12-02-extension-contract.md` as a dated section. One fresh-context agent reads that section adversarially before any code is built on it. Its findings and what was done about each are logged.
+- [ ] **Consent is an extension.** Its config, its seven helpers, the `bannerRegistry` and `consentClient` settle steps, its per-instance and per-build state and its report section all go through the contract. `lib/config.js`, `lib/handlebars-helpers.js` and `lib/build-finish.js` no longer import `consent.js`, `consent-client.js`, `consent-gate.js`, `consent-ui.js` or `consent-record.js`.
+- [ ] **Embeds and `{{image}}` are extensions.** `{{embed}}`, `{{image}}`, `imageMarkup` and the image index go through the contract. `lib/config.js`, `lib/handlebars-helpers.js` and `lib/build-state.js` no longer import `embed.js` or `images.js`. The cache-safety check (`assertImageCacheIsSafe`) either moves or stays in core. Either way the contract section says which and why.
+- [ ] **The report section is a slot.** `lib/build-finish.js` and `lib/build-report.js` assemble consent's, images' and packages' report sections through it. The `BuildReport` JSON a site gets is unchanged key for key, and `types/` is regenerated. If the public type has to change, that is an Amendment and the bump becomes a minor.
+- [ ] **Settle order unchanged.** `SETTLE_ORDER` is the same list in the same order: `purge, images, redirects, bannerRegistry, consentClient, …`.
+- [ ] **Fleet identical.** Every site in `scripts/fleet-sites.json` builds byte-identical from main and from the branch, with the same reports (durations aside). Otherwise each difference is explained. Each verdict says what it reached. a1k9training carries embeds: `{{embed 'youtube' … poster=…}}` at `src/pages/courses/course.hbs:50`, plus 10 `{{image}}` templates. A site that reaches none of the moved code is named as such.
+- [ ] **Consent's evidence: example 14.** `examples/14-consent` is built from main and from the branch. The two build folders are compared byte for byte and the two reports key by key. This stands in for a fleet site, because none sets `config.consent` (grep of `C:\Code\kiss`, 2026-12-03). It is the operator's choice (2026-12-03).
+- [ ] **Operator's own look.** One consent page from example 14, built from main and from the branch, with its banner and an embed. The operator opens it themselves, or it is sent to their phone. It is recorded as **looked** only on the operator's word, not the advisor's.
+- [ ] **Independent review.** Codex on the first engine slice (at a pulse) and at the close, looping fix → Codex under a stop rule agreed before the first round.
+- [ ] **Gates green.** `AIKB/` docs for every moved module, for `extensions.md`, `handlebars-helpers.md`, `build-finish.md` and `build-report.md` are updated in the same commits. Before the commit that moves a name, `git grep` it across `AIKB/`, `CLAUDE.md` and `lib/` comments (the feedback from 2026-12-03).
+
+**Non-goals / out of scope:**
+
+- Writing the contract down as a finished document (the roadmap's next item, after the three moves).
+- Audit checks as contributions. Redirects, cache headers and security headers as host adapters. Model schemas.
+- The commands, agent-lines and dependencies slots: `kiss-ssg images`, `kiss-ssg css`, `sharp` (deferred to Phase 5).
+- `thirdPartyOrigins` leaving `audit.js`. It moves with audit checks; consent's report may read it through core.
+- Any change in what consent, embeds or `{{image}}` produce.
+- Publishing. No `/kiss-publish` until every Phase 4 migration has merged (operator, 2026-12-03).
+- Issues #109 and #110.
+
+**Impact surface:** engine internals. No config key, helper name, default, output or report key a site can observe changes. Planned bump: patch, 2.21.2 (operator, 2026-12-03). It becomes a minor only by an Amendment, if the public `BuildReport` type has to change.
+
+**Expected shape:** between. The contract's §7 table maps the consent rows, and steps 1 and 2 set the pattern. The report slot, the derived config key and the image-poster seam are new design, and that is where the contract may have to move.
+
+**Assumptions:**
+
+- Measured 2026-12-03:
+  - `lib/config.js:1149` resolves `consent` and `:1160` resolves `embeds` from it (`resolveEmbeds(supplied.embeds, config.consent)`).
+  - `config.js:682` defines `assertImageCacheIsSafe`; it is called at `:1209`.
+- Measured 2026-12-03:
+  - `lib/build-finish.js` imports `bannerRegistry` and `consentReport` (`consent.js`), `consentClientName` and `consentClientSource` (`consent-client.js`), and `thirdPartyOrigins` (`audit.js`).
+  - Its steps are `bannerRegistry` (`:997`) and `consentClient` (`:1000`).
+  - Its per-build state is `state.build.runs.bannerRegistry` and `state.build.runs.consentClient`.
+- Measured 2026-12-03:
+  - `lib/handlebars-helpers.js` imports from `consent-client.js`, `consent-gate.js`, `embed.js`, `consent-record.js`, `image-header.js` and `images.js` (`createImageIndex`).
+  - `imageMarkup` (`:862`) is called by `image` (`:847`) and by embed's poster (`:1004`).
+  - `lookupPage` reaches the helpers from `kiss.js:745`.
+- Measured 2026-12-03: `lib/build-state.js:6` imports `createImageIndex`, and `:261` makes `imageIndex` per instance.
+- Measured 2026-12-03 (`wc -l`): the six consent and embed modules are 4,437 lines. `handlebars-helpers.js` is 1,042.
+- Measured 2026-12-03:
+  - No fleet site sets `config.consent`.
+  - a1k9training uses `{{embed}}` with a poster and no `config.consent`.
+  - diploma-msc and learna-kiss hand-roll a consent-gated chat widget without kiss's consent.
+  - `examples/14-consent/router.js` sets it.
+  - `npm run eg14` builds it through `kiss-ssg build`.
+- Inferred: example 14 resolves kiss from the working tree, so its base-vs-branch comparison needs a base checkout, such as a worktree of `main` or a packed tarball. The mechanism is chosen at that slice.
+- Inferred: steps 1 and 2 kept the report JSON identical by having core read extension state. Moving the three report sections onto one slot can keep that JSON identical, because the slot only changes who writes each section, not its key or position.
+
+**Delegation convention:** one session. This session briefs, builds and verifies. Subagents do read-only work only: the adversarial read of the contract section and the fresh-context changelog check. Agents never commit.
+
+**Independent review:** Codex at the first engine slice (a pulse) and at the close (operator, 2026-12-03).
+
+**Contract:** `planning/plans/2026-12-02-extension-contract.md`, amended in place with a dated section.
+
+### Amendments
+
+<!-- Where adjacent scope drift is absorbed: if the remit legitimately expands
+     mid-branch, append a dated note here and stay on the branch — a new branch is
+     the operator's call, never spawned on initiative. Good drift gets recorded;
+     it is not silent scope creep. -->
+
+## Pulse log
+
+<!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
+     criteria status + evidence + the continue/adjust/amend/close decision.
+     Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
+
+---
+
+<!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
