@@ -165,6 +165,29 @@ describe('a consent site, built', () => {
     )
   })
 
+  // An external logo is not ours: it is written as given, never prefixed or
+  // looked up, while the policy link beside it still takes the prefix.
+  it('writes an external logo as given on a site with a path prefix', async () => {
+    site = await makeSite(CONSENT_FILES)
+    const { errors } = await build(
+      config({
+        siteUrl: 'https://site.example/site/',
+        consent: {
+          ...CONSENT_CONFIG,
+          ui: { logo: 'https://cdn.example/brand/logo.svg' },
+        },
+      }),
+    )
+    expect(errors).toEqual([])
+    const home = await site.read('public/index.html')
+    expect(home).toMatch(
+      /kiss-consent__logo"? src="?https:\/\/cdn\.example\/brand\/logo\.svg/,
+    )
+    expect(home).toMatch(
+      /kiss-consent__policy"? href="?https:\/\/site\.example\/site\/cookies\.html/,
+    )
+  })
+
   it('keeps the policy link and the logo root-relative on a site at its origin’s root', async () => {
     site = await makeSite({
       ...CONSENT_FILES,
