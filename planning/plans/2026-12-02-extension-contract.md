@@ -503,8 +503,11 @@ follow `learning-packages.js` (the feature, wrapping the mechanism).
 **Types are a constraint, not a choice.** `types/config.d.ts` imports `./css-purge.js` (`KissPurge`)
 and `./images.js` (`KissImages`), so both files' exports are in the public type closure.
 `resolvePurge`, `resolveImages`, `DEFAULT_IMAGES`, `createImageIndex` and their JSDoc stay where
-they are; the extension files import them. Evidence: `npm run types` leaves `types/` unchanged
-after each slice.
+they are; the extension files import them. Evidence: after `npm run types`, no file in the public
+closure (walked from `package.json`'s `types`, `types/kiss.d.ts`: 19 files on 2026-12-03) has
+changed. Internal declarations do change (the purge slice moved `build-finish.d.ts`,
+`build-state.d.ts` and `extensions.d.ts` and added `purge.d.ts`, none of them public): corrected at
+the purge slice, where the first draft's "`types/` unchanged" was found too wide.
 
 #### §4.1 widened: a key may be a path
 
@@ -589,4 +592,4 @@ The image index's core readers (cache headers `build-finish.js:835`, the watch r
   2026-12-03).
 - The `build-state` and `extensions` pins changed only in the property path they read, never the
   value.
-- `npm run types`: `types/` unchanged.
+- `npm run types`: no file in the public type closure changed.
