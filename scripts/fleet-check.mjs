@@ -531,18 +531,25 @@ export function compareFolders(filesA, filesB, versionA, versionB) {
 }
 
 /**
- * The exit code: 1 when either comparison found a difference, or when the two
- * sides' plain builds exited differently; else 0.
+ * The exit code: 1 when either comparison found a difference, when the two
+ * sides' plain builds exited differently, or when they reached different
+ * features (`reachDiffers`); else 0.
  *
  * @param {{ differs: boolean }} reports
  * @param {{ differs: boolean }} folders
  * @param {{ base: { status: number|null }, branch: { status: number|null } }|null} [builds]
+ * @param {Parameters<typeof reachDiffers>[0]} [reach]
  * @returns {0|1}
  */
-export function exitCodeFor(reports, folders, builds = null) {
+export function exitCodeFor(reports, folders, builds = null, reach = null) {
   const statusDiffers =
     builds !== null && builds.base.status !== builds.branch.status
-  return reports.differs || folders.differs || statusDiffers ? 1 : 0
+  return reports.differs ||
+    folders.differs ||
+    statusDiffers ||
+    reachDiffers(reach)
+    ? 1
+    : 0
 }
 
 /**
@@ -677,11 +684,16 @@ export function resolveSites(sites, root, only = null) {
 export function reachOf(reports = [], checkLog = '') {
   let pages = 0
   let images = 0
+  let encoded = 0
   let packages = 0
   let consent = false
   for (const report of reports) {
     pages += Array.isArray(report?.pages) ? report.pages.length : 0
     images += report?.images ? Number(report.images.requested) || 0 : 0
+    // The variants this run encoded rather than copied from the committed
+    // cache: a fleet whose images all come from the cache never runs sharp
+    // (every variant on 2026-12-03).
+    encoded += report?.images ? Number(report.images.encoded) || 0 : 0
     packages += Array.isArray(report?.packages) ? report.packages.length : 0
     consent ||= Boolean(report?.consent)
   }
@@ -691,7 +703,22 @@ export function reachOf(reports = [], checkLog = '') {
   // eslint-disable-next-line no-control-regex
   const plain = checkLog.replace(/\x1b\[[0-9;]*m/g, '')
   const purge = (plain.match(/^\s*Purged \S.*: [\d.]+ KB → /gm) ?? []).length
-  return { pages, purge, images, packages, consent }
+  return { pages, purge, images, encoded, packages, consent }
+}
+
+/**
+ * Whether the two sides went through different features. Purge is read from
+ * a log line inside the code a branch may move, so a move that dropped or
+ * reworded it would leave the bytes identical and say nothing else: a
+ * mismatch is a difference, not a note.
+ *
+ * @param {{ base: ReturnType<typeof reachOf>, branch: ReturnType<typeof reachOf> }|null} [reach]
+ */
+export function reachDiffers(reach = null) {
+  return (
+    reach !== null &&
+    JSON.stringify(reach.base) !== JSON.stringify(reach.branch)
+  )
 }
 
 /**
@@ -702,7 +729,9 @@ export function reachOf(reports = [], checkLog = '') {
 export function reachWords(reach) {
   const parts = [
     reach.purge > 0 ? `purge (${reach.purge} stylesheet(s))` : null,
-    reach.images > 0 ? `{{image}} (${reach.images} variant(s))` : null,
+    reach.images > 0
+      ? `{{image}} (${reach.images} variant(s), ${reach.encoded > 0 ? `${reach.encoded} encoded` : 'all from the cache: no encode'})`
+      : null,
     reach.packages > 0 ? `packages (${reach.packages})` : null,
     reach.consent ? 'consent' : null,
   ].filter(Boolean)
@@ -745,7 +774,7 @@ export function summaryLines({
 }) {
   const h = reports.hashes
   const verdict =
-    exitCodeFor(reports, folders, builds) === 0 ? 'identical' : 'DIFFERS'
+    exitCodeFor(reports, folders, builds, reach) === 0 ? 'identical' : 'DIFFERS'
   const buildLine = builds
     ? [
         `- Builds: base by ${builds.base.via} exit ${builds.base.status}, branch by ${builds.branch.via} exit ${builds.branch.status}` +
@@ -757,9 +786,11 @@ export function summaryLines({
   const reachLine = reach
     ? [
         `- Reached: base ${reachWords(reach.base)}; branch ${reachWords(reach.branch)}` +
-          (reach.base.pages === 0 || reach.branch.pages === 0
-            ? '. A side built no page: not evidence.'
-            : '.'),
+          (reachDiffers(reach)
+            ? '. The two sides reached different features: DIFFERS.'
+            : reach.base.pages === 0 || reach.branch.pages === 0
+              ? '. A side built no page: not evidence.'
+              : '.'),
       ]
     : []
   return [
@@ -1184,7 +1215,13 @@ function compareSite(listed, out, siteDir, pristine, args) {
     reach: { base: a.reach, branch: b.reach },
   })
   console.log(`\n${summary}\n\nKept in ${out}`)
-  return { code: exitCodeFor(reports, folders, builds), summary }
+  return {
+    code: exitCodeFor(reports, folders, builds, {
+      base: a.reach,
+      branch: b.reach,
+    }),
+    summary,
+  }
 }
 
 if (isMain(import.meta.filename)) {

@@ -20,6 +20,7 @@ import {
   isInside,
   parseArgs,
   parseSiteList,
+  reachDiffers,
   reachOf,
   reachWords,
   removeEnvFiles,
@@ -281,7 +282,7 @@ describe('reachOf', () => {
       [
         {
           pages: [{}, {}],
-          images: { requested: 12 },
+          images: { requested: 12, encoded: 5, cached: 7 },
           packages: [{}],
           consent: null,
         },
@@ -293,9 +294,21 @@ describe('reachOf', () => {
       pages: 3,
       purge: 1,
       images: 12,
+      encoded: 5,
       packages: 1,
       consent: true,
     })
+    expect(reachWords(reach)).toContain('{{image}} (12 variant(s), 5 encoded)')
+  })
+
+  it('says when every variant came from the cache, so nothing was encoded', () => {
+    const reach = reachOf(
+      [{ pages: [{}], images: { requested: 447, encoded: 0, cached: 447 } }],
+      '',
+    )
+    expect(reachWords(reach)).toBe(
+      '1 page(s); {{image}} (447 variant(s), all from the cache: no encode)',
+    )
   })
 
   it('reads a purge line the logger coloured, as a site’s check log has it', () => {
@@ -312,12 +325,39 @@ describe('reachOf', () => {
       pages: 0,
       purge: 0,
       images: 0,
+      encoded: 0,
       packages: 0,
       consent: false,
     })
     expect(reachWords(reachOf([{ pages: [{}] }], ''))).toBe(
       '1 page(s); none of purge, {{image}}, packages, consent',
     )
+  })
+})
+
+describe('reachDiffers', () => {
+  const side = {
+    pages: 20,
+    purge: 1,
+    images: 447,
+    encoded: 0,
+    packages: 0,
+    consent: false,
+  }
+  const same = { equal: true, differs: false }
+
+  it('fails the check when the branch stopped reaching a feature, the bytes equal', () => {
+    // A move that dropped the `Purged …` line would read this way.
+    const reach = { base: side, branch: { ...side, purge: 0 } }
+    expect(reachDiffers(reach)).toBe(true)
+    expect(exitCodeFor(same, same, null, reach)).toBe(1)
+  })
+
+  it('passes when both sides reached the same, and without a reach', () => {
+    expect(
+      exitCodeFor(same, same, null, { base: side, branch: { ...side } }),
+    ).toBe(0)
+    expect(exitCodeFor(same, same)).toBe(0)
   })
 })
 
@@ -912,7 +952,14 @@ describe('summaryLines', () => {
 
   it('names the site’s source and what each side reached, and a side that built nothing', () => {
     const pages = [['docs/index.html', 'h']]
-    const none = { pages: 0, purge: 0, images: 0, packages: 0, consent: false }
+    const none = {
+      pages: 0,
+      purge: 0,
+      images: 0,
+      encoded: 0,
+      packages: 0,
+      consent: false,
+    }
     const text = summaryLines({
       site: 'a1k9training',
       base: { ref: 'main', sha: 'abcdef0123', version: '2.13.2' },
@@ -929,8 +976,29 @@ describe('summaryLines', () => {
       '- Site source: git clone --local, master at 1a2b3c4.',
     )
     expect(text).toContain(
-      '- Reached: base 20 page(s); purge (1 stylesheet(s)), {{image}} (34 variant(s)); branch 0 page(s); none of purge, {{image}}, packages, consent. A side built no page: not evidence.',
+      '- Reached: base 20 page(s); purge (1 stylesheet(s)), {{image}} (34 variant(s), all from the cache: no encode); branch 0 page(s); none of purge, {{image}}, packages, consent. The two sides reached different features: DIFFERS.',
     )
+    expect(text.split('\n')[0]).toMatch(/: DIFFERS\.$/)
+  })
+
+  it('says a side with no page is not evidence when both reached the same', () => {
+    const none = {
+      pages: 0,
+      purge: 0,
+      images: 0,
+      encoded: 0,
+      packages: 0,
+      consent: false,
+    }
+    const text = summaryLines({
+      site: 's',
+      base: { ref: 'main', sha: 'abcdef0123', version: '2.13.2' },
+      branch: { ref: 'HEAD', sha: '1234567890', version: '2.14.0' },
+      reports: compareReports([], []),
+      folders: compareFolders(new Map(), new Map(), '2.13.2', '2.14.0'),
+      reach: { base: none, branch: { ...none } },
+    })
+    expect(text).toContain('A side built no page: not evidence.')
   })
 })
 
