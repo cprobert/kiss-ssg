@@ -1448,3 +1448,94 @@ fleet table shows seven: six reach cache headers (a1k9training, k9-solutions, pr
 diploma-msc, learna-kiss, medulla) and two reach redirects (a1k9training, oxford-medical);
 swan-love, metacarpus and packages-site reach neither. Whether any site sets `securityHeaders` is
 re-measured before slice 1.
+
+_Re-measured at the open of `feat/phase-4-exit` (2026-12-04):_ no fleet site sets it.
+`git grep -l securityHeaders` over each of the ten sites' tracked `.js`, `.mjs` and `.json` files
+(lockfile excluded) exited 1 with no stderr on every site. Its evidence is the pin.
+
+#### After the second critique (a fresh-context agent, 2026-12-04, `feat/phase-4-exit`, before any code)
+
+The second, narrow read of the revision found one blocker, three majors and five minors. Claude
+re-checked the blocker and the three majors against `lib/` and `types/`, and all four hold. The
+operator decided the two that change a choice (2026-12-04, each the recommendation). This section
+supersedes the revision above where they differ.
+
+- **Blocker, the operator's choice: the old files become the encoding leaves, and there is no
+  `lib/host-encodings.js`.** `types/kiss.d.ts:687-694` imports the eight renderers from
+  `./redirects.js` and `./cache-headers.js`. `types/config.d.ts:693` and
+  `types/build-report.d.ts:717` name `import("./cache-headers.js").CacheHeaderRule`. Moving the
+  renderers to a new file would swap `redirects.d.ts` out of the closure and change that emitted
+  type text, against B1. So:
+  - `lib/redirects.js` keeps the five redirect renderers, `sortRules` and the `RedirectRule` type;
+  - `lib/cache-headers.js` keeps the three cache renderers, `CacheHeaderRule`, `IMMUTABLE`,
+    `BLOCK_START` and `BLOCK_END`, and the pure string functions over a headers file;
+  - both become pure leaves, with no file I/O, no tables and no state;
+  - `lib/security-headers.js` keeps its pure renderers on the same terms.
+
+  What leaves them:
+  - the tables go to `lib/host-adapters.js`;
+  - the file I/O goes to a writer module, `lib/host-writers.js`: `writeRedirects`,
+    `writeCacheHeaders`, `writeSecurityHeaders`, `staleHeaders`, the build listing and the two
+    `normaliseWriterOutput`s;
+  - the alias functions go to `lib/aliases.js`.
+
+  The writer module is imported only by `lib/hosting.js`, the `packages.js` / `learning-packages.js`
+  precedent. `lib/kiss.js` keeps its import lines as they are, a public API re-export. The
+  closure's file list, the import text and every type's home stay byte-identical.
+
+- **Major, the operator's choice: the audit contribution's context gains the build's extension
+  state.** `audit.js:1292` hands a contribution `{ siteUrl, consent, thirdPartyTest }` and nothing
+  of this build. The context gains `extensions`, which is `state.build.extensions`, so hosting's
+  `host-unset` reads `extensions.hosting`, its own build state, written by its steps. Consent's
+  checks ignore the new field. A closure over module state is ruled out: the slot is a static
+  object shared by every `Kiss` instance.
+- **Major: the `redirects` report section stays core.** `findRedirectChanges`
+  (`build-finish.js:736-752`) runs once in `finishBuild`, before `writeLastBuild` replaces the
+  record. It returns `paths.redirects`, `paths.redirectsJson`, `redirectsFormats` and
+  `redirectsFiles`, all written by the step that moves. A hosting `collect` would re-run its
+  notices at every assembly and read the replaced record. So those four stay core typed fields,
+  which hosting's redirects step writes (the `paths.*` precedent). Core assembles `report.redirects`
+  once, as today. Hosting's report section is `cacheHeaders` only.
+- **Major: consent's Firebase pattern, written once in each of two places, pinned equal.**
+  `renderFirebaseCacheHeaders({ consent })` is public and keeps its output, so the leaf keeps its
+  literal consent pattern. The consent extension declares its client through `immutableFiles` as
+  `{ path, pattern }`, and a test pins the declared pattern equal to the leaf's literal. The writer
+  renders one rule per declared entry, unfiltered by whether the file exists. Today the rule
+  follows `Boolean(consentClient)` (`cache-headers.js:388`), not the file listing, and filtering
+  would drop it.
+- **Minor: throw order.** The `redirects`, `cacheHeaders` and `securityHeaders` resolvers are
+  called where their asserts run today, after `cleanBuild`, `embeds`, `ids` and `fetch`
+  (`config.js:1131-1135`), not beside `host`. The two-bad-keys pin pairs one hosting key with
+  `cleanBuild`.
+- **Minor: shared helpers.** `sortRules` stays in `lib/redirects.js`, and `lib/aliases.js` imports
+  it. `RedirectRule` stays there, named by `build-finish.d.ts`.
+- **Minor: the `immutableFiles` carrier.** An extension imports no registry, so hosting's step
+  reads the merged list through `StepContext`, beside `auditContributions`. `warnStale` moves with
+  the steps.
+- **Minor: budgets.** Each slice that adds a module re-records `coreLines`, `claudeMdBytes` and the
+  AIKB bytes in its own commit, saying why.
+- **Minor: format name apart from adapter name.** An adapter carries the format name it reports.
+  Cloudflare's redirects report `'netlify'`, and `htaccess` is an adapter but not a host, so the
+  `config.host` message keeps its five names. Slice 1's pins hold both.
+
+Revised slices (supersede the six above):
+
+1. **Pins**, all passing on the base. They are the revision's list plus these:
+   - the closure's file list unchanged;
+   - the Firebase consent literal;
+   - the two-bad-keys case with `cleanBuild`.
+2. **`lib/aliases.js`**: the alias functions and `redirectFindings` out of `lib/redirects.js`,
+   with their doc, row, types and test.
+3. **`lib/host-adapters.js` and `lib/host-writers.js`**: the tables and the file I/O out of the
+   three host modules and `lib/config.js`, which leaves `redirects.js`, `cache-headers.js` and
+   `security-headers.js` as pure leaves.
+4. **`lib/hosting.js`, config**: the four keys.
+5. **`lib/hosting.js`, steps**, the work Codex reviews:
+   - the `cacheHeaders` report section;
+   - `immutableFiles`;
+   - `host-unset` through the widened context;
+   - `lib/build-finish.js` and `lib/config.js` importing none of the three host modules.
+6. **The written contract**, the reaches list, and the Phase 5 `@kiss-ssg/hosting` row.
+
+The reaches list after slice 6 names two kept imports. `lib/kiss.js` imports the renderers, a
+public API re-export. `lib/build-finish.js` imports `lib/aliases.js`, which is core.
