@@ -1,0 +1,74 @@
+---
+branch: feat/finish-phase-4
+base: main
+status: open
+opened: 2026-12-04
+scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**, src/**, plugins/kiss-ssg/skills/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, README.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json
+---
+
+# Session — 2026-12-04: Finish Phase 4
+
+## Intent (captured at /branch-open)
+
+**Objective:** Finish Phase 4 of the roadmap on one branch, so `main` meets its exit as settled on 2026-12-04 (`460d4ac`) and is publishable. The branch takes Dependabot #18 first, then four moves: the contract written down, audit checks as contributions, redirects, cache headers and security headers as host adapters, and model schemas.
+
+**Success criteria:**
+
+- [ ] **Slice 0, Dependabot #18:** `ws` is at 8.23.0 or later in `package-lock.json`, taking PR #107's bump, and the alert closes on merge. `npm audit` is clean. The fleet is identical, and the entry says whether any site runs a `ws` below the floor.
+- [ ] **The core row, first commit:** Phase 5's `@kiss-ssg/core` row names `integrity.js` and `aikb.js` (the operator, at this open).
+- [ ] **Design first, every move:** each move has a dated section in `planning/plans/2026-12-02-extension-contract.md` and a fresh-context adversarial critique before its code. The findings are logged in that section.
+- [ ] **The contract is written down:** `AIKB/extensions.md` states the contract as built: every slot, its shape and its rules, and the validation interface that config and model schemas share. Commands, agent lines and dependencies are named as reserved to Phase 5.
+- [ ] **Audit checks are contributions:** core's audit reaches consent only through the contract. `lib/audit.js` imports no consent module, and the consent checks are contributed by the consent extension.
+- [ ] **Host adapters:** redirects, cache headers and security headers are behind the contract. `lib/config.js`, `lib/build-finish.js` and `lib/kiss.js` reach them only through it, except the public renderer exports, which stay as they are. `lib/cache-headers.js` no longer reads the consent extension's state directly.
+- [ ] **Model schemas:** a page may name a schema for its model, checked through the shared validation interface. A bad record fails with its file and field. Any Standard Schema implementation is accepted, and no schema library becomes a dependency. GUIDE, one `llms.txt` index line (paid for by a cut: the file is at 15983 of 16000), README, types and the skill that would use it are updated, with a row in `test/unit/skill-coverage.test.js`.
+- [ ] **Clean room for schemas:** a fresh sub-agent, given only the packed tarball and the docs a user reads, adds a schema to a site in an empty folder and reaches a passing `kiss-ssg check`. It reports every place it had to guess.
+- [ ] **The exit test holds:** `lib/kiss.js` imports no module outside Phase 5's core row, and every feature is reachable only through the contract, bar the two exceptions the amendment carries (the image index, and the packages report bits).
+- [ ] **Fleet identical at each move:** all ten sites, from the base and the branch. First, the `Reached:` line learns to show redirects and cache headers, so a verdict says whether a site reached the moved code. The measured reach today: a1k9training and oxford-medical write redirects, five sites set a host, pro-plumbing turns cache headers off, and no site sets security headers.
+- [ ] **Nothing a site sees changes, for the three moves:** report JSON, build output and the public exports are unchanged. Examples are identical from the base and the branch.
+- [ ] **Independent review:** Codex at each move's first slice and at the close, under the operator's stop rule.
+- [ ] **Operator's own look:** at least one look per move, the operator's own (phone if away from the desk).
+- [ ] **Gates green:** `npm run gates` at the close, and CI green on the PR's four legs.
+
+**Non-goals / out of scope:**
+
+- Phase 5's package split, and the two exceptions carried to it.
+- Specifying the reserved slots (commands, agent lines, dependencies).
+- Issues #109 (the minifier and malformed markup) and #110 (an empty models folder): both were reported 2026-12-02, and neither is Phase 4.
+- `/kiss-publish`, which stays the operator's act after merge.
+- Moving the site's index files, which are core by the amendment.
+
+**Impact surface:** public API — model schemas add a page option and a validation rule a site can see; the other three moves are engine internals with nothing a site sees changed. Proposed bump at the close: a minor, 2.22.0, with an `### Upgrading` note.
+
+**Expected shape:** between — the four moves are known and ordered; each move's design is found at its own critique, as the earlier moves were.
+
+**Assumptions:**
+
+- `ws` is a runtime dependency at a vulnerable version, and PR #107 is open (measured: `gh api …/dependabot/alerts/18`, `gh pr view 107`, 2026-12-04).
+- `lib/kiss.js` re-exports five redirect renderers and three cache-header renderers as public API (measured: its import block, 2026-12-04).
+- The contract's slots are `config`, `provides`, `helpers`, `pageChecks`, `pageFacts`, `steps`, `report` and `pageOptions`. `pageOptions` validates a page option at registration. No slot validates a config value or a model record (measured: `lib/extensions.js` typedefs, 2026-12-04). So the shared validation interface is design work, not transcription (inferred).
+- `llms.txt` is 15983 characters against a 16,000 cap (measured: its length and `test/aikb.test.js:95`, 2026-12-04).
+- No consuming site sets security headers (measured, by a grep of each fleet router and site config, 2026-12-04). Packages-site's config was not read this way. So the security-header move's fleet evidence is identity without reach, plus tests (inferred).
+- Audit's consent checks and cache headers' consent reach are the only cross-feature reaches these moves must close (inferred from the consent log's open list, not re-measured).
+
+**Delegation convention:** one session implements. Fresh-context agents do the design critiques, the changelog check and the clean room, and report without committing. No agent commits; the operator's diff review is the checkpoint.
+
+**Independent review:** Codex, at each move's first `lib/` slice and at the close. The operator's stop rule applies: act on any P1/P2 until a round has none. The threat model: a regression a site can observe (output, report, errors, public exports, a config that stopped resolving), or an engine correctness defect in the branch's diff. Findings outside the diff are recorded, not chased.
+
+**Contract:** `planning/plans/2026-12-02-extension-contract.md`, amended in place with a dated section per move.
+
+### Amendments
+
+<!-- Where adjacent scope drift is absorbed: if the remit legitimately expands
+     mid-branch, append a dated note here and stay on the branch — a new branch is
+     the operator's call, never spawned on initiative. Good drift gets recorded;
+     it is not silent scope creep. -->
+
+## Pulse log
+
+<!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
+     criteria status + evidence + the continue/adjust/amend/close decision.
+     Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
+
+---
+
+<!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
