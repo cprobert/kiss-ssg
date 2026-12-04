@@ -1361,7 +1361,8 @@ functions and the types stay the same objects, pinned first.
 
 Each slice: the pins green and `npm test`; Codex at slice 3; the fleet at slices 3 and 4. The
 `Reached:` line names redirects and cache headers, and eight sites reach one or both (pulse 2's
-table); no fleet site sets `securityHeaders`, so its evidence is the pin.
+table; _corrected after the critique: seven_); no fleet site sets `securityHeaders`, so its
+evidence is the pin.
 
 #### Open for the critique
 
@@ -1370,3 +1371,80 @@ table); no fleet site sets `securityHeaders`, so its evidence is the pin.
 - Whether `settled` is the right slot, or whether `findRedirectChanges` belongs in a step.
 - Whether the `exports` slot keeps `types/kiss.d.ts` and the public type closure stable.
 - Whether the derived views can reproduce `HOSTS`'s `null` cells and `htaccess` exactly.
+
+#### After the critique (a fresh-context agent, 2026-12-04, before any code)
+
+One blocker, six majors, five minors. The two the redesign rests on were re-checked: `package.json`
+exports only `"."`, so no site can import `HOSTS` or the format lists; and
+`test/unit/types.test.js` holds the public type closure byte-identical, which this move cannot
+keep, because `types/redirects.d.ts`, `types/cache-headers.d.ts` and `types/config.d.ts` declare
+the code that moves. The operator decided four choices (2026-12-04, each the recommendation).
+What is built is this:
+
+- **B1, the operator's choice: the closure's file list and every type a site can name hold.** The
+  list of declaration files reachable from `kiss.d.ts` stays as it is, and `KissHost`,
+  `RedirectFormat`, `CacheHeaderFormat`, the eight renderer signatures and the config and report
+  types stay identical. Internal declarations in those files may change. `types.test.js`'s
+  comment says so, and a new test pins the site-facing types by their emitted text.
+- **M2: the tables move into hosting outright, not as views.** No site can import them, so
+  `HOSTS`, `REDIRECT_FORMATS` and `CACHE_HEADER_FORMAT_NAMES` leave `lib/config.js` for the
+  adapters, and `config.js` keeps only the four keys' places and defaults. The derived-views
+  constraint was self-imposed and is withdrawn.
+- **M3 and M6, the operator's choice: the renderers are a pure encoding leaf, a named
+  exception.** The eight public renderers move to `lib/host-encodings.js`: pure functions, no I/O,
+  no state. The adapters and the writers import it, which removes the cycle the critique found
+  (`HOST_FORMATS` holding the renderers while `writeRedirects` dispatches through it). `lib/kiss.js`
+  imports it for its statics and named exports, and the reaches list names that import "public
+  API re-export, stays". There is no `exports` slot.
+- **M4, the operator's choice: a declared `{ path, pattern }`, and `{ consent }` stays.** A new
+  slot, `immutableFiles(state)`, returns each file an extension wrote that a host may cache
+  forever, with the pattern that names it. The consent extension owns its pattern and its hash
+  length (today duplicated as `CONSENT_HASH_LENGTH` and `consent-client.js`'s `slice(0, 10)`).
+  The Firebase renderer writes one rule per declared pattern. The public
+  `renderFirebaseCacheHeaders({ consent })` keeps its parameter and its output.
+- **M5, the operator's choice: aliases and the rename findings are core.** `collectAliases`,
+  `normaliseAlias`, `droppedAliasPage` and `redirectFindings` move to a core leaf,
+  `lib/aliases.js`, because an alias is a core page option and "moved without redirect" fires on
+  a site with no alias and no host. `findRedirectChanges` stays in `finishBuild`, and there is no
+  `settled` slot. Hosting imports `lib/aliases.js` to write the files.
+- **M7: each slice carries its own doc, row and types.** `test/aikb.test.js` and
+  `types.test.js` hold every new `lib/` module to an AIKB doc, a `CLAUDE.md` row and a fresh
+  declaration, so a slice that adds one adds those too. The extension slice is split: config
+  resolution first, then the steps.
+- **Minor: resolution order.** `host` resolves where it does today, and `redirects` and
+  `cacheHeaders` resolve after it through `tools.resolved`, the `embeds` precedent, so the throw
+  order and the implication order stay as they are. Pinned with two bad keys at once, and implied
+  formats stay unvalidated.
+- **Minor: `securityHeaders` reads `config.host` only**, not `cacheHeaders.format`. Pinned both
+  ways before anything moves.
+- **Minor: what the adapters do not yet capture.** `HOST_NO_CACHE_HEADERS`, the `host ===
+'vercel'` test in `lib/security-headers.js` and the Firebase notice's `formats.includes` become
+  adapter fields. The unions in `lib/config.js` stay where a site's types name them. `aikb.js`'s
+  `_redirects` literal is left as an engine-output name, recorded.
+- **Minor: `host-unset` through `auditChecks`**, consent's precedent: hosting contributes it,
+  reading its own build state, and the `redirectsUnset` and `results.cacheHeaders` core fields'
+  reads by the audit end. The latches `runs.redirects` and `runs.cacheHeaders` move into hosting's
+  build state.
+- **Minor: `StepContext` gains `writeConfig`** for the redirects step; the cache writer keeps
+  reading `state.site.config`, an asymmetry pinned as it is.
+
+Revised slices:
+
+1. **Pins**, all passing on the base:
+   - every message of the four keys, with a two-bad-keys case for the order;
+   - the site-facing types' emitted text;
+   - the eight renderers, as statics and as named exports;
+   - one build per adapter, plus a list of two, `'none'` and a custom writer function, with every file written byte for byte, the `redirects` and `cacheHeaders` report keys, and the log lines;
+   - `securityHeaders` with `host` and with only `cacheHeaders.format`.
+2. **`lib/host-encodings.js` and `lib/aliases.js`**, the two leaves, each with its doc, row and types; `kiss.js` imports the encodings.
+3. **`lib/host-adapters.js`**, the tables moved out of `lib/config.js` into it.
+4. **`lib/hosting.js`, config**: the four keys resolved by the extension.
+5. **`lib/hosting.js`, steps and report**: the `immutableFiles` slot, `host-unset` contributed, and `lib/build-finish.js` free of the host modules.
+6. **The written contract**, the reaches list, and the Phase 5 table's `@kiss-ssg/hosting` row.
+
+The critique also flagged two claims of this section as unverified: that eight fleet sites reach
+the moved code, and that no fleet site sets `securityHeaders`. The first was wrong. Pulse 2's
+fleet table shows seven: six reach cache headers (a1k9training, k9-solutions, pro-plumbing,
+diploma-msc, learna-kiss, medulla) and two reach redirects (a1k9training, oxford-medical);
+swan-love, metacarpus and packages-site reach neither. Whether any site sets `securityHeaders` is
+re-measured before slice 1.
