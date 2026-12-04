@@ -149,6 +149,43 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**,
     - Out until the close: your look at move 2.
   - **Decision: continue** to move 2, audit checks as contributions.
 
+- **2026-12-04, pulse 3** (after move 2's slices 1–4, at `85e5603`).
+  - **Pulse 2's open items: done.**
+    - The reaches list for the exit test is slice 5, still to come.
+    - `CONTRIBUTING.md`'s checklist was read before the design.
+  - **Design first, move 2: met.**
+    - The first critique found 2 blockers, 6 majors and 6 minors. Both blockers held against `lib/`, and the design was revised (`dc9f9ee`).
+    - A second, narrower read found 0 blockers, 2 majors and 4 minors, each taken.
+    - Your three choices: the audit itself becomes an extension; the coupling the read keeps is carried to Phase 5; check-only messages.
+  - **Audit checks are contributions: met, wider than the criterion.**
+    - `lib/audit.js` imports no consent module (`296c007`, through the new leaf `lib/web-scripts.js`).
+    - Consent's eight checks are `lib/consent-audit.js`'s contribution (`5308fd4`).
+    - The audit is the extension `lib/launch-audit.js`, holding its config, its per-page read through the new `outputFacts` slot, its step, and the `audit` and `thirdParty` report sections (`ceaf130`).
+    - Only `lib/launch-audit.js` imports `lib/audit.js` at runtime (grep of `lib/`).
+  - **Nothing a site sees changed.** The pins all pass as recorded before the move: the whole-report audit pin, the JSON-page pin, the `audit: false` pin, and 25 config pins.
+  - **Fleet for move 2**, base `main` 460d4ac, branch pinned at `c8226a3`.
+    - All ten sites `identical`, whole reports equal (20 "whole reports equal" lines, two per site).
+    - The contributed checks are reached. Six sites' check logs carry `consent-` lines, equal in count on both sides: swan-love 1, metacarpus 1, learna-kiss 153, oxford-medical 460, diploma-msc 1450, medulla 2294.
+    - The plan said the fleet could not reach them; that is corrected in the plan.
+    - The `.env` copies are deleted.
+  - **Example 14** through `fleet-check.mjs --entry router.js`: `identical`.
+    - Reach: 5 pages, consent and cache headers (1 file).
+    - Whole reports equal, and 20 files equal as bytes.
+  - **Codex** over `73206d3..c8226a3`: "No actionable regressions were found in the extraction of audit behavior into the extension registry." It ran the typecheck, not the suite. The doc and test commit after it (`85e5603`) is unreviewed.
+  - **Checks run:**
+    - `npm test` passed, 5530, after slice 4. `test/unit/launch-audit.test.js` (7 tests) came after the advisor's look found the module untested.
+    - One watcher test (`test/unit/watcher.test.js`, "logs asset events once…") timed out once under the full local suite and passed three times alone.
+    - CI failed one leg at `a500d65`: ubuntu, node 24, `watch.test.js:1331`, "dispatches every kind of edit…". `c8226a3` and `e73f90b` passed all four legs.
+    - Both are recorded as watch flakes and not chased, by the dev-watcher rule.
+  - **Eyeball: looked, by the advisor**, at your choice. `AIKB/launch-audit.md` matches the code; `CONTRIBUTING.md`'s fork moved to step 1.
+    - The same look found the missing unit test and eight doc lines naming old homes, all fixed in `85e5603`.
+    - **The criterion "a look of yours per move" is unmet for moves 1 and 2.** It blocks "ready to close" and will be put to you once, then.
+  - **Offer:** no list of the audit's own check ids; the test holds contributed ids to `CHECKS`, one owner each. Your answer: keep.
+  - **Open items:**
+    - Move 2 slice 5, done here: the written contract and the reaches list the exit test needs.
+    - Out until the close: the look criterion, to be put to you as keep or amend.
+  - **Decision: continue** with move 2's slice 5, then move 3.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
