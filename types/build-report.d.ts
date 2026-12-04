@@ -283,7 +283,7 @@ export function buildReport({ stack, failures, manifest, buildDir, stagingDir, m
  * The audit's summary lines, unindented: one per check that fired, naming up
  * to three of the paths it fired on, plus one for any checks the build did not
  * own its folder to run. Shared by `formatReport` and the build log
- * (`runAudit`), so the two cannot word a finding differently.
+ * (`launch-audit.js`'s step), so the two cannot word a finding differently.
  *
  * @param {BuildAudit|null|undefined} audit with its paths already as they are to be shown
  * @returns {string[]} empty when no audit ran and when it found nothing
