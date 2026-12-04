@@ -34,8 +34,9 @@ The state holds nine parts:
   re-issues).
 - **`render`**, written by `lib/kiss.js` (setup), `lib/site-helpers.js` (the site's helpers) and
   `lib/rebuild.js` (a helpers reload), and through the references `lib/partials.js` and the
-  helpers hold: `graph` (the dependency graph, partial → page), `bannerTexts` (each consent
-  banner's text, by hash), `imageIndex` (what this build's `{{image}}` calls asked for),
+  helpers hold: `graph` (the dependency graph, partial → page), `imageIndex` (what this build's
+  `{{image}}` calls asked for; the consent banners' texts moved to the consent extension's
+  instance state, `extensions.consent.bannerTexts`, in 2.21.2),
   `partialNames` (what the last `registerPartials()` pass registered), `transformFailures` (the
   extensions whose transform `setup` failed, a `Map` every partial holds), `siteHelpers` (the
   `{ name, prior }` pairs the site's registrar last registered), `builtinHelperNames` (kiss's own

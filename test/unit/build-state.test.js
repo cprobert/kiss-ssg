@@ -41,6 +41,7 @@ describe('createBuildState', () => {
       extensions: {
         images: { outputs: new Set() },
         packages: { devNoticed: false },
+        consent: { bannerTexts: new Map() },
       },
       staging: {
         stagingDir: null,
@@ -67,7 +68,6 @@ describe('createBuildState', () => {
       },
       render: {
         graph: expect.any(DependencyGraph),
-        bannerTexts: new Map(),
         imageIndex: {
           record: expect.any(Function),
           variants: expect.any(Function),
@@ -124,14 +124,13 @@ describe('createBuildState', () => {
         },
         runs: {
           redirects: null,
-          bannerRegistry: null,
-          consentClient: null,
           cacheHeaders: null,
         },
         extensions: {
           purge: { run: null, result: null },
           images: { run: null, result: null },
           packages: { run: null, result: null },
+          consent: { registry: null, client: null, clientName: null },
         },
       },
       watch: {

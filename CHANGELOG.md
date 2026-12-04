@@ -3,6 +3,34 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.21.2 — 2026-12-04
+
+The consent manager and click-to-load embeds are now one built-in extension, the third step of
+moving features out of the core. `lib/consent-manager.js` resolves `config.consent` and
+`config.embeds` (the second against the first), registers `{{consentHead}}`,
+`{{consentBanner}}`, `{{consentScript}}`, `{{embed}}`, `{{consentSettings}}`, `{{consentTable}}`
+and `{{consentRecord}}`, checks each page's consent wiring, writes `consent-banners.json` (when
+`consent.endpoint` is set) and the consent client file, and collects the consent section of the
+build report. `{{image}}` moved too, into the images extension, which also provides the markup
+that `{{image}}` and an embed's `poster=` share; the packages extension's `{{scormBridge}}` is
+now registered by the extension registry, in the order kiss always registered it. The packages
+and images sections of the build report are collected by their extensions as well.
+Still in the core: where `consent` and `embeds` sit in the config, and their `null` defaults;
+the record of what `{{image}}` asked for; the launch audit's consent checks; how the build report
+maps each section and its summary lines; and the cache headers, which read the client file's
+name from the consent extension.
+
+### Nothing for a site to change
+
+The config keys, the helpers' markup, the build log, the report and the written files are the
+same. Built from 2.21.1 and from this change, ten real sites came out byte for byte the same,
+with the same reports. Three of them reach the code this change moved: one renders `{{embed}}`
+with a poster and 447 `{{image}}` variants, another 36 variants, and a third builds 96 learning
+packages. None of the ten uses the consent manager, so `examples/14-consent`, whose pages call
+all six consent helpers and a consent-governed `{{embed}}`, was built from both as well, and came
+out byte for byte the same. It sets no `endpoint`, so `consent-banners.json` is covered by the
+integration tests rather than that comparison.
+
 ## 2.21.1 — 2026-12-03
 
 CSS purging and image encoding are now built-in extensions, the second step of moving

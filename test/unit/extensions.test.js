@@ -2,10 +2,13 @@ import { describe, it, expect } from 'vitest'
 import Handlebars from 'handlebars'
 import {
   BUILT_IN_EXTENSIONS,
+  HELPER_ORDER,
   SETTLE_ORDER,
+  collectReportSection,
   extensionSteps,
   freshExtensionBuildState,
   freshExtensionInstanceState,
+  pageCheckProblem,
   pageOptionProblem,
   registerExtensionHelpers,
   resolveExtensionConfig,
@@ -85,14 +88,115 @@ describe('wantedPageFacts', () => {
   })
 })
 
-describe('registerExtensionHelpers', () => {
-  it('registers each extension helper on the environment it is given', () => {
-    const hbs = Handlebars.create()
-    registerExtensionHelpers(hbs, {
-      config: /** @type {any} */ ({}),
-      logger: /** @type {any} */ ({ error: () => {} }),
+describe('a config slot with two keys', () => {
+  it('resolves each key, the second from the config resolved so far', () => {
+    expect(resolveExtensionConfig('consent', undefined, {})).toBeNull()
+    // The site's words, merged over the defaults.
+    expect(
+      resolveExtensionConfig(
+        'embeds',
+        { text: { embedLoad: 'Load it' } },
+        { resolved: { consent: null } },
+      )?.text.embedLoad,
+    ).toBe('Load it')
+  })
+})
+
+describe('pageCheckProblem', () => {
+  it('is null for a page with nothing an extension checks', () => {
+    expect(pageCheckProblem('<p>hi</p>')).toBeNull()
+  })
+
+  it('is the first problem, without the view core appends', () => {
+    expect(
+      pageCheckProblem(
+        '<script type="text/plain" data-kiss-service="maps" data-src="https://m.example/x.js"></script>',
+      ),
+    ).toMatch(/^consent: the page gates maps but has no \{\{consentHead\}\}/)
+  })
+})
+
+describe('collectReportSection', () => {
+  const context = { stackForRecord: () => [] }
+
+  it('names each report key once', () => {
+    const keys = BUILT_IN_EXTENSIONS.flatMap((ext) =>
+      ext.report ? [ext.report.key] : [],
+    )
+    expect(keys).toEqual(['images', 'packages', 'consent'])
+  })
+
+  it('reads the section from the extension that fills the key', () => {
+    const state = /** @type {any} */ ({
+      build: {
+        extensions: {
+          packages: { result: [{ id: 'l1' }] },
+          images: { result: { requested: 1 } },
+        },
+      },
     })
-    expect(Object.keys(hbs.helpers)).toContain('scormBridge')
+    expect(collectReportSection('packages', state, context)).toEqual([
+      { id: 'l1' },
+    ])
+    expect(collectReportSection('images', state, context)).toEqual({
+      requested: 1,
+    })
+  })
+
+  it('refuses a key no extension fills', () => {
+    expect(() =>
+      collectReportSection('audit', /** @type {any} */ ({}), context),
+    ).toThrow('no extension fills report.audit')
+  })
+})
+
+describe('registerExtensionHelpers', () => {
+  const context = {
+    config: /** @type {any} */ ({}),
+    logger: /** @type {any} */ ({ error: () => {}, warn: () => {} }),
+    askedBy: () => 'x.hbs / /x',
+    lookupPage: () => null,
+    assets: /** @type {any} */ ({ lookup: () => null }),
+  }
+  const returned = () => {
+    const hbs = Handlebars.create()
+    const provided = Object.fromEntries(
+      BUILT_IN_EXTENSIONS.flatMap((ext) =>
+        Object.entries(ext.provides ?? {}).map(([name, make]) => [
+          name,
+          make(hbs, context),
+        ]),
+      ),
+    )
+    return BUILT_IN_EXTENSIONS.flatMap((ext) =>
+      Object.keys(
+        ext.helpers?.(hbs, { ...context, state: {}, provided }) ?? {},
+      ),
+    )
+  }
+
+  it('registers every extension helper, in HELPER_ORDER', () => {
+    const hbs = Handlebars.create()
+    const before = Object.keys(hbs.helpers)
+    registerExtensionHelpers(hbs, context)
+    expect(
+      Object.keys(hbs.helpers).filter((name) => !before.includes(name)),
+    ).toEqual([...HELPER_ORDER])
+  })
+
+  // The order list and what the extensions return must name the same
+  // helpers, each once: a helper missing from the list would never be
+  // registered, and a name in it no extension returns is a stale entry.
+  it('names in HELPER_ORDER exactly the helpers the extensions return, each once', () => {
+    expect([...returned()].sort()).toEqual([...HELPER_ORDER].sort())
+    expect(new Set(HELPER_ORDER).size).toBe(HELPER_ORDER.length)
+  })
+
+  it('names each provided capability once', () => {
+    const names = BUILT_IN_EXTENSIONS.flatMap((ext) =>
+      Object.keys(ext.provides ?? {}),
+    )
+    expect(names).toEqual(['imageMarkup'])
   })
 })
 
@@ -104,6 +208,7 @@ describe('extension state', () => {
       purge: { run: null, result: null },
       images: { run: null, result: null },
       packages: { run: null, result: null },
+      consent: { registry: null, client: null, clientName: null },
     })
     expect(a.purge).not.toBe(b.purge)
     expect(a.images).not.toBe(b.images)
@@ -112,6 +217,7 @@ describe('extension state', () => {
     expect(one).toEqual({
       images: { outputs: new Set() },
       packages: { devNoticed: false },
+      consent: { bannerTexts: new Map() },
     })
     // Each instance its own set: two sites in one process never remove each
     // other's variants.

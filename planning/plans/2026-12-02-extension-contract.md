@@ -599,3 +599,280 @@ The image index's core readers (cache headers `build-finish.js:835`, the watch r
 - The `build-state` and `extensions` pins changed only in the property path they read, never the
   value.
 - `npm run types`: no file in the public type closure changed.
+
+### 2026-12-03: consent and embeds, the third move (2.21.2)
+
+Branch `refactor/consent-embeds-extension`, session file
+`planning/sessions/2026-12-03-consent-embeds-extension.md`. Everything below was read from `lib/` on
+2026-12-03 unless marked inferred.
+
+**Revised the same day, after the adversarial critique** (a fresh-context agent, read-only, given
+the section and the code: 0 blockers, 3 majors, 7 minors). Each major was re-derived before it was
+acted on, and each is folded in below where it applies:
+
+- **The report slot is `collect` only** (operator's choice). `bin/kiss-ssg.js:28` imports
+  `formatReport` from `build-report.js` at its top, and lazy-loads `css-audit.js` "so no other
+  command loads PostCSS" (`:100–104`). A registry import in `build-report.js` would load every
+  extension, the purge chain and the six consent modules into every command.
+- **The logo moves whole, with the manifest in the context**, not as an `assetUrl` that cannot say
+  whether to add the site prefix.
+- **The helper roster test reads `HELPER_ORDER`** (`test/aikb.test.js:119–124` reads
+  `registerHelper('…'`, which the returned shape no longer has).
+
+The minors are folded in where they apply: the counts, the `embed` key, the frozen JSDoc, the
+readers table, the `pageChecks` rules, the `provides` defaults, the suite list.
+
+**Decided at the open and since (operator, 2026-12-03):**
+
+- the move takes everything step 2 parked: `{{image}}`, `imageMarkup`, the report section's
+  collection;
+- helper key order is kept by a `HELPER_ORDER` list (below);
+- the poster reaches `{{image}}`'s code through something the images extension **provides** and
+  core hands on, never by consent importing images code. The roadmap's Phase 5 ships
+  `@kiss-ssg/consent` (consent manager and embeds) and `@kiss-ssg/images` apart.
+
+**One extension for consent and embeds**, `lib/consent-manager.js`, `name: 'consent'`. It wraps the
+six leaves `consent.js`, `consent-client.js`, `consent-gate.js`, `consent-ui.js`,
+`consent-record.js` and `embed.js` (their imports read: none reaches `extensions.js`). One, because
+Phase 5 packages them together, `config.embeds` is derived from the resolved consent, and `{{embed}}`
+uses consent's failure rule, `packaged` test, words and `serviceParams`. `{{image}}` joins the
+`images` extension (`lib/responsive-images.js`). `BUILT_IN_EXTENSIONS` becomes
+`[purge, images, learningPackages, consent]`.
+
+#### §4.1 widened again: two keys, one derived
+
+`config` may be an array of `{ key, resolve }`. `resolve`'s tools gain `resolved`: the config object
+as resolved so far, read-only. `config.js` keeps both keys at their positions today: `consent:` in
+the literal (`:1149`), `embeds: null` after it, then `config.embeds = resolveExtensionConfig('embeds',
+supplied.embeds, { …, resolved: config })` at `:1160`, after the `cleanBuild` check, as today.
+Consent resolves first, so which error a site with several bad keys sees first is unchanged.
+`config.js` then imports neither `consent.js` nor `embed.js`.
+
+#### §4.4 widened: `HELPER_ORDER`, a returned record, and a wider context
+
+- **The slot returns, it does not register.** `helpers(hbs, context) → Record<name, fn>`. The
+  registry registers every extension's helpers in **`HELPER_ORDER`**, one frozen list of names in
+  `lib/extensions.js` beside `SETTLE_ORDER`: `scormBridge, consentHead, consentBanner,
+consentScript, image, embed, consentSettings, consentTable, consentRecord`, today's order after
+  `env` (`handlebars-helpers.js:597–1035`). A unit test holds it equal to the names the extensions
+  return, each exactly once, as `SETTLE_ORDER`'s does. Packages' `scormBridge` changes to the
+  returned shape.
+- **`HELPER_ORDER` does not decide `embed`'s key.** `kiss.js:4` registers handlebars-layouts
+  (`extend`, `embed`, `block`, `content`) before the built-ins, and kiss's `{{embed}}` overrides
+  layouts' `embed`, so the key keeps layouts' place. That holds only while kiss registers after
+  layouts; the list's order governs the other eight.
+- **The pin** (`test/integration/extension-pins.test.js`, `5b7c897`): `Object.keys(kiss.handlebars.helpers)`
+  after construction, measured on the base, seen to fail when the extension call moved. It must pass
+  unchanged at every slice.
+- **The roster test reads `HELPER_ORDER`.** `test/aikb.test.js:119–154` builds the documented
+  roster from `registerHelper('…'` in each extension file and asserts `scormBridge` is in it; it
+  reads core's names from `handlebars-helpers.js` as today and the extensions' from `HELPER_ORDER`,
+  in the same commit as the shape changes. `test/unit/extensions.test.js:91` is its sibling.
+- **The context** grows from `{ config, logger }` to:
+
+  | Field        | What                                                               | Who needs it              |
+  | ------------ | ------------------------------------------------------------------ | ------------------------- |
+  | Field        | What                                                               | Who needs it              |
+  | ------------ | ------------------------------------------------------------------ | ------------------------- |
+  | `askedBy`    | `(options) → 'view / served path'`, core's function today (`:392`) | consent's failure rule    |
+  | `lookupPage` | as `kiss.js:745` passes it                                         | `ui.policy`, `ui.history` |
+  | `assets`     | the asset manifest, as `kiss.js` passes it (`deps.assets`)         | `ui.logo` (`:683–697`)    |
+  | `images`     | `{ locate, recipe, index }`, as `kiss.js:756–764` passes it        | `{{image}}`, the poster   |
+  | `state`      | this extension's instance state, `state.extensions[name]`          | consent's `bannerTexts`   |
+  | `provided`   | what every extension provides (below)                              | `{{image}}`, the poster   |
+
+  `logoUrlFor` and `consentUrl` move whole into the consent extension, with their own copies of
+  the two private patterns (`NOT_OURS` `:250`, `splitSuffix` `:264`), as `posterMarkup` already
+  inlines the first (`:1000`): a lookup function returning a string could not tell consent whether
+  to add the `siteUrl` prefix (an external logo is returned untouched, an emitted one is prefixed).
+  `utils.js` is in the public type closure and may not gain exports. `recordBanner` goes: consent
+  writes its own `state.bannerTexts`. `kiss.js` passes `extensions: state.extensions` into
+  `registerHandlebarsHelpers`'s deps; a caller that passes none (three call sites, in
+  `embed.test.js`, `handlebars-helpers.test.js` and `scorm-bridge.test.js`, grep 2026-12-03) gets
+  `freshExtensionInstanceState()`.
+
+- **`images` defaults move, built once.** The bare-caller default (`locate: () => null`, the recipe
+  from `resolveImages`, a fresh `createImageIndex()`, `:101–105`) is built **once, by the
+  registry**, before `provides` runs, from a function the images extension exports. `provides` and
+  `helpers` then see the same `context.images`, so `{{image}}` and the poster record into one
+  index. `handlebars-helpers.js` stops importing `images.js`.
+
+#### A new slot: `provides`
+
+`provides: { [capability]: (context) → value }`. The registry calls each before any extension's
+`helpers`, with the same context minus `provided`, and hands the merged record to every
+extension as `context.provided`. Images provides `imageMarkup(asked, hash, options, label) →
+string`, today's closure (`:862–942`) moved whole into `lib/responsive-images.js`. `{{image}}`
+calls `context.provided.imageMarkup(asked, hash, options, 'image')`, not a second copy, so it and
+the poster share one closure over one `context.images`. Consent's `posterMarkup` calls the same,
+keeping its own label (`embed "x" poster=`) and its independence from a site that overrides
+`{{image}}`. No branch handles a missing provider: in 2.21.2 one always exists, and the Phase 5
+split decides what a site without images sees. Two extensions providing one capability is a
+unit-test failure, like a duplicate step name.
+
+#### A new slot: `pageChecks`
+
+`pageChecks: [(output) → string|null]`, run on each rendered HTML page's bytes before anything is
+added to them, at the place `kiss-page.js:439–445` runs `consentWiringProblems` today. Core keeps
+the wrapper: it appends ` (<view>)`, throws in a build and warns in dev, as `pageOptions` keeps its
+wrapper (§4.2). Consent's check returns `consent: <problems joined by '; '>` or `null`, so the
+message is word for word today's. `kiss-page.js` then imports no consent module. Two rules:
+
+- the wrapper decides dev from the page's own `this._dev` and logs through `this.logger`
+  (`kiss-page.js:443`), never `config.dev`;
+- consent's check does not gate on `config.consent`: today it runs on every HTML page, and the
+  wiring pin (`gated.hbs`, no `config.consent`) depends on that.
+
+#### §4.5: the two steps
+
+`bannerRegistry` and `consentClient` move into `consent-manager.js` with their names, stages,
+latches, skip rules, failure views (`<consent-banners>`, `<consent-client>`), output owners and log
+lines word for word. `SETTLE_ORDER` is unchanged. `StepContext` gains `loadMinifier` (from
+`kiss-page.js`, `build-finish.js:565`). Per-build state: `state.build.extensions.consent =
+{ registry, client, clientName }`, from `runs.bannerRegistry` and `runs.consentClient`. The banner
+step reads `state.extensions.consent.bannerTexts`.
+
+**The cache-header step's reader.** `writeHostCacheHeaders` passes `consentClientName()` whenever
+`config.consent` is set (`build-finish.js:679`). It reads
+`state.build.extensions.consent.clientName ?? null` instead, which the `consentClient` step sets
+from `consentClientName()` whenever `config.consent` is set, synchronously, before its first
+`await`. `consentClient`
+precedes `cacheHeaders` in `SETTLE_ORDER`, and cache headers skip a dev or failed build, so the
+value it reads is today's in every case it acts. `build-finish.js` then imports no consent module.
+
+#### §4.6: state
+
+- **Instance:** consent's `{ bannerTexts: Map }`, from `state.render.bannerTexts` (written by every
+  render, only grows, outside the reset as today).
+- **Per build:** consent's `{ registry, client, clientName }` (above).
+- **The image index stays core state** (`state.render.imageIndex`, reset in place at
+  `build-state.js:305`, so a captured reference never goes stale). Its readers are core's
+  (cache headers `build-finish.js:683`, the watch rebuild `rebuild.js:664`) and two extensions'
+  (`{{image}}`'s and the poster's markup, through `context.images`; images' encode step). Moving it
+  into images' instance state would make consent read another extension's state through the
+  poster, and core read it twice. So **`build-state.js` keeps importing `createImageIndex` from
+  `images.js`**: this narrows the open's criterion, by Amendment.
+
+#### §4.7 specified: the report section
+
+`report: { key, collect(state, context) → raw }` (operator, 2026-12-03, after the critique's M1).
+Core keeps each key's position, as the config slot does (§4.1); the extension supplies the raw
+value.
+
+- `reportInputs` (`build-finish.js:126`) keeps its literal and calls
+  `collectReportSection(key, state, context)` at the `packages`, `consent` and `images` keys.
+  Packages' and images' `collect` read their stored result; consent's is today's `consentFor`,
+  re-derived at every assembly, `refreshReport()` included. Its context carries `stackForRecord`.
+  `build-finish.js` already imports the registry, so no module gains a load.
+- **Mapping and the summary stay in `build-report.js`**, beside the public types:
+  `buildReport`'s mapping out of staging, each section's failure rule (packages mapped whatever the
+  failures; consent and images `null` on a failed build, pinned in `5b7c897`), `formatReport`'s
+  package and consent lines, and `packageSize`. `build-report.js` keeps importing only
+  `node:path`, so no command loads an extension. **This is the remainder after 2.21.2:** core holds
+  the shape, mapping and summary of three extensions' report sections. The Phase 5 split decides
+  where they go.
+- **The public types stay where they are.** `BuildReport`, `BuildPackage`, `BuildImages` and the
+  `import('./consent.js').BuildConsent` reference keep their files. The public closure is 18 files
+  from `types/kiss.d.ts` (walked 2026-12-03), and none may change. **Their JSDoc prose is frozen
+  too**: `types/config.d.ts` and `types/build-report.d.ts` carry comments word for word, so a
+  comment edited in `config.js` or `build-report.js` breaks the closure. The section's first slice
+  commits the walk as a test, so "18" is not re-counted by hand.
+- **`check.js`'s packages and consent diffs are out.** `kiss-ssg check` reads the report JSON
+  through `fs` and `path` alone (its imports, read 2026-12-03); it is a command, and commands are
+  reserved (§7).
+
+#### Core's remaining readers after this move
+
+| Reader                                         | Reads                                                     | Why it stays                                                 |
+| ---------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `audit.js:13–18`                               | `consent.js`'s `TRACKER_ORIGINS`, `scriptKind`, …         | audit checks move as contributions, after this phase's moves |
+| `thirdPartyOrigins` (audit), in `reportInputs` | the page facts                                            | as above                                                     |
+| consent's `collect`, the banner step           | `entry.page.audit.consent`, an audit page fact            | the fact is audit's, read through core state                 |
+| `{{link}}` and consent's `packaged`            | `config.packages`, `options.package`                      | membership is a core fact (§1)                               |
+| `build-state.js`                               | `createImageIndex`                                        | the index is core state (§4.6 above)                         |
+| `config.js`                                    | `assertImageCacheIsSafe`                                  | step 2's reason, unchanged                                   |
+| `build-report.js`, `config.js` JSDoc           | `consent.js`, `packages.js`, `images.js` types            | the public closure                                           |
+| `build-report.js`                              | the three sections' mapping, failure rules, summary lines | §4.7 above: no command loads an extension                    |
+| `build-finish.js` cache-header step            | `state.build.extensions.consent.clientName`               | cache headers become a host adapter later                    |
+| `cache-headers.js:20,63`                       | the `kiss-consent.<10 hex>.js` name's shape               | as above; tied to `consentClientName()`                      |
+| `markdown-copy.js:51–68`                       | embed and consent markup selectors                        | the agent copy of each page; no import                       |
+| `css-audit.js:165`                             | any `data-kiss-` attribute (consent's among them)         | `kiss-ssg css`: commands are reserved (§7)                   |
+
+None of the last four imports a consent module; the Phase 5 split has to know them.
+
+#### Slice order
+
+1. **Pins** (`5b7c897`): helper key order; packages, consent and images on a failed build; the
+   summary's last lines; the wiring-check message in a build and in dev.
+2. **The report slot's `collect`**, with packages and images: the fleet reaches both, packages
+   through `packages-site` (`scripts/fleet-sites.json`, entry `--package`; §6's "no fleet site"
+   was written before that site joined the list) and images through a1k9training and k9-solutions.
+   The public-closure walk becomes a test here.
+3. **Every extension helper at once**: `HELPER_ORDER`, `provides`, `{{image}}` into the images
+   extension, and consent's six helpers and `{{embed}}` into `lib/consent-manager.js` with the
+   banner texts as its instance state, with the roster test. Re-cut at the slice (2026-12-03):
+   `{{image}}` sits between `consentScript` and `embed` in the key order, so the registry could
+   not register it while core still registered the consent helpers after it, without moving
+   `image` ahead of `consentHead`. The helpers move together, or the order pin fails.
+4. **Consent's remainder**: config (`consent`, `embeds`), `pageChecks`, the two steps and their
+   state, report `collect`.
+
+#### The suite and docs that move with it
+
+- `test/unit/build-state.test.js` (the `bannerTexts`, `runs.bannerRegistry`/`consentClient`
+  lines), `test/unit/extensions.test.js` (the state builders' `toEqual`, `registerExtensionHelpers`
+  at `:91`), `test/unit/build-finish.test.js`'s fixture `extensions`, `test/aikb.test.js`'s roster,
+  `test/integration/esm.test.js`'s entry-order list (gains `consent-manager.js`).
+- `AIKB/consent-manager.md` and its `CLAUDE.md` row; `AIKB/extensions.md`,
+  `handlebars-helpers.md`, `build-finish.md`, `build-state.md`, `kiss-page.md`, `config.md`,
+  `responsive-images.md`, `consent.md`, `embed.md`, `images.md`. Before the commit that moves a
+  name, `git grep` it across `AIKB/`, `CLAUDE.md` and `lib/` comments.
+- `planning/budgets.json`: re-recorded in its own commit that says why.
+
+#### Evidence (beside §6)
+
+- Imports: no core module imports `consent.js`, `consent-client.js`, `consent-gate.js`,
+  `consent-ui.js`, `consent-record.js` or `embed.js` at runtime except `audit.js` (above); only
+  `responsive-images.js` and `build-state.js` import `images.js`; `build-report.js` imports only
+  `node:path`.
+- The entry-order test gains `consent-manager.js`.
+- The fleet, main against the branch, reach named: `{{embed}}` with a poster, `{{embed}}` without
+  `config.consent`, and `{{image}}` (a1k9training); `{{image}}` (k9-solutions); packages
+  (packages-site). Consent: example 14 from main and the branch, byte for byte and key by key.
+- Paths the fleet and example 14 do not reach, pinned in `test/` before the consent slice if no
+  test already covers them: a packaged page using the consent helpers (`consent.test.js:643–671`
+  covers some; read before relying on it) and an external `ui.logo` on a site with a path prefix
+  (no test today, per the critique).
+- `npm run types`: no file in the public closure changed.
+
+#### Built as (2026-12-03, `4722d76` to `d265f98`)
+
+Where the code settled the section's details, or differs from what it says. The write-up of the
+contract (the roadmap's next item) works from this, not from the draft above.
+
+- **`provides` is `(hbs, context) → value`**, the helpers' signature, not `(context)`. It receives
+  the core `HelperContext` without `state` or `provided`.
+- **The bare-caller `images` default is built inside the provider** (`makeImageMarkup` in
+  `lib/responsive-images.js`), not by the registry. It is still built once, because the provider
+  runs once per helper environment and `{{image}}` and the poster both call what it returns.
+- **The helper context has no `assetUrl` and no `trailingSlash`.** It is `{ config, logger,
+askedBy, lookupPage, assets, images?, extensions? }`. Consent copies `NOT_OURS` and `splitSuffix`
+  and reads `config.links.trailingSlash` itself.
+- **`HELPER_ORDER` is applied by `registerExtensionHelpers`**, which collects every extension's
+  returned helpers and registers them in that order. A name no extension returns is skipped, and
+  `test/unit/extensions.test.js` holds the list equal to what the extensions return.
+- **`pageChecks` sits in `lib/extensions.js` as `pageCheckProblem(output)`**, the first problem
+  or `null`, on the pattern of `pageOptionProblem`.
+- **The config slot may be an array** of `{ key, resolve }` (`ConfigKey`), and `ConfigTools`
+  gained `resolved`. `config.js` passes `{}` for `consent` and `{ resolved: config }` for `embeds`.
+- **The consent per-build state is `{ registry, client, clientName }`**, as drafted. `clientName`
+  is set as the client step's first statement inside its async body, which runs synchronously
+  until the first `await`.
+- **`StepContext` gained `loadMinifier`**, and a `ReportContext` (`{ stackForRecord }`) was added
+  for `collect`.
+- **The slice order was re-cut at slice 3** (above): the helpers moved together.
+- **Coverage added beside the moves:**
+  - `test/unit/consent-manager.test.js`;
+  - the `provides`, `helpers` and `report` slots in `test/unit/responsive-images.test.js`;
+  - the cache-header pin for the client's name (`test/integration/consent.test.js`);
+  - the external-logo pin.

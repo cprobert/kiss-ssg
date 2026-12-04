@@ -165,6 +165,29 @@ describe('a consent site, built', () => {
     )
   })
 
+  // An external logo is not ours: it is written as given, never prefixed or
+  // looked up, while the policy link beside it still takes the prefix.
+  it('writes an external logo as given on a site with a path prefix', async () => {
+    site = await makeSite(CONSENT_FILES)
+    const { errors } = await build(
+      config({
+        siteUrl: 'https://site.example/site/',
+        consent: {
+          ...CONSENT_CONFIG,
+          ui: { logo: 'https://cdn.example/brand/logo.svg' },
+        },
+      }),
+    )
+    expect(errors).toEqual([])
+    const home = await site.read('public/index.html')
+    expect(home).toMatch(
+      /kiss-consent__logo"? src="?https:\/\/cdn\.example\/brand\/logo\.svg/,
+    )
+    expect(home).toMatch(
+      /kiss-consent__policy"? href="?https:\/\/site\.example\/site\/cookies\.html/,
+    )
+  })
+
   it('keeps the policy link and the logo root-relative on a site at its origin’s root', async () => {
     site = await makeSite({
       ...CONSENT_FILES,
@@ -351,6 +374,23 @@ describe('a consent site, built', () => {
     expect(home).not.toMatch(/<script[^>]*data-kiss-consent-client/)
     expect(clientOf(home)?.name).toBe(name)
     expect(report.links.broken).toEqual([])
+  })
+
+  // The cache headers name the client immutable: it is named by its hash.
+  // The name reaches the cache-header step from the consent extension's
+  // client step, which runs before it (`SETTLE_ORDER`).
+  it('names the cached client immutable in the cache headers', async () => {
+    site = await makeSite(CONSENT_FILES)
+    const { errors } = await build(config())
+    expect(errors).toEqual([])
+    const [name] = (await fs.readdir(site.build)).filter((f) =>
+      /^kiss-consent\.[0-9a-f]{10}\.js$/.test(f),
+    )
+    const headers = JSON.parse(await site.read('public/cache-headers.json'))
+    expect(
+      headers.rules.find((/** @type {any} */ r) => r.path === `/${name}`)
+        ?.headers,
+    ).toEqual({ 'Cache-Control': 'public, max-age=31536000, immutable' })
   })
 
   // The stopgap review (2026-11-03, P2): the split made every consent page

@@ -4,23 +4,26 @@
 
 Responsive image encoding as a built-in extension (`planning/plans/2026-12-02-extension-contract.md`, the 2026-12-03 move): how `config.assets.images` is resolved, the settle step that encodes (or copies from the committed cache) the variants this build's `{{image}}` calls named, that step's per-build state, and the variants the last encode wrote. `lib/images.js`, `lib/image-encode.js` and `lib/images-sweep.js` do the work; this file says where in a build it runs.
 
-Not here, and still core's until embeds move (their poster is drawn by the same code): `{{image}}` and `imageMarkup` (`lib/handlebars-helpers.js`), the index the helper records into (`state.render.imageIndex`), the encode cache folder resolved at construction (`state.site.imageCacheDir`, `lib/kiss.js`) and the check that it overlaps no site folder (`assertImageCacheIsSafe`, `lib/config.js`), the key's place and its default (`DEFAULT_ASSETS.images`), the report's `images` section (`lib/build-report.js`, which reads this extension's `result`), and `kiss-ssg images` (`lib/images-sweep.js` through `bin/`, because commands are a reserved slot).
+Here too: `{{image}}` (`helpers`) and `imageMarkup` (`provides`), which the registry builds once and hands every extension's helpers, so the consent extension's `{{embed}}` draws its poster with it without importing this file. Not here: the index `{{image}}` records into (`state.render.imageIndex`, core state, which core's cache headers and watch rebuild read too), the encode cache folder resolved at construction (`state.site.imageCacheDir`, `lib/kiss.js`) and the check that it overlaps no site folder (`assertImageCacheIsSafe`, `lib/config.js`), the key's place and its default (`DEFAULT_ASSETS.images`), the report's `images` section (`lib/build-report.js`, which reads this extension's `result`), and `kiss-ssg images` (`lib/images-sweep.js` through `bin/`, because commands are a reserved slot).
 
 ## Public interface
 
 - `images`, an `Extension` (`AIKB/extensions.md`):
   - `config`: `{ key: 'assets.images', resolve }`, a dotted key. `resolve` calls `images.js`'s `resolveImages` unchanged: the recipe merged over `DEFAULT_IMAGES`, one level deeper than the rest of `assets`, with the messages it always had.
+  - `provides`: `imageMarkup`, built once per helper environment by `makeImageMarkup(hbs, context)` from `context.images` (or, for a caller with no build, an `images` that locates nothing): `imageMarkup(asked, hash, options, label)` → the markup, its every message starting with `label`. It throws in a build and warns in dev.
+  - `helpers`: returns `image`, which calls `context.provided.imageMarkup(…, 'image')`.
   - `steps`: `images`, a `finalise` step, `encodeImages(state, context)`.
   - `state`: `build: () => ({ run: null, result: null })` at `state.build.extensions.images`; `instance: () => ({ outputs: new Set() })` at `state.extensions.images`.
+  - `report`: `{ key: 'images', collect }`, the step's `result`.
 - Typedefs `ImagesBuildState` and `ImagesInstanceState`, referenced from `lib/build-state.js`.
 
 ## Depends on
 
-`fs-extra`; `./images.js` (`resolveImages`), `./image-encode.js` (`encodeVariants`) and `./images-sweep.js` (`sweepLine`), all leaves. Core's `writeRoot` arrives in the step's `context`, never as an import. The step reads core state as packages' does: `state.render.imageIndex`, `state.site.imageCacheDir`, `state.site.run`, `state.assets.outputs`, `state.assets.defaultCopy` and `state.assets.copySources`.
+`fs-extra`; `./image-header.js` (`RASTER_EXTENSION`, `readImageHeader`), `./images.js` (`resolveImages`, `createImageIndex`, `fileDigest`, `imageArguments`, `pictureHtml`, `plainImgHtml`, `planImage`), `./image-encode.js` (`encodeVariants`) and `./images-sweep.js` (`sweepLine`), all leaves. Core's `writeRoot` arrives in the step's `context`, never as an import. The step reads core state as packages' does: `state.render.imageIndex`, `state.site.imageCacheDir`, `state.site.run`, `state.assets.outputs`, `state.assets.defaultCopy` and `state.assets.copySources`.
 
 ## Depended on by
 
-`lib/extensions.js`, its one importer; `lib/build-finish.js`'s `reportInputs` reads `state.build.extensions.images.result` for the report's `images` (the contract's remainder). `test/integration/images.test.js` drives it through a build; `test/unit/responsive-images.test.js` holds its slots.
+`lib/extensions.js`, its one importer; `lib/build-finish.js`'s `reportInputs` takes the report's `images` through this extension's `report.collect` (`state.build.extensions.images.result`); `lib/build-report.js` keeps the mapping. `test/integration/images.test.js` drives it through a build; `test/unit/responsive-images.test.js` holds its slots.
 
 ## Non-obvious behavior
 

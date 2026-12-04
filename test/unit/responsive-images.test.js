@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import Handlebars from 'handlebars'
 import { images } from '../../lib/responsive-images.js'
 import { resolveExtensionConfig, SETTLE_ORDER } from '../../lib/extensions.js'
 import { DEFAULT_ASSETS, resolveConfig } from '../../lib/config.js'
@@ -26,6 +27,66 @@ describe('images', () => {
     expect(() =>
       resolveConfig({ assets: { images: { widths: 'wide' } } }),
     ).toThrow(/assets\.images/)
+  })
+
+  // `imageMarkup` is provided once and called by `{{image}}` and by an
+  // embed's poster. A caller with no build (no `context.images`) gets a
+  // provider that locates nothing, so every call fails the way an unknown
+  // path does, with the label the caller passed.
+  const helperContext = {
+    config: /** @type {any} */ ({ dev: false }),
+    logger: /** @type {any} */ ({ warn: () => {} }),
+    askedBy: () => 'x.hbs / /x',
+    lookupPage: () => null,
+    assets: /** @type {any} */ ({ lookup: () => null }),
+  }
+
+  it('provides imageMarkup, which fails a path no copy emitted under the caller’s label', () => {
+    const imageMarkup = /** @type {any} */ (
+      images.provides?.imageMarkup(Handlebars.create(), helperContext)
+    )
+    expect(() =>
+      imageMarkup('img/x.jpg', { alt: '', sizes: '100vw' }, {}, 'image'),
+    ).toThrow(/^image: 'img\/x\.jpg' is not in the build/)
+    expect(() =>
+      imageMarkup(
+        'img/x.jpg',
+        { alt: '', sizes: '100vw' },
+        {},
+        'embed "youtube" poster=',
+      ),
+    ).toThrow(/^embed "youtube" poster=: 'img\/x\.jpg' is not in the build/)
+  })
+
+  it('returns {{image}}, which calls the provided imageMarkup with its own label', () => {
+    const calls = []
+    const helpers = images.helpers?.(Handlebars.create(), {
+      ...helperContext,
+      state: {},
+      provided: {
+        imageMarkup: (...args) => {
+          calls.push(args[3])
+          return '<picture></picture>'
+        },
+      },
+    })
+    expect(Object.keys(helpers ?? {})).toEqual(['image'])
+    const hbs = Handlebars.create()
+    hbs.registerHelper(helpers ?? {})
+    expect(hbs.compile('{{image "img/x.jpg" alt="" sizes="1px"}}')({})).toBe(
+      '<picture></picture>',
+    )
+    expect(calls).toEqual(['image'])
+  })
+
+  it('collects the report’s images section from its build state', () => {
+    expect(images.report?.key).toBe('images')
+    const state = /** @type {any} */ ({
+      build: { extensions: { images: { result: { requested: 2 } } } },
+    })
+    expect(images.report?.collect(state, { stackForRecord: () => [] })).toEqual(
+      { requested: 2 },
+    )
   })
 
   it('declares the one settle step SETTLE_ORDER puts second', () => {

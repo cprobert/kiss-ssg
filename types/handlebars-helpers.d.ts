@@ -1,21 +1,11 @@
 /**
- * What the `image` helper is handed by the orchestrator. Functions, never
- * snapshots: the build root and the recipe are read at each call.
- *
- * @typedef {Object} ImageDeps
- * @property {(name: string) => ({ file: string, emitted: string }|null)} locate
- * the copied file a template's path names, absolute, and its build-relative
- * output; `null` when no copy emitted it
- * @property {() => import('./images.js').KissImages} recipe `assets.images`
- * @property {ReturnType<typeof createImageIndex>} index
- */
-/**
  * Registers kiss's built-in helpers on one Handlebars environment: `markdown`,
  * `sass`, `offset`, `stringify`, `lookup`, `canonical`, `absUrl`, `asset`,
- * `image`, `link`, `isActive`, `env`, `scormBridge`, `embed`, and the consent
- * manager's `consentHead`, `consentBanner`, `consentScript`,
- * `consentSettings`, `consentTable` and `consentRecord`. Each is Handlebars runtime — see `AIKB` and
- * llms.txt for what each one renders.
+ * `link`, `isActive` and `env`, then the built-in extensions' (`lib/extensions.js`):
+ * `scormBridge`, the consent manager's `consentHead`, `consentBanner`,
+ * `consentScript`, `consentSettings`, `consentTable`, `consentRecord` and
+ * `embed`, and `image`. Each is Handlebars runtime — see `AIKB` and llms.txt
+ * for what each one renders.
  *
  * @param {typeof import('handlebars')} hbs the environment to register on
  * @param {import('./config.js').KissConfig} config read by `sass`, `env`,
@@ -35,16 +25,16 @@
  * helper.
  * @param {() => Iterable<string>} [deps.pageIds] the ids the registry holds, read
  * at the call as `lookupPage` is, for the nearest ids an unknown one names
- * @param {(hash: string, text: string) => void} [deps.recordBanner] told each
- * consent banner's hash and the text it was taken from, for the banner
- * registry (`consent-banners.json`); the default records nothing
- * @param {ImageDeps} [deps.images] what `image` needs: where a copied source
- * is, the recipe, and the index it records each request on. The default
- * locates nothing, so a caller without an asset copy still gets every other
- * helper
+ * @param {import('./extensions.js').ImageDeps} [deps.images] what `image`
+ * needs: where a copied source is, the recipe, and the index it records each
+ * request on. Absent, the images extension locates nothing, so a caller
+ * without an asset copy still gets every other helper
+ * @param {Record<string, object>} [deps.extensions] the instance's extension
+ * state (`state.extensions`), where the consent manager records each banner's
+ * text for `consent-banners.json`. Absent, a fresh one
  * @returns {typeof import('handlebars')} the same environment
  */
-export function registerHandlebarsHelpers(hbs: typeof import("handlebars"), config: import("./config.js").KissConfig, { markdown, logger, assets, lookupPage, pageIds, recordBanner, images, }: {
+export function registerHandlebarsHelpers(hbs: typeof import("handlebars"), config: import("./config.js").KissConfig, { markdown, logger, assets, lookupPage, pageIds, images, extensions, }: {
     markdown: any;
     logger: ReturnType<typeof import("./logger.js").createLogger>;
     assets?: ReturnType<typeof createAssetManifest>;
@@ -55,27 +45,7 @@ export function registerHandlebarsHelpers(hbs: typeof import("handlebars"), conf
         views: string[];
     } | null);
     pageIds?: () => Iterable<string>;
-    recordBanner?: (hash: string, text: string) => void;
-    images?: ImageDeps;
+    images?: import("./extensions.js").ImageDeps;
+    extensions?: Record<string, object>;
 }): typeof import("handlebars");
-/**
- * What the `image` helper is handed by the orchestrator. Functions, never
- * snapshots: the build root and the recipe are read at each call.
- */
-export type ImageDeps = {
-    /**
-     * the copied file a template's path names, absolute, and its build-relative
-     * output; `null` when no copy emitted it
-     */
-    locate: (name: string) => ({
-        file: string;
-        emitted: string;
-    } | null);
-    /**
-     * `assets.images`
-     */
-    recipe: () => import("./images.js").KissImages;
-    index: ReturnType<typeof createImageIndex>;
-};
 import { createAssetManifest } from './asset-manifest.js';
-import { createImageIndex } from './images.js';

@@ -7,7 +7,7 @@ The consent manager's server side:
 - the markup that holds a script back until the visitor allows it;
 - the check that a rendered page is wired so that it can be.
 
-`{{consentScript}}` in `lib/handlebars-helpers.js` calls the first; `lib/kiss-page.js` calls the second on every rendered HTML page. An embed's markup is `lib/embed.js`'s (`AIKB/embed.md`). The attribute vocabulary is the contract's (`planning/plans/2026-11-02-consent-manager.md` §3), and `lib/consent-client.js` reads the same names.
+`{{consentScript}}` in `lib/consent-manager.js` calls the first; `lib/kiss-page.js` calls the second on every rendered HTML page. An embed's markup is `lib/embed.js`'s (`AIKB/embed.md`). The attribute vocabulary is the contract's (`planning/plans/2026-11-02-consent-manager.md` §3), and `lib/consent-client.js` reads the same names.
 
 ## Public interface
 
@@ -43,7 +43,7 @@ The consent manager's server side:
 
 ## Depended on by
 
-`lib/handlebars-helpers.js` (`consentScript`); `lib/kiss-page.js` (`consentWiringProblems`). Tests: `test/unit/consent-gate.test.js`, and `test/integration/consent.test.js`, which builds `test/helpers/consent-site.js`.
+`lib/consent-manager.js` (`consentScript`, and `consentWiringProblems` as the extension's page check, which `lib/kiss-page.js` runs through `pageCheckProblem`). Tests: `test/unit/consent-gate.test.js`, and `test/integration/consent.test.js`, which builds `test/helpers/consent-site.js`.
 
 ## Non-obvious behavior
 
