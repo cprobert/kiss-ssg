@@ -1037,3 +1037,23 @@ Slice order for this move: (1) pins for every config message the three resolvers
 passing on the base; (2) `lib/validation.js` with its tests, doc and table row; (3)
 `ConfigKey.schema` and the three resolvers converted; (4) the write-up of `AIKB/extensions.md`
 as built.
+
+#### Pulse 1 (2026-12-04): the resolver runs its schema, not the registry
+
+Before slice 3, a grep of every caller of the three resolvers found that `resolveExtensionConfig`
+is not the only door:
+
+- `test/unit/css-purge.test.js:41` and `test/unit/images.test.js:75` call `resolvePurge` and
+  `resolveImages` directly and expect their throws;
+- `lib/responsive-images.js:166` calls `resolveImages(undefined)` for a caller with no build;
+- `test/unit/learning-packages.test.js:14` calls the packages resolver directly (the critique's
+  M2).
+
+A `ConfigKey.schema` run only by the registry would strip the checks from every one of them. So
+there is no `ConfigKey.schema`. Each of the three resolvers keeps its signature and runs its own
+kiss-written schema through `validateSync` as its first step, throwing the first issue's message
+unchanged, then fills the defaults as today. The schema object sits beside its resolver, in
+`lib/css-purge.js`, `lib/images.js` and `lib/learning-packages.js`. The roadmap's sentence holds
+the same way: the three keys and model schemas call one function, `validateSync` or `validate`,
+in `lib/validation.js`. `lib/extensions.js` does not change in this slice, and
+`test/unit/extensions.test.js` needs no `ConfigKey.schema` test.
