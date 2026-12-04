@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Run a [Standard Schema](https://standardschema.dev) (v1) and say what failed: the schema's own messages, with each path written as kiss writes one. It is the one validation interface config and model schemas share (`planning/plans/2026-12-02-extension-contract.md`, the 2026-12-04 section): the three shape-only extension config keys run through it now, and model schemas are designed to. It only checks: a schema's output, with its defaults, coercions and dropped keys, is never handed on, so adding a schema changes nothing a passing value does (the operator's decision, 2026-12-04).
+Run a [Standard Schema](https://standardschema.dev) (v1) and say what failed: the schema's own messages, with each path written as kiss writes one. It is the one validation interface config and model schemas share (`planning/plans/2026-12-02-extension-contract.md`, the 2026-12-04 section): the four extension config keys whose resolver only checks (`packages`, `assets.purge`, `assets.images`, `audit`) run through it now, and model schemas are designed to. It only checks: a schema's output, with its defaults, coercions and dropped keys, is never handed on, so adding a schema changes nothing a passing value does (the operator's decision, 2026-12-04).
 
 ## Public interface
 
@@ -22,7 +22,7 @@ Nothing. It is a leaf, so an extension file, `lib/extensions.js`, `lib/config.js
 
 ## Depended on by
 
-The three shape-only config resolvers, each running its own schema through `validateSync` and `throwFirst`: `lib/css-purge.js` (`PURGE_SCHEMA`, `assets.purge`), `lib/images.js` (`IMAGES_SCHEMA`, `assets.images`) and `lib/learning-packages.js` (`packagesSchema`, `packages`). `test/unit/validation.test.js`; `test/unit/extension-config-messages.test.js` pins their 18 sentences word for word.
+The four config resolvers that only check, each running its own schema through `validateSync` and `throwFirst`: `lib/css-purge.js` (`PURGE_SCHEMA`, `assets.purge`), `lib/images.js` (`IMAGES_SCHEMA`, `assets.images`) and `lib/learning-packages.js` (`packagesSchema`, `packages`); and, since move 2, `lib/launch-audit.js` (`audit`). `test/unit/validation.test.js`; `test/unit/extension-config-messages.test.js` pins their 22 sentences word for word.
 
 ## Non-obvious behavior
 

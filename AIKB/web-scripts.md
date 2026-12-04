@@ -17,7 +17,7 @@ Nothing. A leaf.
 
 ## Depended on by
 
-`lib/consent.js`, which re-exports all four, so `lib/consent-gate.js` and every other consent caller import them from there unchanged; `lib/audit.js`, for the per-page read (`extractOrigins`' tracker flag, `inert`, `extractSpeed`, `extractConsent`) and `checkConsent`. `test/unit/web-scripts.test.js`; `test/unit/consent.test.js` tests them through the re-export.
+`lib/consent.js`, which re-exports all four, so `lib/consent-gate.js` and every other consent caller import them from there unchanged; `lib/audit.js`, for the per-page read (`extractOrigins`' tracker flag, `inert`, `extractSpeed`, `extractConsent`); `lib/consent-audit.js`, for the contributed consent checks (`ADS_CMP_SIGNATURES`, `matchesHost`). `test/unit/web-scripts.test.js`; `test/unit/consent.test.js` tests them through the re-export.
 
 ## Non-obvious behavior
 
