@@ -2,12 +2,12 @@
   "coreLines": 36619,
   "privateReach": 0,
   "anyAnnotations": 67,
-  "runtimeDeps": 21,
+  "runtimeDeps": 22,
   "testPrivateReach": 0,
-  "claudeMdBytes": 37907,
+  "claudeMdBytes": 37906,
   "llmsTxtChars": 15983,
   "msPerPage": 2.5,
   "failureBoilerplate": 0,
-  "aikbBytes": 1081579,
-  "sessionLogs": 83
+  "aikbBytes": 1081604,
+  "sessionLogs": 84
 }
