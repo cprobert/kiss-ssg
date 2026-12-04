@@ -34,6 +34,23 @@ The rules every extension keeps:
 
 Reserved to Phase 5, not specified: **commands** (`kiss-ssg <name>`), **agent lines** (a site's `llms.txt` and skills) and **dependencies** (`sharp` leaving core). Until then the commands reach their features' modules directly: `lib/css-audit.js` imports `lib/css-purge.js`, and `lib/images-sweep.js` imports `lib/image-encode.js` and `lib/image-header.js`. `lib/check.js` imports no feature module; it keeps the packages and consent diffs as code of its own.
 
+### Core's reaches outside the registry
+
+What the Phase 4 exit test reads: every runtime import of a feature module by a module that is neither the registry nor the feature's own files (a grep of `lib/` and `bin/` imports, 2026-12-04, after move 2). JSDoc type references do not count. Each is tagged with what closes it.
+
+| Reach                                                                                                                   | What it is                                                            | Closed by                                                        |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `lib/config.js`, `lib/build-finish.js`, `lib/kiss.js` → `lib/redirects.js`                                              | resolving `redirects`, writing the files, the public renderer exports | move 3, host adapters (the public renderer exports stay)         |
+| `lib/config.js`, `lib/build-finish.js`, `lib/kiss.js` → `lib/cache-headers.js`                                          | the same, for cache headers                                           | move 3                                                           |
+| `lib/build-finish.js` → `lib/security-headers.js`                                                                       | writing the security headers                                          | move 3                                                           |
+| `lib/build-state.js` → `lib/images.js`                                                                                  | the image index in core state                                         | carried to Phase 5 (exception 1)                                 |
+| `lib/check.js`'s packages and consent diffs, and core's packages report bits                                            | code in core, not an import                                           | carried to Phase 5 (exception 2)                                 |
+| `lib/kiss-page.js`'s `page.audit`, read by `lib/consent-manager.js`                                                     | the audit's one per-page read, which extracts consent's markup        | carried to Phase 5 (exception 3)                                 |
+| `lib/css-audit.js` → `lib/css-purge.js`; `lib/run-state.js` → `lib/images-sweep.js`; `bin/kiss-ssg.js` → `lib/speed.js` | the `css`, `images` and `speed` commands                              | the commands slot, reserved to Phase 5                           |
+| `lib/audit.js`, `lib/image-encode.js`, `lib/images-sweep.js` → `lib/image-header.js`                                    | the image header reader, shared by the audit and the images feature   | a shared leaf, like `lib/web-scripts.js` and `lib/validation.js` |
+
+Closed by move 2: `lib/config.js`, `lib/kiss-page.js` and `lib/build-finish.js` → `lib/audit.js` (now `lib/launch-audit.js`'s alone), and `lib/audit.js` → `lib/consent.js` (now through the shared leaf `lib/web-scripts.js`).
+
 ## Public interface
 
 - `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, learningPackages, consent, audit]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/learning-packages.js`, `lib/consent-manager.js`, `lib/launch-audit.js`).
