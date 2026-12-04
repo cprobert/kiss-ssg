@@ -3,6 +3,7 @@ branch: refactor/purge-images-extension
 base: main
 status: closed
 opened: 2026-12-03
+consolidated: 2026-12-04
 scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, .claude/skills/branch-pulse/**, .claude/skills/branch-open/**, .claude/skills/secrets-scan/**, .gitignore
 ---
 

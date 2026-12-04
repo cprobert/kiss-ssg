@@ -9,7 +9,7 @@ Not here: what naming a `package` does to a page elsewhere (`{{link}}` in `lib/h
 ## Public interface
 
 - `learningPackages`, an `Extension` (`AIKB/extensions.md`):
-  - `config`: `{ key: 'packages', resolve: resolvePackages }`. `resolvePackages(packages, { defaults, withoutUndefined })` → the settings or `false`. It merges `config.packages` over `DEFAULT_PACKAGES` (which stays in `lib/config.js`) and throws for anything but settings, `true` or nothing, an unknown `format`, a non-string `dir`, a non-function `title`, an `only` that is not a list of strings, or a non-boolean `schemas`. `PACKAGE_FORMATS` (`imscp`, `scorm12`) lives here.
+  - `config`: `{ key: 'packages', resolve: resolvePackages }`. `resolvePackages(packages, { defaults, withoutUndefined })` → the settings or `false`. It merges `config.packages` over `DEFAULT_PACKAGES` (which stays in `lib/config.js`) and throws for anything but settings, `true` or nothing, an unknown `format`, a non-string `dir`, a non-function `title`, an `only` that is not a list of strings, or a non-boolean `schemas`. The check is the private `packagesSchema(defaults, withoutUndefined)`, a kiss-written Standard Schema made with core's defaults and run through `lib/validation.js`'s `validateSync`; its one sentence is thrown unchanged. `PACKAGE_FORMATS` (`imscp`, `scorm12`) lives here.
   - `pageOptions.package`: `checkPackageId(value)` → `null`, or `package must be a slug (lower-case letters, digits and hyphens), got '<value>'` when the value is set and is not a `PACKAGE_ID` string. Core appends the view.
   - `pageFacts`: `references`, wanted when the page is not in dev and `options.package` is a string; extracted with `packages.js`'s `extractReferences` from the read string. It lands at `page.facts.references`.
   - `helpers`: returns `scormBridge` (`AIKB/handlebars-helpers.md`, `AIKB/scorm-bridge.md`), which the registry registers first in `HELPER_ORDER`.
@@ -20,7 +20,7 @@ Not here: what naming a `package` does to a page elsewhere (`{{link}}` in `lib/h
 
 ## Depends on
 
-`node:path`; `./packages.js` (`PACKAGE_ID`, `extractReferences`, `writePackages`) and `./scorm-bridge.js` (`scormBridgeScript`), both leaves. Core's `stackForRecord`, `writeRoot` and `packageSize` arrive in the step's `context`, never as imports.
+`node:path`; `./packages.js` (`PACKAGE_ID`, `extractReferences`, `writePackages`), `./scorm-bridge.js` (`scormBridgeScript`) and `./validation.js` (`schemaOf`, `throwFirst`, `validateSync`), all leaves. Core's `stackForRecord`, `writeRoot` and `packageSize` arrive in the step's `context`, never as imports.
 
 ## Depended on by
 

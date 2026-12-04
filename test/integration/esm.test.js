@@ -88,10 +88,12 @@ describe('package entry', () => {
 describe('module entry order', () => {
   const lib = path.resolve(import.meta.dirname, '../../lib')
   for (const name of [
+    'validation.js',
     'learning-packages.js',
     'purge.js',
     'responsive-images.js',
     'consent-manager.js',
+    'launch-audit.js',
     'extensions.js',
     'handlebars-helpers.js',
     'config.js',

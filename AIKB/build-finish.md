@@ -4,7 +4,8 @@
 
 What a settled build says about itself: the build report (`finishBuild()`, and its re-derivation
 `refreshReport()`), and the four things the settle path decides beside it — the link scan
-(`runLinkCheck()`), the launch-readiness audit (`runAudit()`), the redirect files and their
+(`runLinkCheck()`), the launch-readiness audit (since move 2 the audit extension's step,
+`lib/launch-audit.js`, re-run by name through `rerunStep()`), the redirect files and their
 findings (`writeAliasRedirects()`, `findRedirectChanges()`, `lastBuildRecord()`), and the site's
 knowledge-base record (`buildAikb()`). `lib/kiss.js` decides _when_ each runs — `complete()` walks
 `SETTLE_STEPS` above its three-way branch, and calls `finishBuild()` after it (`AIKB/kiss.md`) —
@@ -60,14 +61,14 @@ The build state's typedef, from `./build-state.js`.
 ## Depended on by
 
 `lib/kiss.js` (`SETTLE_STEPS`, `finishBuild`, `refreshReport`), `lib/rebuild.js` (`runLinkCheck`,
-`runAudit` and `refreshReport` after a replay's sweep, `refreshReport` after a scoped rebuild) and
+`rerunStep(state, 'audit', { quiet: false })` and `refreshReport` after a replay's sweep, `refreshReport` after a scoped rebuild) and
 `lib/asset-copy.js` (`refreshReport` after each copy).
 
 ## Non-obvious behavior
 
-- **`runLinkCheck()` and `runAudit()` both pass `config.links.trailingSlash`**, so a relative reference on a directory index resolves against the URL the host serves it at, the same policy `{{link}}` was written under; `runAudit()` passes each page's `package` too, which keeps a learning package's page on its file's folder (Codex round 6, 2026-11-03).
-- **`runAudit()` decides each explicit-id page's `idSlug`** with `page-registry.js` `idSlugMismatch` (the slug as `options` gave it against `entry.page.slug`, the one written) and hands it to `auditBuild` as data, so the identity rule stays in the registry and the audit only reports it as `id-slug-mismatch`.
-- **`runAudit()` threads each page's `id` and `config.audit.privacyPage` into `auditBuild`**, so `privacy-link-missing` can find the privacy page by id. The pages come from `stackForRecord()`, not the raw stack, so the ids are the ones the report shows: a default `privacy` that two pages arrived at, which `{{link}}` would refuse, finds no privacy page either.
+- **`runLinkCheck()` and the audit step both pass `config.links.trailingSlash`**, so a relative reference on a directory index resolves against the URL the host serves it at, the same policy `{{link}}` was written under; the audit step passes each page's `package` too, which keeps a learning package's page on its file's folder (Codex round 6, 2026-11-03). The audit step is `lib/launch-audit.js`'s since move 2 (`AIKB/launch-audit.md`), which owns the `idSlug`, `id` and `privacyPage` threading that lived here.
+- **`STEP_CONTEXT` hands the audit step what it reads of core**: `idSlugMismatch` (the identity rule stays in the registry), `toReportedPath` and `auditLines` (the log words a finding as `check --summary` does), and `auditContributions` (other extensions' checks). The `audit` and `thirdParty` report keys are the audit extension's `collect`s, in their places in `reportInputs()`.
+- **`rerunStep(state, name, options)`** runs one settle step by name with its context, handing `options` to an extension's step; it throws for a name no step has. `lib/rebuild.js` re-runs the audit with it after the orphan sweep, `{ quiet: false }`, having reset `state.build.results.audit` itself.
 - **`reportInputs()` derives `thirdParty` on every assembly**, from the audit facts each written page parked (`thirdPartyOrigins`, `lib/audit.js`), against the instance's `config.siteUrl` (a page's own `siteUrl` override is not consulted for this key). It reads no file, so it costs a walk over the stack and is current under `refreshReport()` too; `buildReport` nulls it on a failed build. It comes after `packages`, as the report's key order fixes it.
 - **`reportInputs()` takes `consent` after `thirdParty`, derived the same way** by the consent extension's report `collect` (`lib/consent-manager.js`, through `collectReportSection`): `consentReport` (`lib/consent.js`) from `config.consent` and each written HTML page's parked `audit.consent`. Pages carrying gated markup are passed as `gatedPages`, from which `pagesWithoutHead` is derived. Paths stay as written (staging under check) for `buildReport` to map. It is `null` without `config.consent`. `runAudit` passes `config.consent` to `auditBuild` for the seven consent checks.
 - **The run request is read at construction, not at the settle.** `finishBuild`, `buildAikb` and the images extension's `encodeImages` (`lib/responsive-images.js`) read `site.run`, the request frozen when the state was created (`AIKB/build-state.md`). A `KISS_REPORT` set in the environment after `new Kiss()` is not seen by that build (`test/integration/watch.test.js` sets it first for that reason), and nor, by the same read, is a late `KISS_AIKB` or `KISS_IMAGES`.

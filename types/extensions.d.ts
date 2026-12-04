@@ -51,8 +51,25 @@ export function registerExtensionHelpers(hbs: typeof import("handlebars"), conte
  * @returns {unknown}
  */
 export function collectReportSection(key: string, state: Pick<BuildState, "site" | "build">, context: ReportContext): unknown;
+/**
+ * The one per-page read, from the extension that fills `outputFacts` (the
+ * audit's `extractPageFacts`), for `lib/kiss-page.js`'s `describeOutput` to
+ * park on `page.audit`. Throws when none fills it: a `null` would silently
+ * empty the audit, `thirdParty` and the consent record.
+ *
+ * @param {string} html
+ * @param {string} outputPath
+ */
+export function outputFacts(html: string, outputPath: string): any;
 /** @returns {ExtensionStep[]} every extension's settle steps */
 export function extensionSteps(): ExtensionStep[];
+/**
+ * Every extension's contributed audit checks (its `auditChecks` slot), for
+ * the audit to run beside its own.
+ *
+ * @returns {import('./audit.js').AuditContribution[]}
+ */
+export function auditContributions(): import("./audit.js").AuditContribution[];
 /**
  * Each extension's state for one build, by name: built by `freshBuild()`, so a
  * replay resets it.
@@ -77,12 +94,16 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @property {typeof import('./staging.js').writeRoot} writeRoot
  * @property {typeof import('./build-report.js').packageSize} packageSize
  * @property {typeof import('./kiss-page.js').loadMinifier} loadMinifier the pages' own minifier, loaded once
+ * @property {typeof import('./page-registry.js').idSlugMismatch} idSlugMismatch page identity's rule, for the audit's `id-slug-mismatch`
+ * @property {typeof import('./staging.js').toReportedPath} toReportedPath a staging path as the report will carry it
+ * @property {typeof import('./build-report.js').auditLines} auditLines the summary's own audit lines, so the log and `check --summary` cannot differ
+ * @property {typeof auditContributions} auditContributions every extension's contributed audit checks
  */
 /**
  * @typedef {Object} ExtensionStep
  * @property {string} name its name in `SETTLE_ORDER`
  * @property {'finalise'|'verify'} stage
- * @property {(state: BuildState, context: StepContext) => Promise<unknown>|void} run its own latch and its own skip conditions are inside it
+ * @property {(state: BuildState, context: StepContext, options?: { quiet?: boolean }) => Promise<unknown>|void} run its own latch and its own skip conditions are inside it; `options` only from `rerunStep`
  */
 /**
  * A fact an extension reads from each written HTML page, in the one pass
@@ -167,7 +188,9 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @property {(hbs: typeof import('handlebars'), context: ExtensionHelperContext) => Record<string, import('handlebars').HelperDelegate>} [helpers] its helpers by name; the registry registers them in `HELPER_ORDER`
  * @property {ExtensionStep[]} [steps]
  * @property {{ build?: () => object, instance?: () => object }} [state] each build's state (reset with the build) and the instance's (kept)
- * @property {ReportSection} [report]
+ * @property {ReportSection|ReportSection[]} [report] one report section, or several (the audit fills `audit` and `thirdParty`)
+ * @property {import('./audit.js').AuditContribution} [auditChecks] checks it contributes to the launch-readiness audit, each id already in `CHECKS`
+ * @property {(html: string, outputPath: string) => any} [outputFacts] the one per-page read every written output gets, HTML or not, parked on `page.audit`; exactly one extension fills it (the audit)
  */
 /** @type {readonly Extension[]} */
 export const BUILT_IN_EXTENSIONS: readonly Extension[];
@@ -199,6 +222,22 @@ export type StepContext = {
      * the pages' own minifier, loaded once
      */
     loadMinifier: typeof import("./kiss-page.js").loadMinifier;
+    /**
+     * page identity's rule, for the audit's `id-slug-mismatch`
+     */
+    idSlugMismatch: typeof import("./page-registry.js").idSlugMismatch;
+    /**
+     * a staging path as the report will carry it
+     */
+    toReportedPath: typeof import("./staging.js").toReportedPath;
+    /**
+     * the summary's own audit lines, so the log and `check --summary` cannot differ
+     */
+    auditLines: typeof import("./build-report.js").auditLines;
+    /**
+     * every extension's contributed audit checks
+     */
+    auditContributions: typeof auditContributions;
 };
 export type ExtensionStep = {
     /**
@@ -207,9 +246,11 @@ export type ExtensionStep = {
     name: string;
     stage: "finalise" | "verify";
     /**
-     * its own latch and its own skip conditions are inside it
+     * its own latch and its own skip conditions are inside it; `options` only from `rerunStep`
      */
-    run: (state: BuildState, context: StepContext) => Promise<unknown> | void;
+    run: (state: BuildState, context: StepContext, options?: {
+        quiet?: boolean;
+    }) => Promise<unknown> | void;
 };
 /**
  * A fact an extension reads from each written HTML page, in the one pass
@@ -367,5 +408,16 @@ export type Extension = {
         build?: () => object;
         instance?: () => object;
     };
-    report?: ReportSection;
+    /**
+     * one report section, or several (the audit fills `audit` and `thirdParty`)
+     */
+    report?: ReportSection | ReportSection[];
+    /**
+     * checks it contributes to the launch-readiness audit, each id already in `CHECKS`
+     */
+    auditChecks?: import("./audit.js").AuditContribution;
+    /**
+     * the one per-page read every written output gets, HTML or not, parked on `page.audit`; exactly one extension fills it (the audit)
+     */
+    outputFacts?: (html: string, outputPath: string) => any;
 };

@@ -6,7 +6,7 @@ Everything about a responsive image that is decided at render: the recipe (`conf
 
 ## Public interface
 
-- `resolveImages(images)` → `KissImages`: `{ widths, formats, quality, cache }`, filled from `DEFAULT_IMAGES` one level deep (`quality` merges per format). Throws, naming the key, on an unknown key, an empty or non-integer `widths`, a format other than `avif`/`webp` (or one twice), a quality outside 1–100, or a `cache` that is neither a non-empty string nor `false`. `widths` come back sorted and deduplicated. `lib/config.js` calls it.
+- `resolveImages(images)` → `KissImages`: `{ widths, formats, quality, cache }`, filled from `DEFAULT_IMAGES` one level deep (`quality` merges per format). Throws, naming the key, on an unknown key, an empty or non-integer `widths`, a format other than `avif`/`webp` (or one twice), a quality outside 1–100, or a `cache` that is neither a non-empty string nor `false`: the check is `IMAGES_SCHEMA`, a private kiss-written Standard Schema run through `lib/validation.js`'s `validateSync`, whose one sentence it throws unchanged. `widths` come back sorted and deduplicated. `lib/config.js` calls it.
 - `DEFAULT_IMAGES`: widths `[480, 768, 960, 1440, 1920]`, formats `['avif', 'webp']`, quality AVIF 50, WebP 75, JPEG 80, cache `.kiss-cache/images`. The qualities were checked by eye by the operator on 2026-11-05: four fleet images at 960 px (fur, dark fur, black-and-white artwork, a dark PNG), each flicked against a lossless reference and the qualities either side (AVIF 40/60, WebP 65/85, JPEG 70/90). The widths are still provisional. 768 was added on 2026-11-08 (#78's reporter, a1k9training): a full-width image on Lighthouse's mobile device (412 px at 1.75x) wants 721 px and was sent the 960. Measured in a clean room of that site, 20 pages at 412 px and 1.75x: the image bytes a phone downloads went 1,642,657 → 1,315,851 (−19.9%, 16 of 20 pages lighter), and the deployed and cached image bytes 20.3 MB → 23.5 MB (+72 variants, +16%).
 - `variantWidths(sourceWidth, widths)`: every width narrower than the source, plus the source's own width when it is not wider than the largest. Never enlarges.
 - `fallbackFormat(sourceFormat)`: `png` for a PNG, `jpeg` for the rest.
@@ -21,7 +21,7 @@ Everything about a responsive image that is decided at render: the recipe (`conf
 
 ## Depends on
 
-`node:fs`, `node:crypto`, `./asset-manifest.js` (`HASH_LENGTH`, `hashedName`).
+`node:fs`, `node:crypto`, `./asset-manifest.js` (`HASH_LENGTH`, `hashedName`), `./validation.js` (`schemaOf`, `throwFirst`, `validateSync`).
 
 ## Depended on by
 

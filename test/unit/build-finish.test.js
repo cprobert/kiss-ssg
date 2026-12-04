@@ -7,7 +7,7 @@ import {
   lastBuildRecord,
   refreshReport,
   reportInputs,
-  runAudit,
+  rerunStep,
   runLinkCheck,
 } from '../../lib/build-finish.js'
 
@@ -119,14 +119,24 @@ describe('runLinkCheck', () => {
   })
 })
 
-describe('runAudit', () => {
+// The audit's step is the audit extension's (lib/launch-audit.js, move 2),
+// reached by name.
+describe('the audit step', () => {
   it('does not audit a failed build', () => {
     const state = {
       site: { config: { dev: false, audit: { check: true } } },
       failures: { list: [{ view: 'x.hbs' }] },
       build: { results: { audit: null } },
+      watch: { inFlight: null },
     }
-    expect(runAudit(state)).toBe(null)
+    rerunStep(/** @type {any} */ (state), 'audit', { quiet: true })
+    expect(state.build.results.audit).toBe(null)
+  })
+
+  it('refuses a step no one names', () => {
+    expect(() => rerunStep(/** @type {any} */ ({}), 'nope')).toThrow(
+      'no settle step is named nope',
+    )
   })
 })
 

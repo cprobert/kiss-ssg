@@ -9,6 +9,11 @@ import {
   thirdPartyOrigins,
 } from '../../lib/audit.js'
 import { resolveConsent } from '../../lib/consent.js'
+import { consentAuditChecks } from '../../lib/consent-audit.js'
+
+// The consent checks are contributed by the consent extension (move 2), so
+// every call here hands them to auditBuild, as the audit step does.
+const contributions = [consentAuditChecks]
 
 // The consent manager's audit (contract §6): the facts each page carries, the
 // gated origins in `thirdParty`, and the seven checks.
@@ -56,7 +61,13 @@ const at = (html) => {
 }
 const consentOf = (input) => resolveConsent(input)
 const run = (pages, consent = null) =>
-  auditBuild({ pages, buildDir: buildDir(), siteUrl: SITE, consent })
+  auditBuild({
+    pages,
+    buildDir: buildDir(),
+    siteUrl: SITE,
+    consent,
+    contributions,
+  })
 const only = (result, check) =>
   result.findings
     .filter((f) => f.check === check)
@@ -432,6 +443,7 @@ describe('the site-wide consent checks', () => {
         buildDir: buildDir(),
         siteUrl: SITE,
         consent: consentOf({ services: { gtm: { id: 'G' } }, ui: { history } }),
+        contributions,
       })
     expect(only(audit('about'), 'consent-history-missing')).toEqual([
       [without.buildTo, null],
@@ -499,6 +511,7 @@ describe('the site-wide consent checks', () => {
       siteUrl: SITE,
       consent: CONSENT,
       ignore: ['consent-settings-missing', 'consent-records-missing'],
+      contributions,
     })
     expect(
       result.findings.filter((f) => f.check.startsWith('consent-')),

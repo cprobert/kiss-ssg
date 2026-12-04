@@ -26,9 +26,9 @@
  *
  * @param {*} purge
  * @returns {KissPurge|null}
- * @throws if it is not `null`, `false` or an object with a non-empty `files`
- * list of strings, if `safelist` is not a list of strings and RegExps, or if
- * `scripts` is not a boolean
+ * @throws one sentence naming the key, if it is not `null`, `false` or an
+ * object with a non-empty `files` list of strings, a `safelist` of strings
+ * and RegExps and a boolean `scripts`
  */
 export function resolvePurge(purge: any): KissPurge | null;
 /**

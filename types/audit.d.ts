@@ -28,13 +28,17 @@ export function extractPageFacts(html: string, outputPath: string): PageFacts;
  * id of the privacy page, when it is not the convention (id `privacy`, else
  * `privacy.html` or `privacy/index.html`)
  * @param {import('./consent.js').KissConsent|null} [options.consent]
- * `config.consent`, resolved: the consent checks read its services
+ * `config.consent`, resolved, handed to each contribution: the consent
+ * checks read its services
  * @param {string[]} [options.hostUnset] the concerns (`'cache headers'`,
  * `'redirects'`) whose writer had something to write and found neither
  * `host` nor a `format` chosen: `host-unset` names them
+ * @param {readonly AuditContribution[]} [options.contributions] the checks
+ * extensions contribute (the contract's `auditChecks` slot): the consent
+ * manager's eight, from `lib/consent-audit.js`
  * @returns {AuditResult}
  */
-export function auditBuild({ pages, buildDir, siteUrl, ignore, ownsFolder, debugWritten, extensionLess, trailingSlash, privacyPage, consent, hostUnset, }: {
+export function auditBuild({ pages, buildDir, siteUrl, ignore, ownsFolder, debugWritten, extensionLess, trailingSlash, privacyPage, consent, hostUnset, contributions, }: {
     pages: AuditPage[];
     buildDir: string;
     siteUrl?: string | null;
@@ -46,6 +50,7 @@ export function auditBuild({ pages, buildDir, siteUrl, ignore, ownsFolder, debug
     privacyPage?: string | null;
     consent?: import("./consent.js").KissConsent | null;
     hostUnset?: string[];
+    contributions?: readonly AuditContribution[];
 }): AuditResult;
 /**
  * The third-party origins the build's pages fetch from. First-party is a
@@ -397,6 +402,19 @@ export type AuditPage = {
      * opens it as its file, so no `trailingSlash` policy moves its folder
      */
     package?: string;
+};
+/**
+ * Checks an extension contributes to the audit (the contract's `auditChecks`
+ * slot): the ids it runs, each already in `CHECKS` in its public place, and
+ * the function that runs them over the audited HTML pages.
+ */
+export type AuditContribution = {
+    ids: readonly CheckId[];
+    run: (audited: AuditPage[], context: {
+        siteUrl: string | null;
+        consent: import("./consent.js").KissConsent | null;
+        thirdPartyTest: (siteUrl: string | null) => (origin: string) => boolean;
+    }, report: (check: CheckId, page?: string | null, detail?: string | null) => void) => void;
 };
 /**
  * What the build fetches from origins other than the site's own, per page.

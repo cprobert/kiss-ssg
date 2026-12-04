@@ -876,3 +876,575 @@ askedBy, lookupPage, assets, images?, extensions? }`. Consent copies `NOT_OURS` 
   - the `provides`, `helpers` and `report` slots in `test/unit/responsive-images.test.js`;
   - the cache-header pin for the client's name (`test/integration/consent.test.js`);
   - the external-logo pin.
+
+### 2026-12-04: the write-up and the validation interface (`feat/finish-phase-4`, move 1)
+
+The roadmap's exit, settled on 2026-12-04, leaves four moves: this write-up, audit checks as
+contributions, host adapters, and model schemas. This section designs the first. It also
+designs the one piece of the contract that does not exist yet: the validation interface that
+config and model schemas are to share. The audit and host-adapter moves get their own sections
+when they start.
+
+#### The write-up
+
+`AIKB/extensions.md` becomes the contract: each slot, its shape, the rules every extension
+keeps (leaf imports, two state homes, `SETTLE_ORDER`, `HELPER_ORDER`, the collect-only report),
+and the reserved slots named as Phase 5's (commands, agent lines, dependencies). It states only
+what `lib/` holds at the commit that writes it. A slot this branch adds joins the doc in the
+commit that lands its code, so the write-up lands first with the slots built so far, and grows
+with each move. This plan stays as the history and the reasoning, and the doc links to it.
+
+#### Facts the interface is designed from (read 2026-12-04)
+
+- **Standard Schema v1** (`standardschema.dev`, read through a fetch agent): a schema is any
+  object with a `~standard` property holding `version: 1`, `vendor`, and
+  `validate(value) → Result | Promise<Result>`. A failure is `{ issues }`, each issue a
+  `message` and an optional `path` of keys or `{ key }` objects. A success is `{ value }`, and
+  whether `value` is transformed (an object schema dropping keys it does not name, a default
+  filled in) is the library's choice, not the spec's. The spec's own advice for a consumer that
+  needs a synchronous answer is to throw when `validate` returns a Promise.
+- **Config resolves synchronously**, inside `new Kiss()`. Each resolver checks its own values
+  and throws a sentence naming the key (`config.packages.schemas must be true or false
+(received …)`, `lib/learning-packages.js`).
+- **Page options are checked by `(value) => string|null`** (`pageOptions`, `pageOptionProblem`),
+  run at registration. Learning packages' `package` option is the one user.
+- **Models resolve asynchronously**, in each registration's promise (`lib/page-registry.js`).
+  A failure is pushed to `state.failures.list` once per page; a bad item in a fan-out fails its
+  own page and nothing else.
+- **A folder model loses each record's file name.** `readModelsFromFolder`
+  (`lib/model-resolver.js`) maps the files to their parsed contents and returns the data alone,
+  so nothing after it can say which file a record came from.
+- **An extension file imports only leaf modules** (§2), so a function both core and an
+  extension call lives in a leaf module or is handed in.
+
+#### The interface
+
+One new leaf module, `lib/validation.js`, with one responsibility: run a Standard Schema and
+say what failed, in kiss's words.
+
+- `validate(schema, value)` → `{ value, issues }`, where `issues` is a list of
+  `{ message, path }` with `path` flattened to strings (`{ key }` segments read through), and
+  empty on success. It returns a Promise when the schema's `validate` does, and the value it
+  received when the result is a success.
+- `validateSync(schema, value, where)`: the same, for a caller that cannot wait. A Promise from
+  the schema throws `<where>: the schema validates asynchronously, and this is checked while
+new Kiss() runs`, the spec's own advice.
+- `isSchema(value)`: whether `value` carries `~standard` with `version: 1` and a `validate`
+  function, so an option can be checked for shape at registration.
+- `issueLine(where, issue)` → `<where>: <path joined with dots>: <message>`, or
+  `<where>: <message>` with no path: the one sentence shape every failure through the interface
+  takes.
+
+**Config through it, the smallest true set.** The roadmap's sentence ("checked through the same
+validation interface extensions use for config") holds once one extension's config and the
+model check call the same function. So the config slot gains one optional member,
+`ConfigKey.schema`: a Standard Schema that `resolveExtensionConfig` runs through
+`validateSync` before `resolve`, throwing the first issue's `issueLine`. Learning packages'
+`config.packages` moves its six checks into a kiss-written schema object (`vendor: 'kiss'`),
+with each message word for word as today. No other resolver changes: its throws stay where they
+are, and converting them is not this branch's work.
+
+**Model schemas through it.** Designed in full at their own section (move 4). What this
+interface fixes now:
+
+- the option is `schema` on `.page()` and `.pages()`, checked for shape by `isSchema` at
+  registration through `pageOptions`, as `package` is;
+- each record is validated after the model resolves and before the controller runs, so the
+  schema checks what the file holds, not what a controller made of it;
+- a failing record fails its own page with `issueLine(<the record's source>, issue)`, where the
+  source is the file (`blog/post-1.json`), the file and index for a one-file array
+  (`blog.json[3]`), or the URL and index; which means `readModelsFromFolder` must keep each
+  record's file.
+
+#### Two decisions for the operator
+
+1. **Check only, or pass on the schema's output.** Passing on the output gives a schema's
+   defaults and coercions to the template, and lets an object schema silently drop every field
+   it does not name. Recommended: check only, the record reaching the controller and the
+   template as written, so adding a schema never changes a page that passes it.
+2. **What the tests and the example validate with.** "No schema library becomes a dependency"
+   rules out a runtime dependency. Recommended: the suite uses hand-written Standard Schema
+   objects, so no library joins `devDependencies` either. The clean room installs a real library
+   (Zod or Valibot) in its own empty folder, which tests the interface against a library kiss
+   never saw.
+
+#### What moves with it
+
+- `AIKB/validation.md`, a `CLAUDE.md` table row and `test/unit/validation.test.js` for the new
+  module. The row grows `claudeMdBytes`, re-recorded in its own commit.
+- `lib/learning-packages.js`, `lib/extensions.js` (`ConfigKey.schema`) and
+  `test/unit/learning-packages.test.js`, whose message tests pin the six sentences.
+- `npm run types`.
+
+#### After the critique (a fresh-context agent, 2026-12-04, before any code)
+
+Two blockers, five majors and three minors. Both blockers were re-checked against `lib/` and
+hold. The operator decided the three choices the critique put open (2026-12-04, each the
+recommendation). What is built is this, where it differs from the draft above:
+
+- **B1: config throws the issue's message verbatim.** `issueLine`'s `<where>: <path>: <message>`
+  cannot produce today's sentences (`config.packages.format must be 'imscp' or 'scorm12' …`,
+  with no colon after the key). A kiss-written config schema's issue carries the whole
+  sentence, and `resolveExtensionConfig` throws it unchanged. `issueLine` is the model path's
+  shape only, and the draft's "one sentence shape every failure takes" is withdrawn.
+- **B2: `schema`'s shape is checked by core, at registration.** `pageOptionProblem` runs inside
+  `preparePage` (`lib/page-registry.js:247`), after the model and the controller, and once per
+  item of a fan-out. So `isSchema` runs in `registerPage` before the chain, beside the view
+  check, and fails the registration once. Model schemas are core, not an extension's option.
+- **M1: pin all six messages in full before moving them.** Only three are tested, one of them
+  in full; `dir`, `title` and `only` have no test. The pins are written first and pass on the
+  base.
+- **M2: a schema validates the supplied value, `undefined` meaning the default.** The resolver
+  checks the merged value today; the two agree only under that rule
+  (`test/unit/learning-packages.test.js:20` passes `dir: undefined`). The guard against a
+  string being spread stays in `resolve`, the one function every caller reaches, and the tests
+  that call `config.resolve` directly keep passing.
+- **M3, the operator's choice: the shape-only resolvers move, not packages alone.**
+  `config.packages`, `assets.purge` and `assets.images` become kiss-written schemas run through
+  the interface, every message verbatim and pinned in full first. Consent and embeds keep their
+  resolvers: they derive and merge, not only check. So the roadmap's sentence holds for every
+  extension key whose resolver only checks.
+- **M4: model-schema details, settled at move 4's own section.** That section must answer:
+  - a `.page()` over a folder or array model: is it checked per record or as a whole?
+  - the sources with no file: inline models, `undefined` models and auto-mapped `<view>.json`;
+  - `redactUrl` on any URL source;
+  - sources returned beside `data` rather than inside it, since `readModelsFromFolder`'s
+    `.filter(Boolean)` would misalign a parallel list;
+  - an index base matching the fan-out's `[item i]`, which counts from 1;
+  - `.pages()` with a non-array model, which skips its schema as it skips its pages today.
+- **M5: `schema` is taken out of the page options before `preparePage`.** The options are the
+  template context and are written beside each page in dev (`kiss-page.js:87,536-537`), so a
+  library schema object would reach the build folder.
+- **Minor: one async `validate`, plus a sync call for kiss's own schemas.** A config schema is
+  always kiss-written, so the sync helper throws on a Promise as a guard against kiss's own
+  mistake, not a site's.
+- **Minor: an index renders as `[0]`, a key as `.key`**, matching
+  `config.assets.pipeline[0].run`.
+- **Minor: watch the name clash.** `config.packages.schemas` (the SCORM schema files) is
+  unrelated to the page `schema` option; the docs say so where both appear.
+- **Decision 1, the operator's choice: check only.** The record reaches the controller and the
+  template as written. A schema fails a bad record and changes nothing else.
+- **Decision 2, the operator's choice: one devDependency, plus hand-written schemas.** One
+  integration test validates through a real library kiss did not write, on every pull request;
+  the budgets count only runtime dependencies. Hand-written schemas cover the edge cases (a
+  Promise result, both path segment shapes). The clean room still installs its own library.
+- **Also moving:** `test/unit/config.test.js`'s config-message tests, `test/unit/extensions.test.js`
+  for `ConfigKey.schema`, `AIKB/learning-packages.md`, `AIKB/purge.md`,
+  `AIKB/responsive-images.md`, and the `coreLines` re-record for the new module, in its own
+  commit; `lib/validation.js` joins `test/integration/esm.test.js`'s first-import list.
+
+Slice order for this move: (1) pins for every config message the three resolvers throw,
+passing on the base; (2) `lib/validation.js` with its tests, doc and table row; (3)
+`ConfigKey.schema` and the three resolvers converted; (4) the write-up of `AIKB/extensions.md`
+as built.
+
+#### Pulse 1 (2026-12-04): the resolver runs its schema, not the registry
+
+Before slice 3, a grep of every caller of the three resolvers found that `resolveExtensionConfig`
+is not the only door:
+
+- `test/unit/css-purge.test.js:41` and `test/unit/images.test.js:75` call `resolvePurge` and
+  `resolveImages` directly and expect their throws;
+- `lib/responsive-images.js:166` calls `resolveImages(undefined)` for a caller with no build;
+- `test/unit/learning-packages.test.js:14` calls the packages resolver directly (the critique's
+  M2).
+
+A `ConfigKey.schema` run only by the registry would strip the checks from every one of them. So
+there is no `ConfigKey.schema`. Each of the three resolvers keeps its signature and runs its own
+kiss-written schema through `validateSync` as its first step, throwing the first issue's message
+unchanged, then fills the defaults as today. The schema object sits beside its resolver, in
+`lib/css-purge.js`, `lib/images.js` and `lib/learning-packages.js`. The roadmap's sentence holds
+the same way: the three keys and model schemas call one function, `validateSync` or `validate`,
+in `lib/validation.js`. `lib/extensions.js` does not change in this slice, and
+`test/unit/extensions.test.js` needs no `ConfigKey.schema` test.
+
+### 2026-12-04: the audit becomes an extension, and features contribute checks (move 2)
+
+**The operator's scope (2026-12-04):** Phase 5 gives the audit its own package
+(`@kiss-ssg/audit`), so by the exit settled that day the audit is a feature, reachable only
+through the contract. So move 2 is wider than "audit checks as contributions": the audit itself
+moves behind the contract, and a feature contributes its own checks to it, consent's eight
+first. The public `CHECKS` order does not move.
+
+#### What a site can see of the audit (measured 2026-12-04, `lib/audit.js`, 1853 lines)
+
+- **`CHECKS`**: 41 ids, frozen, in a public order. `config.audit.ignore`, the report's `check`
+  field and the summary lines use them, and `CONTRIBUTING.md` says a new id is appended, never
+  slotted in. Findings are sorted by their index in `CHECKS` before the report gets them
+  (`auditBuild`), so who ran a check does not decide where its findings sit.
+- **The `audit` and `thirdParty` report keys**, in that order, with `packages` between them and
+  `consent` after (`lib/build-finish.js`'s `reportInputs`). The `Audit: <n> pages, …` log line
+  and the per-check lines under it.
+- **`config.audit`**: `{ check, ignore, privacyPage }` or a boolean, resolved by `resolveAudit`
+  in `lib/config.js`, which checks each `ignore` id against `CHECKS`.
+- **Public types**: `CheckId` (from `CHECKS`) in `types/config.d.ts` and `types/build-report.d.ts`.
+
+#### Core's reaches into the audit today (grep of `lib/`, 2026-12-04)
+
+| Importer              | What it reaches                                                                     | Where it goes                                        |
+| --------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `lib/config.js`       | `CHECKS`, for `resolveAudit`                                                        | the audit extension's `config` slot                  |
+| `lib/kiss-page.js`    | `extractPageFacts`, on every written page                                           | a `pageFacts` entry, always wanted                   |
+| `lib/build-finish.js` | `auditBuild` (the step), `thirdPartyOrigins`                                        | the extension's `steps` and `report` slots           |
+| `lib/audit.js`        | `consent.js` (`ADS_CMP_SIGNATURES`, `TRACKER_ORIGINS`, `matchesHost`, `scriptKind`) | the consent extension, with the checks that use them |
+
+And one reach the other way: `lib/consent-manager.js` reads the audit's per-page facts
+(`page.audit.consent`, `page.audit.html`) for the banner registry and its report.
+
+#### The design
+
+**A new extension file, `lib/launch-audit.js`, name `audit`.** `lib/audit.js` stays the work,
+as `lib/css-purge.js` is purge's. The extension declares:
+
+- `config`: `{ key: 'audit', resolve: resolveAudit }`. `resolveAudit` and its `CHECKS` check
+  move out of `lib/config.js`; `DEFAULT_AUDIT` and the key's place stay core's, as every other
+  key's default does. Its messages are pinned word for word first.
+- `pageFacts`: one entry, `audit`, wanted on every HTML page, whose `extract` is
+  `extractPageFacts`. The facts move from `page.audit` to `page.facts.audit`, with every reader
+  following (below).
+- `steps`: `audit`, `verify`, the body of today's `runAudit` from `lib/build-finish.js`. What
+  it reads of core arrives in `StepContext`: `stackForRecord` and `writeRoot` already, plus
+  `idSlugMismatch` (page identity's) and `auditContributions` (the registry's, below).
+- `report`: the slot becomes a list, as `config` did, and the audit fills two keys, `audit` and
+  `thirdParty`. Core keeps both keys' places in `reportInputs`.
+
+**Page facts split by owner.** `extractConsent` (what a page carries of the consent manager)
+moves to the consent extension as its own `pageFacts` entry, `consent`, wanted on every HTML
+page. So the consent extension reads `page.facts.consent`, not the audit's facts, and the audit
+reads consent's fact only through the contributed checks. `page.audit.html`, which consent
+reads to find the HTML pages, becomes a test of the output path the consent side makes itself.
+
+**A contributed check: the `auditChecks` slot.** `{ ids, run(audited, context, report) }`:
+
+- `ids` are the check ids it runs, each already in `CHECKS`. A test holds the registry to it:
+  every contributed id is in `CHECKS`, no id is run by two owners, and the audit's own checks
+  plus every contribution cover `CHECKS` exactly.
+- `run` receives the audited pages (each with its `buildTo` and its `page.facts`), a context
+  (`siteUrl`, the resolved config, and the audit's shared helpers that a contribution needs:
+  `thirdPartyTest`), and the audit's `report` function, which already drops an ignored id.
+- The audit step asks `context.auditContributions()` for them and runs each after its own
+  checks. Findings are sorted by `CHECKS` index afterwards, as now, so nothing a site sees moves.
+- `lib/extensions.js` exposes `auditContributions()` and hands it in through `StepContext`,
+  because `lib/launch-audit.js`, as an extension file, may not import the registry.
+
+**Consent contributes its eight checks.** `checkConsent` and the helpers only it uses move to a
+new leaf beside the consent modules, `lib/consent-audit.js`, which the consent extension
+declares as `auditChecks: { ids: [the eight consent ids], run }`. `lib/audit.js` then imports
+nothing from `lib/consent.js`. `thirdPartyOrigins`, `extractOrigins` and `thirdPartyTest` stay
+in `lib/audit.js`: the `thirdParty` report and the non-consent checks read them too.
+
+**What stays where it is, and why.** The image checks (`image-oversized`,
+`image-location-metadata`, `img-not-responsive`) read `lib/image-header.js`, which is not the
+images extension, and `host-unset` reads the two host writers' results through `state`; both
+stay the audit's own checks. Moving them is not needed for the exit, and `host-unset` is
+revisited at move 3 when the host writers move.
+
+#### Slices
+
+1. **Pins first**: `resolveAudit`'s messages word for word; one integration build of a consent
+   fixture whose whole `report.audit`, `report.thirdParty` and `report.consent` are pinned, and
+   the `Audit:` log line. All pass on the base.
+2. **Page facts through the contract**: the `audit` and `consent` page facts, `page.audit` to
+   `page.facts.audit`, every reader following (`consent-manager.js`, `build-finish.js`,
+   `kiss-page.js`, `rebuild.js`).
+3. **The audit extension**: `lib/launch-audit.js` with its config, step and report slots; the
+   report slot as a list; `lib/config.js`, `lib/kiss-page.js` and `lib/build-finish.js` import
+   nothing from `lib/audit.js`.
+4. **Consent contributes**: the `auditChecks` slot, `lib/consent-audit.js`, and `lib/audit.js`
+   free of `lib/consent.js`.
+5. **The written contract** gains the two slots and the reaches list the exit test needs.
+
+Each slice: the pins green, `npm test`, Codex at slice 3, and the fleet at slices 3 and 4 (the
+`Reached:` line names no audit reach, so the evidence is whole reports equal, which the fleet
+already compares).
+
+#### Open for the critique
+
+- Whether `page.facts.audit` for every HTML page changes when facts are extracted (today
+  `describeOutput` extracts them unconditionally; `pageFacts` extracts only what `wants` asks).
+- Whether the report slot as a list breaks `collectReportSection`'s one-owner-per-key rule.
+- Whether moving `extractConsent` out of `extractPageFacts` changes anything the non-consent
+  checks read from `facts.consent`.
+- The name `lib/launch-audit.js` beside `lib/audit.js`.
+
+#### After the critique (a fresh-context agent, 2026-12-04, before any code)
+
+Two blockers, six majors, six minors. Both blockers were re-checked against `lib/` and hold.
+Most of the findings (B2, M2, M3, M6, the lone-surrogate minor) came from one choice: routing
+the audit's per-page read through `pageFacts`, which is HTML-only, on demand, round-tripped
+and handed bytes alone, where the read is every output, always, on the string, and handed the
+path. So that choice is withdrawn. What is built is this:
+
+- **The per-page read stays exactly as it is; only who supplies it changes.** A new slot,
+  `outputFacts: (html, outputPath) => facts`, which exactly one extension fills. The audit
+  fills it with `extractPageFacts`. `describeOutput` asks the registry for it and stores the
+  result at `page.audit`, as now, for every output, HTML or not. `lib/kiss-page.js` imports
+  nothing from `lib/audit.js`, and no fact's value, timing or dev cost moves: the two pins
+  added after the critique (a page written as JSON still runs `id-slug-mismatch`; `audit: false`
+  still fills `thirdParty` and `consent`) hold it.
+- **B1: the four names leave `lib/consent.js` for a leaf neither feature owns.** `scriptKind`,
+  `matchesHost`, `TRACKER_ORIGINS` and `ADS_CMP_SIGNATURES` are used by `lib/audit.js`,
+  `lib/consent.js` and `lib/consent-gate.js` only (grep, 2026-12-04). They move to a new leaf,
+  `lib/web-scripts.js` (which scripts a browser runs, and which origins are trackers), that
+  `lib/consent.js` re-exports, so no consent caller changes. `lib/audit.js` then imports
+  nothing from a consent module.
+- **The coupling that is not an import is carried to Phase 5 (the operator's choice,
+  2026-12-04).** The audit's one read still extracts consent's markup (`extractConsent`, which
+  shares the read's HTML helpers), and the consent extension still reads it off `page.audit`.
+  Splitting it would bring back M2, M3 and M6. The roadmap names it as a third known exception,
+  beside the image index and the packages report bits.
+- **M1: the latch and the re-run.** The audit's result stays at `state.build.results.audit`,
+  core's typed field, because `build-report.js`, `rebuild.js` and the report read it there.
+  `lib/build-finish.js` gains `rerunStep(state, name)`, which finds a step by name in
+  `SETTLE_STEPS` and runs it with its context. `lib/rebuild.js` calls it for `audit` in place of
+  importing `runAudit`.
+- **M4: `StepContext` gains `toReportedPath` and `auditLines`**, handed in as `packageSize` is.
+- **M5: contributions are a parameter of `auditBuild`.** `auditBuild({ …, contributions })`
+  runs each contribution's `run(audited, context, report)` after its own checks. Each audited
+  page carries its `buildTo`, its `id` and all of its facts. The step passes
+  `context.auditContributions()`; `test/unit/audit-consent.test.js` passes consent's directly.
+  Consent's contribution runs whatever `config.consent` holds, because `consent-missing` and
+  `consent-ads-cmp` fire when it is null.
+- **The contribution's checks move to `lib/consent-audit.js`**, a leaf that imports
+  `lib/consent.js` and `lib/web-scripts.js`. `thirdPartyTest` moves to `lib/web-scripts.js`,
+  which both sides read.
+- **The report slot becomes a list**, flattened by `collectReportSection`, and a test holds that
+  no two extensions fill one key. The audit fills `audit` and `thirdParty`.
+- **`resolveAudit` runs its schema through `validateSync`** when it moves, by move 1's rule for a
+  resolver that only checks. Its four messages are already pinned.
+- **Known reach kept in core:** `lib/build-report.js`'s `FILE_CHECKS` and `VALUE_CHECKS` sets
+  name audit check ids, for the report's path mapping. Recorded for Phase 5.
+- **The fleet cannot show the contributed checks:** no fleet site sets `config.consent`. Their
+  evidence is the audit pin, the unit tests and example 14. _Corrected at pulse 3 (2026-12-04),
+  measured:_ the fleet does reach them. `consent-missing` fires when `config.consent` is null,
+  which is every fleet site, and six sites' check logs carry `consent-` lines, equal in count on
+  both sides (swan-love 1, metacarpus 1, learna-kiss 153, oxford-medical 460, diploma-msc 1450,
+  medulla 2294), with whole reports equal on all ten. The checks that need a consent config
+  (`consent-ungated` and the rest) have example 14 and the pin as their evidence.
+
+Also moving, from the critique's list: `test/unit/build-finish.test.js` (imports `runAudit`),
+`test/unit/extensions.test.js:148` (`no extension fills report.audit`), `esm.test.js`'s
+first-import list, `CONTRIBUTING.md`'s audit-check checklist (which names `auditBuild` and
+`lib/audit.js`), AIKB docs and `CLAUDE.md` rows for `lib/launch-audit.js`,
+`lib/consent-audit.js` and `lib/web-scripts.js`, the AIKB docs of `kiss-page`, `build-finish`,
+`rebuild`, `audit`, `consent` and `config`, `npm run types`, and the `coreLines` and
+`claudeMdBytes` re-records, each in its own commit.
+
+**The second read (a fresh-context agent, 2026-12-04): no blockers, two majors, four minors,
+each taken.**
+
+- **`rerunStep(state, name, options)`.** `lib/rebuild.js` re-runs the audit with no options, so
+  it logs, where the settle entry passes `quiet: Boolean(state.watch.inFlight)`. The step's
+  `run(state, context, options)` takes the options, defaulting `quiet` as now, and `rebuild.js`
+  passes `{ quiet: false }`. The latch reset stays in `rebuild.js`, the field being core's.
+- **`thirdPartyTest` stays in `lib/audit.js`** and reaches the contribution through its context.
+  It rests on `isLocalSiteUrl` and `bareHost`, which `site-url-local` and `thirdPartyOrigins`
+  need too, so `lib/web-scripts.js` takes only `scriptKind` (with its private `JS_TYPES`),
+  `matchesHost`, `TRACKER_ORIGINS` and `ADS_CMP_SIGNATURES`.
+- Slice 2 runs `npm run types` and updates `test/unit/types.test.js`'s closure list:
+  `types/consent.d.ts` re-exporting from `./web-scripts.js` brings `web-scripts.d.ts` in.
+- `outputFacts` with no filler throws, as `collectReportSection` does, and a test holds that
+  exactly one extension fills it: a `null` would silently empty the audit, `thirdParty` and
+  consent's report.
+- Slice 3 exports the audit's own check ids from `lib/audit.js`, so the coverage test (own plus
+  contributed equals `CHECKS`) can run before the audit is an extension.
+- **Type-only `import('./audit.js')` in JSDoc does not count as a reach**: the exit test is about
+  runtime imports. `kiss-page.js`, `build-report.js` and `config.js` keep theirs, for
+  `PageFacts` and `CheckId`.
+
+Revised slices: (2) `lib/web-scripts.js`, and `lib/audit.js` free of `lib/consent.js`; (3)
+`lib/consent-audit.js` and the `auditChecks` contribution through `auditBuild`'s parameter; (4)
+`lib/launch-audit.js` with `config`, `outputFacts`, `steps` and `report`, `rerunStep`, and core
+importing nothing from `lib/audit.js`; (5) the written contract and the reaches list.
+
+### 2026-12-04: hosting, one extension with per-host adapters (move 3)
+
+**The operator's choices (2026-12-04):** the Astro shape, one `hosting` extension whose hosts are
+adapter objects, replacing the per-concern tables; and a Phase 5 package of its own,
+`@kiss-ssg/hosting`, bundled by the preset.
+
+#### What a site can see (measured 2026-12-04)
+
+- **Config keys:** `host` (one name or a list), `redirects: { format }`, `cacheHeaders: { format }`,
+  `securityHeaders` (a boolean). A `format` is a name, a writer function, or a list of them, and an
+  explicit format wins over the one `host` implies. The accepted names are derived from the tables:
+  `REDIRECT_FORMATS` (`netlify`, `firebase`, `vercel`, `htaccess`, `none`) and
+  `CACHE_HEADER_FORMAT_NAMES` (`netlify`, `cloudflare`, `firebase`, `none`). `HOSTS` maps the five
+  hosts (`netlify`, `cloudflare`, `firebase`, `vercel`, `github-pages`) to a format per concern, `null`
+  for one kiss has no encoding for. `REDIRECT_FORMATS`, `CACHE_HEADER_FORMAT_NAMES` and `HOSTS` are
+  exported from `lib/config.js` and appear in `types/config.d.ts`.
+- **Files:** `redirects.json` and the chosen host files (`_redirects`, `redirects.firebase.json`,
+  `redirects.vercel.json`, `redirects.htaccess`); `cache-headers.json` and `_headers` (merged into a
+  site's own, between `BLOCK_START` and `BLOCK_END`) or `cache-headers.firebase.json`;
+  `security-headers.json` and the same host files.
+- **Report keys:** `redirects` (the files, the rules, and the rename findings measured against
+  `last-build.json`) and `cacheHeaders`. **Log lines:** the unset-format warning, the stale-file
+  warnings, the uncovered-host warnings, the Firebase notices, and the three security notices.
+- **Public API:** `Kiss.renderRedirects`, `.renderRedirectsJson`, `.renderFirebaseRedirects`,
+  `.renderVercelRedirects`, `.renderHtaccessRedirects`, `.renderCacheHeadersJson`,
+  `.renderHeadersBlock`, `.renderFirebaseCacheHeaders`, as statics and as named exports of
+  `lib/kiss.js`, so a custom writer can reuse kiss's own encodings.
+
+#### Core's reaches today (grep, 2026-12-04)
+
+| Importer               | What it reaches                                                                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lib/config.js`        | `HOST_FORMATS` (`redirects.js`), `CACHE_HEADER_FORMATS` (`cache-headers.js`), to derive the accepted names; its own `HOSTS`, `resolveHost`, `formatsForHosts` and the two format asserts                                                                                       |
+| `lib/build-finish.js`  | `writeRedirects`, `collectAliases`, `droppedAliasPage`, `redirectFindings`; `writeCacheHeaders`; `writeSecurityHeaders`; the `redirects` and `cacheHeaders` steps; `findRedirectChanges`, run once in `finishBuild` before the report and before `last-build.json` is replaced |
+| `lib/kiss.js`          | the eight public renderers                                                                                                                                                                                                                                                     |
+| `lib/cache-headers.js` | the consent extension's `clientName`, handed in by `build-finish.js`                                                                                                                                                                                                           |
+| `lib/launch-audit.js`  | `results.cacheHeaders.unset` and `build.redirectsUnset`, for `host-unset`                                                                                                                                                                                                      |
+
+#### The design
+
+**`lib/host-adapters.js`, a leaf: one object per host.** Each adapter says how that host encodes
+each concern, or that it has no encoding:
+
+- `netlify`: redirects `_redirects` (`renderRedirects`), cache headers and security headers into
+  `_headers`;
+- `cloudflare`: redirects in netlify's encoding, cache and security headers into `_headers`;
+- `firebase`: `redirects.firebase.json`, `cache-headers.firebase.json`,
+  `security-headers.firebase.json`;
+- `vercel`: `redirects.vercel.json`, no cache-header or security encoding (`null`, which warns);
+- `htaccess`: `redirects.htaccess` only; a redirects format with no host row today, kept as an
+  adapter with one concern;
+- `github-pages`: every concern `'none'`, the host's fact, silent.
+
+`HOST_FORMATS`, `CACHE_HEADER_FORMATS`, the security table, `HOSTS`, `REDIRECT_FORMATS` and
+`CACHE_HEADER_FORMAT_NAMES` become views derived from the adapters, so each exported name and its
+value stay as they are, pinned first. Adding a host is one adapter.
+
+**`lib/hosting.js`, the extension, name `hosting`:**
+
+- `config`: the four keys, `host`, `redirects`, `cacheHeaders` and `securityHeaders`, each
+  resolved here through a kiss-written schema with every message word for word; the implication
+  of a format from `host` moves with them (it is the second key derived from the first, as
+  `embeds` from `consent`). The keys' places and defaults stay core's.
+- `steps`: `redirects` and `cacheHeaders` (security headers inside the second, as now), the
+  bodies of `writeAliasRedirects` and `writeHostCacheHeaders` moved unchanged.
+- `report`: `redirects` and `cacheHeaders`.
+- **A new slot for work that must run once before the report:** `findRedirectChanges` reads the
+  previous `last-build.json`, so it runs in `finishBuild` before `writeLastBuild` replaces the
+  record, not at every assembly. Proposed: `settled: (state, context) => void`, run by
+  `finishBuild` in `BUILT_IN_EXTENSIONS` order before the report, with `lastBuildRecord` and
+  `stackForRecord` in its context. The result stays at `state.build.results.redirects`, collected
+  by the `redirects` report section.
+
+**The consent reach, closed by a slot rather than a read.** A file another extension writes that
+a host should cache for a year is declared, not read off that extension's state: a new slot,
+`immutableFiles: (state) => string[]`, which the consent extension fills with its client file.
+The cache-header step asks the registry for every extension's list. The image variants stay
+handed over from `state.render.imageIndex`, core's state, which is exception 1.
+
+**The public renderers stay public, without a core import.** `lib/kiss.js` may not import a
+feature module, and the renderers are hosting's. Proposed: the registry exposes
+`publicExports()`, the hosting extension's frozen `{ renderRedirects, … }` through a new
+`exports` slot, and `lib/kiss.js` takes its statics and named exports from it. The names, the
+functions and the types stay the same objects, pinned first.
+
+**`host-unset` and the audit.** The audit keeps reading `results.cacheHeaders.unset` and
+`build.redirectsUnset` through `state`: core's typed fields, written by the hosting steps.
+
+#### Slices
+
+1. **Pins first**, all passing on the base: every message of the four keys; the exported tables
+   (`HOSTS`, `REDIRECT_FORMATS`, `CACHE_HEADER_FORMAT_NAMES`) deep-equal; the eight public
+   renderers identical as statics and as named exports; one build per host and format (each of
+   the six adapters, a list of two, `'none'`, a custom writer function), with every file written
+   byte for byte, the `redirects` and `cacheHeaders` report keys, and the log lines.
+2. **`lib/host-adapters.js`**, the per-concern tables derived from it, and `lib/config.js`'s
+   tables re-pointed.
+3. **`lib/hosting.js`**: config, steps, report, the `settled` and `immutableFiles` slots, and
+   `lib/config.js` and `lib/build-finish.js` free of the three host modules.
+4. **The public renderers** through the `exports` slot, and `lib/kiss.js` free of them.
+5. **The written contract and the reaches list**, and the Phase 5 table's new row.
+
+Each slice: the pins green and `npm test`; Codex at slice 3; the fleet at slices 3 and 4. The
+`Reached:` line names redirects and cache headers, and eight sites reach one or both (pulse 2's
+table; _corrected after the critique: seven_); no fleet site sets `securityHeaders`, so its
+evidence is the pin.
+
+#### Open for the critique
+
+- Whether `host` implying formats can move into one resolver without changing the order keys
+  resolve in (`config.js` derives the formats after both blocks merge).
+- Whether `settled` is the right slot, or whether `findRedirectChanges` belongs in a step.
+- Whether the `exports` slot keeps `types/kiss.d.ts` and the public type closure stable.
+- Whether the derived views can reproduce `HOSTS`'s `null` cells and `htaccess` exactly.
+
+#### After the critique (a fresh-context agent, 2026-12-04, before any code)
+
+One blocker, six majors, five minors. The two the redesign rests on were re-checked: `package.json`
+exports only `"."`, so no site can import `HOSTS` or the format lists; and
+`test/unit/types.test.js` holds the public type closure byte-identical, which this move cannot
+keep, because `types/redirects.d.ts`, `types/cache-headers.d.ts` and `types/config.d.ts` declare
+the code that moves. The operator decided four choices (2026-12-04, each the recommendation).
+What is built is this:
+
+- **B1, the operator's choice: the closure's file list and every type a site can name hold.** The
+  list of declaration files reachable from `kiss.d.ts` stays as it is, and `KissHost`,
+  `RedirectFormat`, `CacheHeaderFormat`, the eight renderer signatures and the config and report
+  types stay identical. Internal declarations in those files may change. `types.test.js`'s
+  comment says so, and a new test pins the site-facing types by their emitted text.
+- **M2: the tables move into hosting outright, not as views.** No site can import them, so
+  `HOSTS`, `REDIRECT_FORMATS` and `CACHE_HEADER_FORMAT_NAMES` leave `lib/config.js` for the
+  adapters, and `config.js` keeps only the four keys' places and defaults. The derived-views
+  constraint was self-imposed and is withdrawn.
+- **M3 and M6, the operator's choice: the renderers are a pure encoding leaf, a named
+  exception.** The eight public renderers move to `lib/host-encodings.js`: pure functions, no I/O,
+  no state. The adapters and the writers import it, which removes the cycle the critique found
+  (`HOST_FORMATS` holding the renderers while `writeRedirects` dispatches through it). `lib/kiss.js`
+  imports it for its statics and named exports, and the reaches list names that import "public
+  API re-export, stays". There is no `exports` slot.
+- **M4, the operator's choice: a declared `{ path, pattern }`, and `{ consent }` stays.** A new
+  slot, `immutableFiles(state)`, returns each file an extension wrote that a host may cache
+  forever, with the pattern that names it. The consent extension owns its pattern and its hash
+  length (today duplicated as `CONSENT_HASH_LENGTH` and `consent-client.js`'s `slice(0, 10)`).
+  The Firebase renderer writes one rule per declared pattern. The public
+  `renderFirebaseCacheHeaders({ consent })` keeps its parameter and its output.
+- **M5, the operator's choice: aliases and the rename findings are core.** `collectAliases`,
+  `normaliseAlias`, `droppedAliasPage` and `redirectFindings` move to a core leaf,
+  `lib/aliases.js`, because an alias is a core page option and "moved without redirect" fires on
+  a site with no alias and no host. `findRedirectChanges` stays in `finishBuild`, and there is no
+  `settled` slot. Hosting imports `lib/aliases.js` to write the files.
+- **M7: each slice carries its own doc, row and types.** `test/aikb.test.js` and
+  `types.test.js` hold every new `lib/` module to an AIKB doc, a `CLAUDE.md` row and a fresh
+  declaration, so a slice that adds one adds those too. The extension slice is split: config
+  resolution first, then the steps.
+- **Minor: resolution order.** `host` resolves where it does today, and `redirects` and
+  `cacheHeaders` resolve after it through `tools.resolved`, the `embeds` precedent, so the throw
+  order and the implication order stay as they are. Pinned with two bad keys at once, and implied
+  formats stay unvalidated.
+- **Minor: `securityHeaders` reads `config.host` only**, not `cacheHeaders.format`. Pinned both
+  ways before anything moves.
+- **Minor: what the adapters do not yet capture.** `HOST_NO_CACHE_HEADERS`, the `host ===
+'vercel'` test in `lib/security-headers.js` and the Firebase notice's `formats.includes` become
+  adapter fields. The unions in `lib/config.js` stay where a site's types name them. `aikb.js`'s
+  `_redirects` literal is left as an engine-output name, recorded.
+- **Minor: `host-unset` through `auditChecks`**, consent's precedent: hosting contributes it,
+  reading its own build state, and the `redirectsUnset` and `results.cacheHeaders` core fields'
+  reads by the audit end. The latches `runs.redirects` and `runs.cacheHeaders` move into hosting's
+  build state.
+- **Minor: `StepContext` gains `writeConfig`** for the redirects step; the cache writer keeps
+  reading `state.site.config`, an asymmetry pinned as it is.
+
+Revised slices:
+
+1. **Pins**, all passing on the base:
+   - every message of the four keys, with a two-bad-keys case for the order;
+   - the site-facing types' emitted text;
+   - the eight renderers, as statics and as named exports;
+   - one build per adapter, plus a list of two, `'none'` and a custom writer function, with every file written byte for byte, the `redirects` and `cacheHeaders` report keys, and the log lines;
+   - `securityHeaders` with `host` and with only `cacheHeaders.format`.
+2. **`lib/host-encodings.js` and `lib/aliases.js`**, the two leaves, each with its doc, row and types; `kiss.js` imports the encodings.
+3. **`lib/host-adapters.js`**, the tables moved out of `lib/config.js` into it.
+4. **`lib/hosting.js`, config**: the four keys resolved by the extension.
+5. **`lib/hosting.js`, steps and report**: the `immutableFiles` slot, `host-unset` contributed, and `lib/build-finish.js` free of the host modules.
+6. **The written contract**, the reaches list, and the Phase 5 table's `@kiss-ssg/hosting` row.
+
+The critique also flagged two claims of this section as unverified: that eight fleet sites reach
+the moved code, and that no fleet site sets `securityHeaders`. The first was wrong. Pulse 2's
+fleet table shows seven: six reach cache headers (a1k9training, k9-solutions, pro-plumbing,
+diploma-msc, learna-kiss, medulla) and two reach redirects (a1k9training, oxford-medical);
+swan-love, metacarpus and packages-site reach neither. Whether any site sets `securityHeaders` is
+re-measured before slice 1.

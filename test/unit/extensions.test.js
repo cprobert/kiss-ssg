@@ -8,6 +8,7 @@ import {
   extensionSteps,
   freshExtensionBuildState,
   freshExtensionInstanceState,
+  outputFacts,
   pageCheckProblem,
   pageOptionProblem,
   registerExtensionHelpers,
@@ -15,6 +16,27 @@ import {
   wantedPageFacts,
 } from '../../lib/extensions.js'
 import { SETTLE_STEPS } from '../../lib/build-finish.js'
+import { extractPageFacts } from '../../lib/audit.js'
+
+// The one per-page read (move 2): exactly one extension fills it, or the
+// audit, thirdParty and the consent record would be silently empty.
+describe('outputFacts', () => {
+  it('is filled by exactly one extension, the audit', () => {
+    expect(
+      BUILT_IN_EXTENSIONS.filter((ext) => ext.outputFacts).map((e) => e.name),
+    ).toEqual(['audit'])
+  })
+
+  it("gives the audit's read, for HTML and for any other output", () => {
+    const html = '<html><head><title>T</title></head><body></body></html>'
+    expect(outputFacts(html, 'a/index.html')).toEqual(
+      extractPageFacts(html, 'a/index.html'),
+    )
+    expect(outputFacts('{"a":1}', 'data.json')).toEqual(
+      extractPageFacts('{"a":1}', 'data.json'),
+    )
+  })
+})
 
 // Nothing in the registry is validated at module load (the contract's §3):
 // these are its checks.
@@ -119,11 +141,19 @@ describe('pageCheckProblem', () => {
 describe('collectReportSection', () => {
   const context = { stackForRecord: () => [] }
 
+  // The report slot may be a list (move 2): the audit fills two keys.
   it('names each report key once', () => {
     const keys = BUILT_IN_EXTENSIONS.flatMap((ext) =>
-      ext.report ? [ext.report.key] : [],
+      ext.report === undefined ? [] : [ext.report].flat().map((s) => s.key),
     )
-    expect(keys).toEqual(['images', 'packages', 'consent'])
+    expect(keys).toEqual([
+      'images',
+      'packages',
+      'consent',
+      'audit',
+      'thirdParty',
+    ])
+    expect(new Set(keys).size).toBe(keys.length)
   })
 
   it('reads the section from the extension that fills the key', () => {
@@ -145,8 +175,8 @@ describe('collectReportSection', () => {
 
   it('refuses a key no extension fills', () => {
     expect(() =>
-      collectReportSection('audit', /** @type {any} */ ({}), context),
-    ).toThrow('no extension fills report.audit')
+      collectReportSection('links', /** @type {any} */ ({}), context),
+    ).toThrow('no extension fills report.links')
   })
 })
 

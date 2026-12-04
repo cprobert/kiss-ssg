@@ -1,0 +1,174 @@
+{
+  "audit": {
+    "checked": 4,
+    "ignored": [],
+    "skipped": [],
+    "findings": [
+      {
+        "check": "description-missing",
+        "page": "<build>/blog.html",
+        "detail": null
+      },
+      {
+        "check": "description-missing",
+        "page": "<build>/cookies.html",
+        "detail": null
+      },
+      {
+        "check": "description-missing",
+        "page": "<build>/index.html",
+        "detail": null
+      },
+      {
+        "check": "description-missing",
+        "page": "<build>/privacy.html",
+        "detail": null
+      },
+      {
+        "check": "og-image-missing",
+        "page": "<build>/blog.html",
+        "detail": null
+      },
+      {
+        "check": "og-image-missing",
+        "page": "<build>/cookies.html",
+        "detail": null
+      },
+      {
+        "check": "og-image-missing",
+        "page": "<build>/index.html",
+        "detail": null
+      },
+      {
+        "check": "og-image-missing",
+        "page": "<build>/privacy.html",
+        "detail": null
+      },
+      {
+        "check": "canonical-missing",
+        "page": "<build>/blog.html",
+        "detail": null
+      },
+      {
+        "check": "canonical-missing",
+        "page": "<build>/cookies.html",
+        "detail": null
+      },
+      {
+        "check": "canonical-missing",
+        "page": "<build>/index.html",
+        "detail": null
+      },
+      {
+        "check": "canonical-missing",
+        "page": "<build>/privacy.html",
+        "detail": null
+      },
+      {
+        "check": "img-alt-missing",
+        "page": "<build>/blog.html",
+        "detail": "https://images.example.org/cat.jpg"
+      },
+      {
+        "check": "fragment-missing",
+        "page": "<build>/blog.html",
+        "detail": "#nowhere"
+      },
+      { "check": "favicon-missing", "page": null, "detail": null },
+      { "check": "not-found-missing", "page": null, "detail": null },
+      {
+        "check": "consent-ungated",
+        "page": "<build>/blog.html",
+        "detail": "https://www.googletagmanager.com"
+      },
+      { "check": "consent-records-missing", "page": null, "detail": "gtm" },
+      {
+        "check": "img-dimensions-missing",
+        "page": "<build>/blog.html",
+        "detail": "https://images.example.org/cat.jpg"
+      },
+      { "check": "host-unset", "page": null, "detail": "cache headers" }
+    ]
+  },
+  "thirdParty": {
+    "siteUrl": "https://site.example",
+    "pages": [
+      {
+        "page": "<build>/blog.html",
+        "origins": [
+          { "origin": "https://images.example.org", "kinds": ["img"] },
+          { "origin": "https://www.googletagmanager.com", "kinds": ["script"] }
+        ]
+      },
+      {
+        "page": "<build>/index.html",
+        "origins": [
+          {
+            "origin": "https://www.googletagmanager.com",
+            "kinds": ["script"],
+            "services": ["gtm"]
+          },
+          {
+            "origin": "https://www.youtube-nocookie.com",
+            "kinds": ["iframe"],
+            "services": ["youtube"]
+          }
+        ]
+      }
+    ],
+    "origins": [
+      "https://images.example.org",
+      "https://www.googletagmanager.com",
+      "https://www.youtube-nocookie.com"
+    ]
+  },
+  "consent": {
+    "version": "87efc683018b",
+    "purposes": "87efc683018b",
+    "mode": "basic",
+    "banners": [
+      {
+        "hash": "b704eb010d2e",
+        "pages": [
+          "<build>/blog.html",
+          "<build>/cookies.html",
+          "<build>/index.html",
+          "<build>/privacy.html"
+        ]
+      }
+    ],
+    "categories": [
+      { "name": "statistics", "mode": "consent" },
+      { "name": "marketing", "mode": "consent" }
+    ],
+    "services": [
+      {
+        "name": "gtm",
+        "category": "marketing",
+        "gated": "script",
+        "origins": ["https://www.googletagmanager.com"],
+        "cookies": ["_ga", "_ga_*", "_gcl_au"]
+      },
+      {
+        "name": "stats",
+        "category": "statistics",
+        "gated": "script",
+        "origins": [],
+        "cookies": ["_st", "_st_*"]
+      },
+      {
+        "name": "youtube",
+        "category": "marketing",
+        "gated": "embed",
+        "origins": ["https://www.youtube-nocookie.com"],
+        "cookies": [
+          "yt-icons-last-purged",
+          "ytidb::LAST_RESULT_ENTRY_KEY",
+          "YtIdbMeta"
+        ]
+      }
+    ],
+    "pagesWithoutHead": []
+  },
+  "auditLine": "Audit: 4 pages, 20 findings from 11 checks"
+}
