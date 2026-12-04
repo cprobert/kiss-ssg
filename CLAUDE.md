@@ -106,6 +106,7 @@ Detailed per-module notes live in `AIKB/` — read the relevant doc before chang
 | Image encoding, as a built-in extension             | `lib/responsive-images.js`   | `AIKB/responsive-images.md`   |
 | Consent and embeds, as a built-in extension         | `lib/consent-manager.js`     | `AIKB/consent-manager.md`     |
 | Built-in extensions (the registry, settle order)    | `lib/extensions.js`          | `AIKB/extensions.md`          |
+| Validation (Standard Schema: config, models)        | `lib/validation.js`          | `AIKB/validation.md`          |
 | Dev server                                          | `lib/dev-server.js`          | `AIKB/dev-server.md`          |
 | File watcher                                        | `lib/watcher.js`             | `AIKB/watcher.md`             |
 | Watch session (dispatch, rebuild queue)             | `lib/rebuild.js`             | `AIKB/rebuild.md`             |
