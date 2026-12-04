@@ -82,6 +82,18 @@ export const HOSTING_SCENARIOS = {
     config: { host: 'netlify', securityHeaders: true },
     files: { 'src/assets/_headers': '/*\n  X-Content-Type-Options: nosniff\n' },
   },
+  // The three security-header paths the per-host adapters re-express: a
+  // second `_headers` host, a host that cannot set headers (silent, not
+  // uncovered), and two hosts that share `_headers` (written once).
+  'security cloudflare': {
+    config: { host: 'cloudflare', securityHeaders: true },
+  },
+  'security github-pages': {
+    config: { host: 'github-pages', securityHeaders: true },
+  },
+  'security netlify+cloudflare': {
+    config: { host: ['netlify', 'cloudflare'], securityHeaders: true },
+  },
   // Firebase's files, then a Netlify build into the same folder under
   // `cleanBuild: false`: the stale-file warnings.
   stale: {
