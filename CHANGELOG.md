@@ -3,6 +3,35 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.21.3 — 2026-12-04
+
+kiss-ssg now depends on `ws` 8.23.1 or later directly. `ws` before 8.23.0 can be made to use
+unbounded memory by a client that sends many pings (the GitHub advisory behind Dependabot alert
+#18). kiss reaches `ws` only through the live-reload server of dev mode (`kiss-ssg dev`, or a script
+run with `dev: true`), and the range
+`livereload` asks for let a site keep the vulnerable copy its lockfile already held; with kiss
+asking for `^8.23.1` itself, installing this version moves a site's `ws` up. A build outside dev
+mode never loads `ws`.
+
+The launch-readiness audit is now a built-in extension, the fourth step of moving features out
+of the core. `lib/launch-audit.js` resolves `config.audit`, takes each written page's audit
+facts, runs the audit after the link scan, and collects the `audit` and `thirdParty` sections of
+the build report. The consent manager's eight audit checks moved out of the audit into the
+consent extension, which contributes them to it; every finding still sorts by its check's place
+in the public order. The config checks of `config.packages`, `config.assets.purge`,
+`config.assets.images` and `config.audit` now run through one shared validation module, with
+every message word for word as before.
+
+### Nothing for a site to change
+
+The config keys, their error messages, the audit's findings and their order, the build log, the
+report and the written files are the same. Built from 2.21.2 and from this change, ten real sites
+came out byte for byte the same, with the same reports; six of them have audit findings from the
+moved consent checks. `examples/14-consent`, which uses the consent manager, came out byte for
+byte the same too. Installing a package packed from this change into one of those sites' own
+lockfile moved its `ws` from 8.21.3 to 8.23.1, and `npm audit` there went from one high finding
+to none; the same site installing 2.21.2's package kept 8.21.3 and the finding.
+
 ## 2.21.2 — 2026-12-04
 
 The consent manager and click-to-load embeds are now one built-in extension, the third step of

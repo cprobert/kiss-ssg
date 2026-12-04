@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { resolveConfig } from '../../lib/config.js'
 import { CHECKS } from '../../lib/audit.js'
 
-// Every sentence the three shape-only extension config keys refuse a value
-// with, word for word, through resolveConfig, the path a site's `new Kiss()`
-// takes. Moving their checks into schemas run through lib/validation.js
-// (contract plan, 2026-12-04, move 1) must leave each one exactly as it is.
+// Every sentence the four extension config keys whose resolver only checks
+// (packages, assets.purge, assets.images, audit) refuse a value with, word
+// for word, through resolveConfig, the path a site's `new Kiss()` takes.
+// Moving their checks into schemas run through lib/validation.js (contract
+// plan, 2026-12-04, moves 1 and 2) must leave each one exactly as it is.
 const thrown = (config) => {
   try {
     resolveConfig(config)
