@@ -10,7 +10,7 @@ findings (`writeAliasRedirects()`, `findRedirectChanges()`, `lastBuildRecord()`)
 knowledge-base record (`buildAikb()`). `lib/kiss.js` decides _when_ each runs — `complete()` walks
 `SETTLE_STEPS` above its three-way branch, and calls `finishBuild()` after it (`AIKB/kiss.md`) —
 and this module does the run and records the result on the build state. The pure work is
-elsewhere: `lib/build-report.js`, `lib/links.js`, `lib/audit.js`, `lib/redirects.js`,
+elsewhere: `lib/build-report.js`, `lib/links.js`, `lib/aliases.js`, `lib/redirects.js`,
 `lib/aikb.js`.
 
 Every function takes the build state (`AIKB/build-state.md`), typed as a `Pick` of the parts it

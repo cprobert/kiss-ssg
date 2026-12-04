@@ -33,7 +33,7 @@ Small string/path helpers shared across the engine: slugification, title-casing,
 
 ## Depended on by
 
-`lib/aikb.js` (`redactUrl`, `isUrlModel` and others), `lib/config.js` (`isInside`, `REDACTED`), `lib/assets.js`, `lib/fetch-policy.js`, `lib/handlebars-helpers.js`, `lib/kiss.js`, `lib/asset-copy.js`, `lib/build-finish.js`, `lib/page-registry.js` (`isUrlModel`, `redactUrl` and the default object), `lib/rebuild.js`, `lib/kiss-page.js`, `lib/model-resolver.js` (`isUrlModel`, `redactUrl` and others), `lib/partials.js`, `lib/sitemap.js`, `lib/watcher.js`, `lib/css-purge.js`, `lib/staging.js` and `lib/issue.js` (`escapeRegExp`).
+`lib/aikb.js` (`redactUrl`, `isUrlModel` and others), `lib/aliases.js` (`toAbsoluteUrl`, `toCanonicalPath`, `servedPathFor`), `lib/config.js` (`isInside`, `REDACTED`), `lib/assets.js`, `lib/fetch-policy.js`, `lib/handlebars-helpers.js`, `lib/kiss.js`, `lib/asset-copy.js`, `lib/build-finish.js`, `lib/page-registry.js` (`isUrlModel`, `redactUrl` and the default object), `lib/rebuild.js`, `lib/kiss-page.js`, `lib/model-resolver.js` (`isUrlModel`, `redactUrl` and others), `lib/partials.js`, `lib/sitemap.js`, `lib/watcher.js`, `lib/css-purge.js`, `lib/staging.js` and `lib/issue.js` (`escapeRegExp`).
 
 ## Non-obvious behavior
 
