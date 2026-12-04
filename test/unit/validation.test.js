@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   isSchema,
+  schemaOf,
+  throwFirst,
   pathOf,
   validate,
   validateSync,
@@ -94,6 +96,33 @@ describe('validateSync', () => {
     ).toThrow(
       'config.packages: its schema validates asynchronously, and it is checked while new Kiss() runs',
     )
+  })
+})
+
+describe('schemaOf and throwFirst', () => {
+  const positive = schemaOf((v) =>
+    typeof v === 'number' && v > 0
+      ? null
+      : `x must be positive (received ${v})`,
+  )
+
+  it('makes a Standard Schema that passes a value its check finds nothing in', () => {
+    expect(isSchema(positive)).toBe(true)
+    expect(positive['~standard'].vendor).toBe('kiss')
+    expect(validateSync(positive, 3, 'x')).toEqual([])
+  })
+
+  it('carries the whole sentence as the one issue, with no path', () => {
+    expect(validateSync(positive, -1, 'x')).toEqual([
+      { message: 'x must be positive (received -1)', path: '' },
+    ])
+  })
+
+  it('throws the first message unchanged, and nothing when there is none', () => {
+    expect(() => throwFirst(validateSync(positive, -1, 'x'))).toThrow(
+      new Error('x must be positive (received -1)'),
+    )
+    expect(() => throwFirst([])).not.toThrow()
   })
 })
 

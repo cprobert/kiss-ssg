@@ -20,15 +20,32 @@
  * @typedef {PropertyKey | { key: PropertyKey }} PathSegment
  */
 /**
- * What a Standard Schema's `validate` answers: issues on a failure.
+ * What a Standard Schema's `validate` answers: the value on a success,
+ * issues on a failure.
  *
- * @typedef {{ issues?: ReadonlyArray<{ message: string, path?: ReadonlyArray<PathSegment> }> | undefined }} StandardResult
+ * @typedef {{ value?: unknown, issues?: ReadonlyArray<{ message: string, path?: ReadonlyArray<PathSegment> }> | undefined }} StandardResult
  */
 /**
  * A Standard Schema v1, as much of it as kiss reads.
  *
- * @typedef {{ '~standard': { version: 1, validate: (value: unknown) => StandardResult | Promise<StandardResult> } }} StandardSchema
+ * @typedef {{ '~standard': { version: 1, vendor?: string, validate:(value: unknown) => StandardResult | Promise<StandardResult> } }} StandardSchema
  */
+/**
+ * A kiss-written Standard Schema from a check that returns the problem with a
+ * value as a whole sentence, or `null`. How kiss's own config keys go through
+ * the same interface a site's model schema does, their sentences unchanged.
+ *
+ * @param {(value: unknown) => string|null} problem
+ * @returns {StandardSchema}
+ */
+export function schemaOf(problem: (value: unknown) => string | null): StandardSchema;
+/**
+ * The first issue's message, thrown, for a caller that refuses a value with
+ * one sentence (a config resolver). Returns when there is none.
+ *
+ * @param {ValidationIssue[]} issues
+ */
+export function throwFirst(issues: ValidationIssue[]): void;
 /**
  * Whether `value` is a Standard Schema v1: an object (or function) carrying
  * `~standard` with `version: 1` and a `validate` function.
@@ -90,9 +107,11 @@ export type PathSegment = PropertyKey | {
     key: PropertyKey;
 };
 /**
- * What a Standard Schema's `validate` answers: issues on a failure.
+ * What a Standard Schema's `validate` answers: the value on a success,
+ * issues on a failure.
  */
 export type StandardResult = {
+    value?: unknown;
     issues?: ReadonlyArray<{
         message: string;
         path?: ReadonlyArray<PathSegment>;
@@ -104,6 +123,7 @@ export type StandardResult = {
 export type StandardSchema = {
     "~standard": {
         version: 1;
+        vendor?: string;
         validate: (value: unknown) => StandardResult | Promise<StandardResult>;
     };
 };
