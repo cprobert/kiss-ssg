@@ -3,6 +3,7 @@ branch: chore/dependabot-round-3
 base: main
 status: closed
 opened: 2026-12-01
+consolidated: 2026-12-04
 scope: package.json, package-lock.json, scripts/fleet-check.mjs, test/unit/fleet-check.test.js, CHANGELOG.md, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**, CLAUDE.md, .claude/skills/**
 ---
 

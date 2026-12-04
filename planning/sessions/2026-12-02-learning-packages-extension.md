@@ -3,6 +3,7 @@ branch: refactor/learning-packages-extension
 base: main
 status: closed
 opened: 2026-12-02
+consolidated: 2026-12-04
 scope: lib/**, test/**, AIKB/**, types/**, planning/**, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, plugins/**/plugin.json, .claude-plugin/marketplace.json
 ---
 

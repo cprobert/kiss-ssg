@@ -3,6 +3,7 @@ branch: feat/record-slug
 base: main
 status: closed
 opened: 2026-12-01
+consolidated: 2026-12-04
 issue: 90
 scope: lib/page-registry.js, lib/kiss.js, test/unit/page-registry*.test.js, test/unit/**/*.test.js, test/integration/**, GUIDE.md, llms.txt, README.md, AIKB/page-registry.md, AIKB/kiss.md, types/**, examples/**, plugins/kiss-ssg/**, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/**, plugins/kiss-memory/.claude-plugin/plugin.json, planning/plans/2026-11-10-roadmap-to-3.0.md, planning/budgets.json, planning/sessions/2026-12-01-record-slug.md
 ---
