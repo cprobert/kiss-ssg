@@ -1,7 +1,7 @@
 ---
 branch: feat/finish-phase-4
 base: main
-status: open
+status: closed
 opened: 2026-12-04
 scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**, src/**, plugins/kiss-ssg/skills/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, README.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, .claude/skills/branch-pulse/**, CONTRIBUTING.md
 ---
@@ -191,3 +191,129 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**,
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-12-04: Finish Phase 4 (moves 0–2, and move 3 designed)
+
+_A Claude Code session is supervised collaboration: Claude generates, the human directs and judges. The session's quality is set by how actively the human supervised it. This reflection reads that supervision, as CPD for both._
+
+**What we shipped:** PR #116, 2.21.3.
+
+- **Slice 0:** Dependabot #18 as a `ws ^8.23.1` floor that reaches the sites (`0476cc7`).
+- **Move 1:** the contract written into `AIKB/extensions.md`, and `lib/validation.js`, the Standard Schema reader that four config keys now check through (`97bfb10` to `73206d3`).
+- **Move 2:** the launch-readiness audit as the built-in extension `lib/launch-audit.js`, with consent's eight checks contributed through a new `auditChecks` slot and `lib/audit.js` free of consent code (`dbc6060` to `0a6449c`).
+- **Move 3:** designed and critiqued, not built.
+
+The branch closed after move 2, by the operator's choice.
+
+## Reflect — what the session was
+
+The goal was framed sharply at the open, after a settling step the same day: the Phase 4 exit question, put to the operator as four choices with the advisor's framing (`460d4ac`). "Finish Phase 4" became four ordered moves with design-first, critique, pins, fleet and Codex at each, and the shape was **planned at the level of moves, emergent inside each**.
+
+That served the work. Each move's real design was found by its critique, never by its draft:
+
+- **Move 1:** a `ConfigKey.schema` the registry would run was replaced by resolvers that run their own schema, because tests and `responsive-images.js` call the resolvers directly.
+- **Move 2:** routing the audit's per-page read through the HTML-only `pageFacts` slot would have dropped JSON pages from `id-slug-mismatch`.
+- **Move 3:** the public type closure could not stay byte-identical, because it declares the code that moves.
+
+Planning the moves and discovering each move's mechanism was the right split.
+
+The objective moved once, at the end. The operator closed after move 2 to "review it in two parts" (the PR stood at 75 files, +3,286 lines). Claude had recommended finishing here, so this was the operator overriding Claude, with a reason given. It is good drift: moves 0–2 are complete, pinned and fleet-checked, and move 3 starts from a critiqued design.
+
+## Evaluate — how the human supervised the AI
+
+**Problem framing was the operator's strongest dimension.** Every scope fork was put to them, and each answer changed the work materially:
+
+- slice 0 reaching the sites rather than only this repo's lockfile;
+- the audit itself becoming an extension (Phase 5 gives it a package), not only its consent checks;
+- the third Phase 5 exception (the audit's read of consent markup), carried rather than split;
+- the Astro-shaped hosting adapters and their own package;
+- four choices after move 3's critique.
+
+The operator took Claude's recommendation each time, and the advisor shaped most of the questions. So the framing was active, but the alternatives were Claude's.
+
+**Verification & ownership was delegated, and that is the session's main supervision finding.** The intent asked for "one look per move, the operator's own". At every pulse the operator chose the advisor: four times, with the criterion kept at pulse 2 and the advisor still chosen at pulse 3. **The intended supervision was a human look per move; the actual was the advisor's, until the close**, where the operator looked at the written contract and said "it's right".
+
+The advisor's looks were not empty. They found:
+
+- three sentences in `AIKB/validation.md` wider than the code;
+- two contract sentences wider than measured;
+- `lib/launch-audit.js` with no unit test, which the close's coverage gate would have blocked;
+- eight doc lines naming old homes.
+
+Each was a real defect the gates passed. But they are the same model family reading the same model's work.
+
+**Pushback & steering was light and decisive where it came:**
+
+- "Reply" (to Copilot);
+- "I can't see an open pull request for 112", which caught Claude carrying a merged PR as open in three reports;
+- "we need to fix the CI gates on the pull request", which caught that Claude had pushed four heads with two gates red;
+- the close itself.
+
+The CI catch is the important one. Claude's pulses had read `gh pr checks` once (pulse 2) and not again before pushing. The operator saw the red checks first.
+
+**Iteration discipline, Claude's side:**
+
+- **The cadence held.** Three pulses, a fleet run per move (with the branch side pinned after pulse 1 showed it drifting), Codex per move, and two critiques for move 2 and one for move 3. Every critique found something.
+- **Claude repeated a lesson already in the consent log.** It ran a subset (test, lint, typecheck) before pushing, and twice missed what only the full gates or `npm run types` catch: a missing `validation.d.ts` (caught by `npm test` at pulse 1), and a stale `build-report.d.ts` with a one-line `coreLines` growth (caught by CI, on four heads).
+- **Claude miscounted twice in prose:** "eight fleet sites" (seven), and a sentence count. It also asserted "the fleet cannot reach the contributed checks", which the advisor's prompt to measure disproved: six sites reach them.
+
+**Harness leverage was high:**
+
+- fresh-context critiques before every move's code;
+- a fresh agent fact-checking the changelog, which found one sentence wider than the code;
+- the advisor consulted before framing each question, and used again as the look;
+- background fleet runs and Codex rounds;
+- a fetch agent reading the Standard Schema spec rather than recalling it.
+
+The miss was the operator's: the phone route the pulse skill now offers (sharpened that morning in the sweep) was never taken.
+
+**Competency level: Active supervisor.** Every material fork was framed and decided by the operator, and two interventions caught real misses (the stale PR claim, the red CI). It falls short of Agentic engineering lead because verification of moves 1 and 2 was handed to the advisor, against a criterion the operator had just kept, and because the decisions were Claude's recommendations accepted rather than alternatives the operator brought.
+
+## Feedback — recommendations for next session
+
+- **Claude: run `npm run gates`, all six, before every push, and `npm run types` in every commit that touches a JSDoc block.** This is the consent log's lesson, recurring on the next branch: a missing declaration at pulse 1, and a stale declaration plus a one-line budget growth that turned CI red on four heads. A subset is not a check of what CI runs.
+- **Claude: read `gh pr checks` (or `gh run list`) after every push, not once per pulse.** The operator saw the red legs before Claude did.
+- **Claude: measure a count before it goes into prose, and re-measure a claim about reach before it shapes a plan.** "Eight sites" was seven, and "the fleet cannot reach the contributed checks" was false, as six sites showed. Both were written from memory of a table, not from the table.
+- **Operator: take the look by phone when the advisor is the alternative.** Four advisor looks and one close-time look of yours. The pulse skill now sends the file to your device first, so try it once next branch and see whether a phone read is cheaper than choosing the advisor.
+- **Operator: when you choose the advisor for the look, say why in a word.** "Away", "not my area", "trust the gates" would let the next branch's criterion fit how you actually supervise, rather than being kept and missed.
+- **Process: run a second, narrow critique on every revised design before code.** Move 2's second read found two majors the first revision introduced; move 3's revision has had none. The next branch should start with it.
+- **Both: the next branch starts from move 3's critiqued design.** The pins come first, including the site-facing type text, and the exit test's reaches list is already written to check against.
+
+## Verdict — did we achieve the objective?
+
+**Brief:** finish Phase 4 on one branch: Dependabot #18, the contract written down, audit checks as contributions, host adapters, model schemas. **Partially met, by the operator's amendment**: the objective moved to "moves 0–2 complete, move 3 designed", reviewed in two parts. That is good drift, decided with a reason.
+
+- [x] **Slice 0, Dependabot #18:** `ws ^8.23.1` floor.
+  - k9-solutions' lockfile resolves 8.23.1 (8.21.3 from `main`), and `npm audit` there goes from 1 high to 0.
+  - The fleet is identical.
+  - `run-dev.test.js` passes on 8.23.1 with a live-reload WebSocket client.
+- [x] **The core row:** integrity and aikb added (`2fbc9fc`).
+- [x] **Design first, every move (built moves):** moves 1, 2 and 3 each have a dated section and a fresh-context critique before code. Move 2 also had a second read. Findings were logged in the plan.
+- [x] **The contract is written down:** `## The contract` in `AIKB/extensions.md`, with slots, rules, reserved slots, and core's reaches outside the registry. Your look at the close: "it's right".
+- [x] **Audit checks are contributions (wider):**
+  - The audit is the extension `lib/launch-audit.js`; consent contributes its eight checks.
+  - `lib/audit.js` imports no consent module, and only `lib/launch-audit.js` imports `lib/audit.js` at runtime.
+- [ ] **Host adapters:** out. Designed and critiqued (`903b08c`); the next branch.
+- [ ] **Model schemas, and the schemas clean room:** out; the next branch. `lib/validation.js` is ready for it.
+- [ ] **The exit test:** out until move 3 lands. The reaches list in `AIKB/extensions.md` is what it will be checked against.
+- [x] **Fleet identical at each built move:** slice 0, slice 3 (branch pinned at `bba3c81`), and move 2 (pinned at `c8226a3`). All ten sites identical with whole reports equal, and the `Reached:` lines name what each reached.
+- [x] **Nothing a site sees changes:**
+  - the audit pin, the JSON-page and `audit: false` pins, and 24 config message cases, all recorded before the moves;
+  - example 14 byte-identical from `main`.
+- [x] **Independent review:** Codex at each move and over the tail.
+  - Ranges reviewed: `main..3859f04`, `3859f04..bba3c81`, `73206d3..c8226a3` and `c8226a3..HEAD`, all clean.
+  - `bba3c81..73206d3`, doc commits only, had no Codex round.
+- [x] **Operator's own look:** at the close, on the written contract. The pulse-time looks were the advisor's, at your choice.
+- [x] **Gates green:** `npm run gates` all six at the close.
+  - CI green on `ffd5145` after it was red on four heads (`85e5603` to `0a6449c`).
+  - Two watch-test timeouts were recorded as flakes.
+
+**Measurable impact:**
+
+- The audit, Phase 5's `@kiss-ssg/audit`, is reachable only through the contract.
+- A feature can contribute audit checks without touching the audit.
+- Four config keys share one validation path that model schemas will use.
+- Every site upgrading kiss leaves the vulnerable `ws`.
+- The written contract and its reaches list make Phase 4's exit checkable.
+
+**Open:** moves 3 and 4, the schemas clean room, the exit test, and `/kiss-publish` after Phase 4 completes.
