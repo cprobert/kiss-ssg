@@ -1225,6 +1225,28 @@ first-import list, `CONTRIBUTING.md`'s audit-check checklist (which names `audit
 `rebuild`, `audit`, `consent` and `config`, `npm run types`, and the `coreLines` and
 `claudeMdBytes` re-records, each in its own commit.
 
+**The second read (a fresh-context agent, 2026-12-04): no blockers, two majors, four minors,
+each taken.**
+
+- **`rerunStep(state, name, options)`.** `lib/rebuild.js` re-runs the audit with no options, so
+  it logs, where the settle entry passes `quiet: Boolean(state.watch.inFlight)`. The step's
+  `run(state, context, options)` takes the options, defaulting `quiet` as now, and `rebuild.js`
+  passes `{ quiet: false }`. The latch reset stays in `rebuild.js`, the field being core's.
+- **`thirdPartyTest` stays in `lib/audit.js`** and reaches the contribution through its context.
+  It rests on `isLocalSiteUrl` and `bareHost`, which `site-url-local` and `thirdPartyOrigins`
+  need too, so `lib/web-scripts.js` takes only `scriptKind` (with its private `JS_TYPES`),
+  `matchesHost`, `TRACKER_ORIGINS` and `ADS_CMP_SIGNATURES`.
+- Slice 2 runs `npm run types` and updates `test/unit/types.test.js`'s closure list:
+  `types/consent.d.ts` re-exporting from `./web-scripts.js` brings `web-scripts.d.ts` in.
+- `outputFacts` with no filler throws, as `collectReportSection` does, and a test holds that
+  exactly one extension fills it: a `null` would silently empty the audit, `thirdParty` and
+  consent's report.
+- Slice 3 exports the audit's own check ids from `lib/audit.js`, so the coverage test (own plus
+  contributed equals `CHECKS`) can run before the audit is an extension.
+- **Type-only `import('./audit.js')` in JSDoc does not count as a reach**: the exit test is about
+  runtime imports. `kiss-page.js`, `build-report.js` and `config.js` keep theirs, for
+  `PageFacts` and `CheckId`.
+
 Revised slices: (2) `lib/web-scripts.js`, and `lib/audit.js` free of `lib/consent.js`; (3)
 `lib/consent-audit.js` and the `auditChecks` contribution through `auditBuild`'s parameter; (4)
 `lib/launch-audit.js` with `config`, `outputFacts`, `steps` and `report`, `rerunStep`, and core
