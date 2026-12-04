@@ -11,6 +11,16 @@ import { stateOf } from '../helpers/state.js'
 import { resetBuild } from '../../lib/build-state.js'
 import { SETTLE_STEPS } from '../../lib/build-finish.js'
 
+// The dev case checks a notice, not serving: a real server would bind
+// 127.0.0.1:3001 and fail beside the docs preview.
+vi.mock('../../lib/dev-server.js', () => ({
+  startDevServer: () => ({
+    ready: Promise.resolve(),
+    close: async () => {},
+    refresh: () => {},
+  }),
+}))
+
 let site
 let kiss
 afterEach(async () => {

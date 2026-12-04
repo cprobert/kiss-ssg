@@ -1,4 +1,14 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+
+// The dev pin checks a warning, not serving: a real server would bind
+// 127.0.0.1:3001 and fail beside the docs preview.
+vi.mock('../../lib/dev-server.js', () => ({
+  startDevServer: () => ({
+    ready: Promise.resolve(),
+    close: async () => {},
+    refresh: () => {},
+  }),
+}))
 import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
