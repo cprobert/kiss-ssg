@@ -26,11 +26,11 @@ The rules every extension keeps:
 - **It imports only leaf modules.** What it needs from core arrives as an argument: `ConfigTools`, `HelperContext`, `StepContext`, `ReportContext`. `lib/extensions.js` is the one module that imports an extension file.
 - **Order is written down once.** `SETTLE_ORDER` for steps and `HELPER_ORDER` for helpers, both in `lib/extensions.js`; the order of `BUILT_IN_EXTENSIONS` decides only the other per-slot loops.
 - **A config value is checked by its own resolver, not the registry.** The shape-only keys (`packages`, `assets.purge`, `assets.images`) run a kiss-written Standard Schema through `lib/validation.js`'s `validateSync` as their first step and throw its one sentence unchanged, so every caller of the resolver gets the check. `consent` and `embeds` keep their resolvers: they derive and merge, not only check.
-- **A file it writes is claimed** through `state.assets.outputs.claim(file, owner)`, with a descriptive owner (`'images'`, `'consent client'`).
+- **A file it writes is claimed** through the output registry, `claim(file, owner)`, with an owner that says what wrote it: `'images'` and `'consent client'` from the extension's own step, `'<packages>'` from `lib/packages.js`'s writer, and the owner `lib/css-purge.js` is handed when it re-claims a purged stylesheet.
 - **The report slot is collect only.** Core keeps the key's place, its failure rule and its summary lines (`lib/build-report.js`).
 - **The contract is internal.** No site registers an extension; none of it is in `GUIDE.md`, `llms.txt`, `README.md` or the public types.
 
-Reserved to Phase 5, not specified: **commands** (`kiss-ssg <name>`), **agent lines** (a site's `llms.txt` and skills) and **dependencies** (`sharp` leaving core). `lib/check.js` and `lib/css-audit.js` import their features' modules directly until then.
+Reserved to Phase 5, not specified: **commands** (`kiss-ssg <name>`), **agent lines** (a site's `llms.txt` and skills) and **dependencies** (`sharp` leaving core). Until then the commands reach their features' modules directly: `lib/css-audit.js` imports `lib/css-purge.js`, and `lib/images-sweep.js` imports `lib/image-encode.js` and `lib/image-header.js`. `lib/check.js` imports no feature module; it keeps the packages and consent diffs as code of its own.
 
 ## Public interface
 
