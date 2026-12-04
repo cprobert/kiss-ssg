@@ -54,6 +54,13 @@ export function collectReportSection(key: string, state: Pick<BuildState, "site"
 /** @returns {ExtensionStep[]} every extension's settle steps */
 export function extensionSteps(): ExtensionStep[];
 /**
+ * Every extension's contributed audit checks (its `auditChecks` slot), for
+ * the audit to run beside its own.
+ *
+ * @returns {import('./audit.js').AuditContribution[]}
+ */
+export function auditContributions(): import("./audit.js").AuditContribution[];
+/**
  * Each extension's state for one build, by name: built by `freshBuild()`, so a
  * replay resets it.
  *
@@ -168,6 +175,7 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @property {ExtensionStep[]} [steps]
  * @property {{ build?: () => object, instance?: () => object }} [state] each build's state (reset with the build) and the instance's (kept)
  * @property {ReportSection} [report]
+ * @property {import('./audit.js').AuditContribution} [auditChecks] checks it contributes to the launch-readiness audit, each id already in `CHECKS`
  */
 /** @type {readonly Extension[]} */
 export const BUILT_IN_EXTENSIONS: readonly Extension[];
@@ -368,4 +376,8 @@ export type Extension = {
         instance?: () => object;
     };
     report?: ReportSection;
+    /**
+     * checks it contributes to the launch-readiness audit, each id already in `CHECKS`
+     */
+    auditChecks?: import("./audit.js").AuditContribution;
 };

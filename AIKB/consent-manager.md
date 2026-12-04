@@ -19,7 +19,7 @@ Not here, and core's: the keys' places and defaults (`consent: null`, `embeds: n
 
 ## Depends on
 
-`fs-extra`; `./consent.js`, `./consent-client.js`, `./consent-gate.js`, `./embed.js`, `./consent-ui.js`, `./consent-record.js` and `./utils.js` (`servedPathFor`), all leaves. The steps get `writeRoot` and `loadMinifier` in `StepContext`, the report `stackForRecord` in `ReportContext`. From core, through the helpers' context (`HelperContext`, `lib/extensions.js`), never as imports: `config`, `logger`, `askedBy`, `lookupPage`, the asset manifest (`assets`), this extension's instance state, and `provided.imageMarkup`, which the images extension provides (`lib/responsive-images.js`).
+`fs-extra`; `./consent.js`, `./consent-client.js`, `./consent-gate.js`, `./embed.js`, `./consent-ui.js`, `./consent-record.js`, `./consent-audit.js` (`consentAuditChecks`, its `auditChecks` slot, since move 2) and `./utils.js` (`servedPathFor`), all leaves. The steps get `writeRoot` and `loadMinifier` in `StepContext`, the report `stackForRecord` in `ReportContext`. From core, through the helpers' context (`HelperContext`, `lib/extensions.js`), never as imports: `config`, `logger`, `askedBy`, `lookupPage`, the asset manifest (`assets`), this extension's instance state, and `provided.imageMarkup`, which the images extension provides (`lib/responsive-images.js`).
 
 ## Depended on by
 

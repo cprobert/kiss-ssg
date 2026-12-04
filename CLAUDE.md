@@ -65,6 +65,7 @@ Detailed per-module notes live in `AIKB/` — read the relevant doc before chang
 | Consent gating markup + wiring check                | `lib/consent-gate.js`        | `AIKB/consent-gate.md`        |
 | Click-to-load embeds (`{{embed}}`)                  | `lib/embed.js`               | `AIKB/embed.md`               |
 | Consent history viewer (`consentRecord`)            | `lib/consent-record.js`      | `AIKB/consent-record.md`      |
+| Consent's audit checks (a contribution)             | `lib/consent-audit.js`       | `AIKB/consent-audit.md`       |
 | Built-in Handlebars helpers                         | `lib/handlebars-helpers.js`  | `AIKB/handlebars-helpers.md`  |
 | Site's own helpers (auto-registered)                | `lib/site-helpers.js`        | `AIKB/site-helpers.md`        |
 | Partials / layouts registration                     | `lib/partials.js`            | `AIKB/partials.md`            |

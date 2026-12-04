@@ -20,6 +20,7 @@ What an extension is, as built. `planning/plans/2026-12-02-extension-contract.md
 | `steps`       | `{ name, stage: 'finalise' \| 'verify', run(state, context) }[]`                      | `lib/build-finish.js`, at the settle, in `SETTLE_ORDER`                                                                     |
 | `state`       | `{ build?(), instance?() }`                                                           | `lib/build-state.js`: `state.build.extensions[name]` (reset each build), `state.extensions[name]` (kept)                    |
 | `report`      | `{ key, collect(state, context) }`                                                    | `lib/build-finish.js`'s `reportInputs`, at every assembly of the report; collect only                                       |
+| `auditChecks` | `{ ids, run(audited, context, report) }`, each id already in `CHECKS`                 | the audit step, through `auditContributions()`, after the audit's own checks; findings sorted into their `CHECKS` place     |
 
 The rules every extension keeps:
 
@@ -45,6 +46,7 @@ Reserved to Phase 5, not specified: **commands** (`kiss-ssg <name>`), **agent li
 - `registerExtensionHelpers(hbs, context)`: builds every extension's `provides` once, then registers every extension's helpers in `HELPER_ORDER`. `registerHandlebarsHelpers` calls it after `env`. `context` is a `HelperContext`: `{ config, logger, askedBy, lookupPage, assets, images?, extensions? }`. Each extension's `helpers(hbs, context)` returns its helpers by name and receives the context plus `state` (its own instance state, from `extensions`, or a fresh one for a caller with no build state) and `provided` (every capability any extension provides). Images provides `imageMarkup`, which `{{image}}` and `{{embed}}`'s poster both call.
 - `collectReportSection(key, state, { stackForRecord })` → the raw value of the report key an extension fills (its `report: { key, collect }` slot). `lib/build-finish.js`'s `reportInputs` calls it at that key's place. Throws `no extension fills report.<key>` for a key none fills.
 - `extensionSteps()` → every extension's settle steps.
+- `auditContributions()` → every extension's `auditChecks`, which `lib/build-finish.js`'s audit step passes to `auditBuild` as `contributions`. The consent extension's is the one today.
 - `freshExtensionBuildState()` / `freshExtensionInstanceState()` → `{ [name]: state }`: the two state homes, for `state.build.extensions` (reset with the build) and `state.extensions` (kept for the instance).
 - Typedefs: `Extension`, `ConfigKey`, `ConfigTools`, `ExtensionStep`, `PageFact`, `StepContext`, `ReportSection`, `ReportContext`, `ImageDeps`, `HelperContext`, `ExtensionHelperContext`.
 
