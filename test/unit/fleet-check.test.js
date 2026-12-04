@@ -416,6 +416,8 @@ describe('reachOf', () => {
       encoded: 5,
       packages: 1,
       consent: true,
+      redirects: 0,
+      cacheHeaders: 0,
     })
     expect(reachWords(reach)).toContain('{{image}} (12 variant(s), 5 encoded)')
   })
@@ -439,6 +441,25 @@ describe('reachOf', () => {
     ).toBe(1)
   })
 
+  it('reads the redirects and cache-header files from the reports', () => {
+    const reach = reachOf(
+      [
+        {
+          pages: [{}],
+          redirects: { rules: [{ from: '/a/', to: '/b/' }], files: [] },
+          cacheHeaders: { files: ['cache-headers.json', '_headers'] },
+        },
+        { pages: [{}], redirects: null, cacheHeaders: null },
+      ],
+      '',
+    )
+    expect(reach.redirects).toBe(1)
+    expect(reach.cacheHeaders).toBe(2)
+    expect(reachWords(reach)).toBe(
+      '2 page(s); redirects (1 rule(s)), cache headers (2 file(s))',
+    )
+  })
+
   it('reaches nothing when nothing ran', () => {
     expect(reachOf([{ pages: [] }], '')).toEqual({
       pages: 0,
@@ -447,9 +468,11 @@ describe('reachOf', () => {
       encoded: 0,
       packages: 0,
       consent: false,
+      redirects: 0,
+      cacheHeaders: 0,
     })
     expect(reachWords(reachOf([{ pages: [{}] }], ''))).toBe(
-      '1 page(s); none of purge, {{image}}, packages, consent',
+      '1 page(s); none of purge, {{image}}, packages, consent, redirects, cache headers',
     )
   })
 })
@@ -1095,7 +1118,7 @@ describe('summaryLines', () => {
       '- Site source: git clone --local, master at 1a2b3c4.',
     )
     expect(text).toContain(
-      '- Reached: base 20 page(s); purge (1 stylesheet(s)), {{image}} (34 variant(s), all from the cache: no encode); branch 0 page(s); none of purge, {{image}}, packages, consent. The two sides reached different features: DIFFERS.',
+      '- Reached: base 20 page(s); purge (1 stylesheet(s)), {{image}} (34 variant(s), all from the cache: no encode); branch 0 page(s); none of purge, {{image}}, packages, consent, redirects, cache headers. The two sides reached different features: DIFFERS.',
     )
     expect(text.split('\n')[0]).toMatch(/: DIFFERS\.$/)
   })

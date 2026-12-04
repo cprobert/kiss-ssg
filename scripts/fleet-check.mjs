@@ -39,7 +39,7 @@
 //
 // Each verdict says what each side reached: its page count, and the Phase 4
 // features the run went through (purge, `{{image}}`, learning packages,
-// consent), read from the reports and the check's log, never declared. A
+// consent, redirects, cache headers), read from the reports and the check's log, never declared. A
 // site that reaches none of the changed code is identical without being
 // evidence. With --sites, every site in the list runs in turn (in
 // <out>/<name>), and a last block holds one verdict line per site.
@@ -695,8 +695,8 @@ export function resolveSites(sites, root, only = null) {
 /**
  * What one side's run went through, read from what it produced: the pages it
  * reported, and the Phase 4 features (purge, from the check's log, since the
- * report carries no purge section; `{{image}}`, learning packages and consent,
- * from the reports). A fleet check that reaches none of the code a branch
+ * report carries no purge section; `{{image}}`, learning packages, consent,
+ * redirects and cache headers, from the reports). A fleet check that reaches none of the code a branch
  * changed is identical without being evidence of it.
  *
  * @param {any[]} reports
@@ -708,6 +708,8 @@ export function reachOf(reports = [], checkLog = '') {
   let encoded = 0
   let packages = 0
   let consent = false
+  let redirects = 0
+  let cacheHeaders = 0
   for (const report of reports) {
     pages += Array.isArray(report?.pages) ? report.pages.length : 0
     images += report?.images ? Number(report.images.requested) || 0 : 0
@@ -717,6 +719,15 @@ export function reachOf(reports = [], checkLog = '') {
     encoded += report?.images ? Number(report.images.encoded) || 0 : 0
     packages += Array.isArray(report?.packages) ? report.packages.length : 0
     consent ||= Boolean(report?.consent)
+    // The host adapters: the alias rules every redirects format renders, and
+    // the cache-header files written. Security headers are written into those
+    // files and have no report section of their own.
+    redirects += Array.isArray(report?.redirects?.rules)
+      ? report.redirects.rules.length
+      : 0
+    cacheHeaders += Array.isArray(report?.cacheHeaders?.files)
+      ? report.cacheHeaders.files.length
+      : 0
   }
   // The colour codes taken out first: kiss's logger colours the line even
   // under NO_COLOR (`\x1b[90mPurged …`, seen in a1k9training's check log), and
@@ -724,7 +735,16 @@ export function reachOf(reports = [], checkLog = '') {
   // eslint-disable-next-line no-control-regex
   const plain = checkLog.replace(/\x1b\[[0-9;]*m/g, '')
   const purge = (plain.match(/^\s*Purged \S.*: [\d.]+ KB → /gm) ?? []).length
-  return { pages, purge, images, encoded, packages, consent }
+  return {
+    pages,
+    purge,
+    images,
+    encoded,
+    packages,
+    consent,
+    redirects,
+    cacheHeaders,
+  }
 }
 
 /**
@@ -755,8 +775,12 @@ export function reachWords(reach) {
       : null,
     reach.packages > 0 ? `packages (${reach.packages})` : null,
     reach.consent ? 'consent' : null,
+    reach.redirects > 0 ? `redirects (${reach.redirects} rule(s))` : null,
+    reach.cacheHeaders > 0
+      ? `cache headers (${reach.cacheHeaders} file(s))`
+      : null,
   ].filter(Boolean)
-  return `${reach.pages} page(s); ${parts.length > 0 ? parts.join(', ') : 'none of purge, {{image}}, packages, consent'}`
+  return `${reach.pages} page(s); ${parts.length > 0 ? parts.join(', ') : 'none of purge, {{image}}, packages, consent, redirects, cache headers'}`
 }
 
 /**
