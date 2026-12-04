@@ -1,8 +1,103 @@
 import { describe, it, expect } from 'vitest'
 import {
+  CACHE_HEADER_FORMATS,
+  CACHE_HEADER_FORMAT_NAMES,
+  HOSTS,
+  HOST_FORMATS,
+  HOST_NO_CACHE_HEADERS,
+  REDIRECT_FORMATS,
+  SECURITY_HEADER_FORMATS,
   resolveCacheHeaderFormats,
   resolveRedirectFormats,
 } from '../../lib/host-adapters.js'
+import {
+  renderFirebaseRedirects,
+  renderHtaccessRedirects,
+  renderRedirects,
+  renderVercelRedirects,
+} from '../../lib/redirects.js'
+
+// Every table the config, the writers and the audit read, as it was when the
+// tables were literals (the contract plan's move 3, slice 3a). Reshaping them
+// into one adapter per host must reproduce each value, key order included,
+// because a table's key order is the order a config message names them in.
+describe('the host tables', () => {
+  it('are what the literal tables were', () => {
+    expect(HOST_FORMATS).toEqual({
+      netlify: { file: '_redirects', render: renderRedirects },
+      firebase: {
+        file: 'redirects.firebase.json',
+        render: renderFirebaseRedirects,
+      },
+      vercel: { file: 'redirects.vercel.json', render: renderVercelRedirects },
+      htaccess: {
+        file: 'redirects.htaccess',
+        render: renderHtaccessRedirects,
+      },
+    })
+    expect(Object.keys(HOST_FORMATS)).toEqual([
+      'netlify',
+      'firebase',
+      'vercel',
+      'htaccess',
+    ])
+    expect(CACHE_HEADER_FORMATS).toEqual({
+      netlify: { file: '_headers', kind: 'headers-file' },
+      cloudflare: { file: '_headers', kind: 'headers-file' },
+      firebase: { file: 'cache-headers.firebase.json', kind: 'firebase' },
+    })
+    expect(Object.keys(CACHE_HEADER_FORMATS)).toEqual([
+      'netlify',
+      'cloudflare',
+      'firebase',
+    ])
+    expect(SECURITY_HEADER_FORMATS).toEqual({
+      netlify: { file: '_headers', kind: 'headers-file' },
+      cloudflare: { file: '_headers', kind: 'headers-file' },
+      firebase: { file: 'security-headers.firebase.json', kind: 'firebase' },
+    })
+    expect(HOSTS).toEqual({
+      netlify: { redirects: 'netlify', cacheHeaders: 'netlify' },
+      cloudflare: { redirects: 'netlify', cacheHeaders: 'cloudflare' },
+      firebase: { redirects: 'firebase', cacheHeaders: 'firebase' },
+      vercel: { redirects: 'vercel', cacheHeaders: null },
+      'github-pages': { redirects: 'none', cacheHeaders: 'none' },
+    })
+    expect(Object.keys(HOSTS)).toEqual([
+      'netlify',
+      'cloudflare',
+      'firebase',
+      'vercel',
+      'github-pages',
+    ])
+    expect([...HOST_NO_CACHE_HEADERS]).toEqual(['vercel'])
+    expect(REDIRECT_FORMATS).toEqual([
+      'netlify',
+      'firebase',
+      'vercel',
+      'htaccess',
+      'none',
+    ])
+    expect(CACHE_HEADER_FORMAT_NAMES).toEqual([
+      'netlify',
+      'cloudflare',
+      'firebase',
+      'none',
+    ])
+  })
+
+  it('are frozen', () => {
+    for (const table of [
+      HOST_FORMATS,
+      CACHE_HEADER_FORMATS,
+      SECURITY_HEADER_FORMATS,
+      HOSTS,
+      REDIRECT_FORMATS,
+      CACHE_HEADER_FORMAT_NAMES,
+    ])
+      expect(Object.isFrozen(table)).toBe(true)
+  })
+})
 
 describe('resolveRedirectFormats', () => {
   it('treats an unset format as no host encoding at all', () => {

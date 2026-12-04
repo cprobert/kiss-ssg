@@ -32,78 +32,64 @@ export function resolveRedirectFormats(format: any): (string | Function)[];
  * @returns {Array<string|Function>}
  */
 export function resolveCacheHeaderFormats(format: any): Array<string | Function>;
-export const HOST_FORMATS: Readonly<{
-    netlify: {
-        file: string;
-        render: typeof renderRedirects;
-    };
-    firebase: {
-        file: string;
-        render: typeof renderFirebaseRedirects;
-    };
-    vercel: {
-        file: string;
-        render: typeof renderVercelRedirects;
-    };
-    htaccess: {
-        file: string;
-        render: typeof renderHtaccessRedirects;
-    };
-}>;
-export const CACHE_HEADER_FORMATS: Readonly<{
-    netlify: {
-        file: string;
-        kind: string;
-    };
-    cloudflare: {
-        file: string;
-        kind: string;
-    };
-    firebase: {
-        file: string;
-        kind: string;
-    };
-}>;
+/**
+ * The redirect formats, each with the file it writes beside `redirects.json`
+ * and its renderer. `'none'` has no row on purpose: the writer reads a missing
+ * row as "no host file", so it writes the IR alone.
+ */
+export const HOST_FORMATS: Readonly<Record<string, {
+    file: string;
+    render: (rules: import("./redirects.js").RedirectRule[]) => string;
+}>>;
+/** The cache-header formats, each with the file it writes and how. */
+export const CACHE_HEADER_FORMATS: Readonly<Record<string, {
+    file: string;
+    kind: "headers-file" | "firebase";
+}>>;
+/** The hosts with no cache-header encoding yet (`vercel`). */
 export const HOST_NO_CACHE_HEADERS: Set<string>;
-export const SECURITY_HEADER_FORMATS: Readonly<{
-    netlify: {
-        file: string;
-        kind: string;
-    };
-    cloudflare: {
-        file: string;
-        kind: string;
-    };
-    firebase: {
-        file: string;
-        kind: string;
-    };
-}>;
+/** The hosts with no security-header encoding yet (`vercel`). */
+export const HOST_NO_SECURITY_HEADERS: Set<string>;
+/** The security headers' encoding per host that has one. */
+export const SECURITY_HEADER_FORMATS: Readonly<Record<string, {
+    file: string;
+    kind: "headers-file" | "firebase";
+}>>;
 export const REDIRECT_FORMATS: readonly string[];
 export const CACHE_HEADER_FORMAT_NAMES: readonly string[];
 export const HOSTS: Readonly<{
-    netlify: {
-        redirects: string;
-        cacheHeaders: string;
-    };
-    cloudflare: {
-        redirects: string;
-        cacheHeaders: string;
-    };
-    firebase: {
-        redirects: string;
-        cacheHeaders: string;
-    };
-    vercel: {
-        redirects: string;
+    [k: string]: {
+        redirects: any;
         cacheHeaders: any;
     };
-    'github-pages': {
-        redirects: string;
-        cacheHeaders: string;
-    };
 }>;
-import { renderRedirects } from './redirects.js';
-import { renderFirebaseRedirects } from './redirects.js';
-import { renderVercelRedirects } from './redirects.js';
-import { renderHtaccessRedirects } from './redirects.js';
+/**
+ * How one host, or one format that is not a host, encodes each concern.
+ *
+ * A concern is an object when kiss writes it, with the format name the report
+ * and the config's messages use (an adapter may reuse another's encoding:
+ * Cloudflare Pages reads Netlify's `_redirects`, so its redirects report
+ * `'netlify'`). It is `'none'` when the host cannot be configured at all (a
+ * fact, and silent), `null` when kiss has no encoding for it there yet (the
+ * writer warns), and absent on an adapter that is not a host.
+ */
+export type HostAdapter = {
+    /**
+     * whether `config.host` accepts this name
+     */
+    host: boolean;
+    redirects?: {
+        format: string;
+        file?: string;
+        render?: (rules: import("./redirects.js").RedirectRule[]) => string;
+    } | "none" | null;
+    cacheHeaders?: {
+        format: string;
+        file?: string;
+        kind?: "headers-file" | "firebase";
+    } | "none" | null;
+    securityHeaders?: {
+        file: string;
+        kind: "headers-file" | "firebase";
+    } | "none" | null;
+};
