@@ -1,7 +1,7 @@
 ---
 branch: refactor/consent-embeds-extension
 base: main
-status: open
+status: closed
 opened: 2026-12-03
 scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-consent/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, README.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json
 ---
@@ -212,3 +212,81 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/14-
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-12-04: Consent and embeds become built-in extensions
+
+_A Claude Code session is supervised collaboration: Claude generates, the human directs and judges. The session's quality is set by how actively the human supervised it. This reflection reads that supervision, as CPD for both._
+
+**What we shipped:** PR #113, 2.21.2. `lib/consent-manager.js` (new) holds consent and `{{embed}}` as one built-in extension: two config keys, seven helpers, a page check, two settle steps, two state homes and a report `collect`. `{{image}}` moved into `lib/responsive-images.js`, which `provides` `imageMarkup` to the embed poster. Packages, images and consent collect their report sections through a new slot. `lib/extensions.js` gained `HELPER_ORDER`, `provides`, `pageChecks`, `report` and array `config`. Key commits: `5b7c897` (pins first), `4722d76` (report slot), `1f36e48` (helpers), `d265f98` (consent's remainder), `51c9d75` (the advisor's gaps), `b44c440` (bump).
+
+## Reflect — what the session was
+
+**Framed well, and more planned than the Intent's "between" predicted.** The open settled six choices with the operator:
+
+- the full scope;
+- example 14 as consent's evidence, since no fleet site sets `config.consent`;
+- here, not a worktree;
+- patch;
+- Codex at the first slice and at the close;
+- design first, then an adversarial critique.
+
+The critique (0 blockers, 3 majors, 7 minors) moved the design before any code: collect-only reports, the image index kept in core, and a `pageChecks` slot. Later, it moved only once. Slice 3 was re-cut when the measured helper order put `{{image}}` between `consentScript` and `embed`, so the helpers moved together. The pins written before the move (`5b7c897`) are what showed it. That is the planned shape working: the design was checked against measurements, not re-planned.
+
+## Evaluate — how the human supervised the AI
+
+**Pushback & steering: strong, with reasons on the record.** The operator went against my recommendation once, on the Codex stop rule. They asked to act on any P1/P2 until a round has none, and gave the reason in their own words: "Code quality is more important than time or tokens". They kept every offered decision only after reading it:
+
+- the image index in core;
+- `NOT_OURS` copied, not imported;
+- the cache headers reading `clientName`.
+
+**Verification & ownership: the operator's own eyes came back.** Pulse 1's look was the fourth advisor look in a row across branches. The pulse named that streak and gave the next look to the operator. They looked twice on their phone, at example 14's banner and then before and after Accept all: "Looked: it's right". This is the first branch in a while where the eyeball criterion was met by a person, not by a stand-in.
+
+**Where supervision was intended versus where it happened.** The operator handed over the run ("I'm keen to finish phase 4. Do what you need to"), and I ran slices 3 and 4 with a pulse after each. Pulse 3 declared "ready to close", and that was wrong. `lib/consent-manager.js` was added in slice 3 with no `test/unit/` sibling, and `/branch-pulse` Step 3 says a new module gets `/test-coverage-check`. Neither pulse 2 nor pulse 3 ran it. What caught it was the operator's own extra checkpoint: "Ask the advisor what it thinks of where we landed". Without that question, the close's coverage gate would have stopped the ritual cold. The operator's instinct to add one more independent read before wrapping up was the supervision that held. My own pulse did not.
+
+**Iteration discipline: good cadence, uneven checks.** There were four pulses across four slices. Each ran the fleet or example 14, and each read CI on the draft PR. The fleet ran at every engine slice, not only at the end. But my local checks were a subset. Pulse 1 skipped `budgets`, and CI failed on all four legs for `coreLines`. My doc greps also searched the names I remembered, not the names the diff deleted. `AIKB/handlebars-helpers.md` still named `writeConsentClient` in `build-finish.js` until the close's docs sweep.
+
+**Harness leverage: high.** The session used:
+
+- a fresh-context critique of the contract;
+- Codex in four rounds on the whole branch, plus one on the close's range, all clean;
+- a draft PR from pulse 1, so CI ran on Linux and the Node floor at every slice;
+- the advisor at the operator's request;
+- a fresh-context check of the changelog. It marked the `{{scormBridge}}` sentence false: that helper was already the extension's on `main` (`git show main:lib/learning-packages.js`, line 235). This is the third branch where this check caught a sentence wider than the code.
+
+**Competency level: Active supervisor.** The operator framed the work before code, stated reasons when overriding, looked at the artefact themselves, and added the checkpoint that found the blocker. It falls short of Agentic engineering lead because the review stop rule and the closing check were reactive asks, not structure set at the open. They worked, but they worked because the operator remembered to ask.
+
+## Feedback — recommendations for next session
+
+- **Claude: run `/test-coverage-check` at the pulse after any slice that adds a `lib/` module.** It is already `/branch-pulse` Step 3, and I skipped it twice. A `ready to close` on a branch with a new module needs this check's output in the pulse entry, or it is not a decision.
+- **Process: add `/test-coverage-check --gate` to `/branch-pulse` Step 6's "close's finders" list.** That list runs the docs sweep, corpse scan and budgets "so the close confirms what this pulse found"; the coverage gate is the one close stop it leaves out. Add it beside `budgets.mjs --check`.
+- **Claude: run `npm run gates` before pushing a slice, not a subset.** `budgets` failed CI on all four legs at pulse 1 because my local run left it out. The whole battery takes about five minutes; a red CI round costs a pulse.
+- **Claude: derive the doc grep from the diff, not from memory.** Before a commit that moves code, list the identifiers the diff removes (`git diff -U0 <base> -- lib | grep '^-'` on functions and exports) and grep each across `AIKB/`. A grep of three remembered names missed `writeConsentClient`.
+- **Operator: keep the "ask the advisor before wrapping up" checkpoint.** It found the one blocker every pulse had passed. It is cheapest just before `/branch-close`, when nothing is pending.
+- **Operator: settle the Phase 4 exit question before the next `/branch-open`.** Do sitemap, `llms.txt`, feed, robots and the dev server count as feature modules? It decides whether Phase 4 is three branches from done or seven.
+
+## Verdict — did we achieve the objective?
+
+**Met.** Consent, embeds, `{{image}}` and three report sections are behind the contract, and nothing a site sees changed.
+
+- [x] **Design first:** drafted (`fc028aa`), critiqued by a fresh-context agent (0/3/7), revised (`43df409`), findings logged in the Amendment.
+- [x] **Consent is an extension, as amended.** Only `audit.js` (out of scope), the leaves and `consent-manager.js` import consent modules. `kiss-page.js` reaches the check through `pageChecks`.
+- [x] **Embeds and `{{image}}`, as amended.** `config.js` and `handlebars-helpers.js` import no `embed.js` or `images.js`. `build-state.js` keeps `createImageIndex` (Amendment 1).
+- [x] **Report slot, as amended (collect-only).** The report JSON is unchanged: the fleet's whole reports were equal.
+- [x] **Settle order unchanged:** `test/unit/extensions.test.js` and `build-finish.test.js` pass.
+- [x] **Fleet identical:** all 10 sites at `efac0dc`. Three reach the moved code: a1k9training (`{{image}}` 447 and an embed poster), k9-solutions (`{{image}}` 36) and packages-site (96 packages). The other seven are named as reaching none of it.
+- [x] **Example 14:** identical at `efac0dc`, 20 files and the whole report. `consent-banners.json` is covered by integration tests, because the example sets no `endpoint`.
+- [x] **Operator's own look:** looked, twice, on the operator's word.
+- [x] **Independent review:** Codex rounds 1–4 on the branch diff and a fifth on `4a7897a..HEAD`, all with no P1/P2. The operator's stop rule is met.
+- [x] **Gates green:** `npm run gates` exit 0 at the close; CI green at `a49fafe`.
+  - The "docs in the same commits" half slipped. Four doc lines were fixed after their slices: the `consent-manager.js` header, `AIKB/responsive-images.md` and `AIKB/learning-packages.md` by the advisor's read, and `AIKB/handlebars-helpers.md` by the close's sweep.
+
+**Measurable impact:** two more of Phase 4's three feature moves are behind one interface. `lib/handlebars-helpers.js`, `lib/config.js`, `lib/build-finish.js` and `lib/kiss-page.js` import no consent, embed or image-markup module. The next step, writing the contract down, has a "Built as" note to start from instead of the draft.
+
+**Open, none of it this branch's:**
+
+- the Phase 4 exit question;
+- Dependabot #18, before `/kiss-publish`;
+- PR #112's Copilot threads and whether its symlink test runs on Ubuntu;
+- the `run-dev.test.js` flake on ubuntu floor, recorded and not investigated;
+- the roadmap's "its section of the build report" wording, for the contract write-up.
