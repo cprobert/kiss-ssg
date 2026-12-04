@@ -1057,3 +1057,112 @@ unchanged, then fills the defaults as today. The schema object sits beside its r
 the same way: the three keys and model schemas call one function, `validateSync` or `validate`,
 in `lib/validation.js`. `lib/extensions.js` does not change in this slice, and
 `test/unit/extensions.test.js` needs no `ConfigKey.schema` test.
+
+### 2026-12-04: the audit becomes an extension, and features contribute checks (move 2)
+
+**The operator's scope (2026-12-04):** Phase 5 gives the audit its own package
+(`@kiss-ssg/audit`), so by the exit settled that day the audit is a feature, reachable only
+through the contract. So move 2 is wider than "audit checks as contributions": the audit itself
+moves behind the contract, and a feature contributes its own checks to it, consent's eight
+first. The public `CHECKS` order does not move.
+
+#### What a site can see of the audit (measured 2026-12-04, `lib/audit.js`, 1853 lines)
+
+- **`CHECKS`**: 41 ids, frozen, in a public order. `config.audit.ignore`, the report's `check`
+  field and the summary lines use them, and `CONTRIBUTING.md` says a new id is appended, never
+  slotted in. Findings are sorted by their index in `CHECKS` before the report gets them
+  (`auditBuild`), so who ran a check does not decide where its findings sit.
+- **The `audit` and `thirdParty` report keys**, in that order, with `packages` between them and
+  `consent` after (`lib/build-finish.js`'s `reportInputs`). The `Audit: <n> pages, …` log line
+  and the per-check lines under it.
+- **`config.audit`**: `{ check, ignore, privacyPage }` or a boolean, resolved by `resolveAudit`
+  in `lib/config.js`, which checks each `ignore` id against `CHECKS`.
+- **Public types**: `CheckId` (from `CHECKS`) in `types/config.d.ts` and `types/build-report.d.ts`.
+
+#### Core's reaches into the audit today (grep of `lib/`, 2026-12-04)
+
+| Importer              | What it reaches                                                                     | Where it goes                                        |
+| --------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `lib/config.js`       | `CHECKS`, for `resolveAudit`                                                        | the audit extension's `config` slot                  |
+| `lib/kiss-page.js`    | `extractPageFacts`, on every written page                                           | a `pageFacts` entry, always wanted                   |
+| `lib/build-finish.js` | `auditBuild` (the step), `thirdPartyOrigins`                                        | the extension's `steps` and `report` slots           |
+| `lib/audit.js`        | `consent.js` (`ADS_CMP_SIGNATURES`, `TRACKER_ORIGINS`, `matchesHost`, `scriptKind`) | the consent extension, with the checks that use them |
+
+And one reach the other way: `lib/consent-manager.js` reads the audit's per-page facts
+(`page.audit.consent`, `page.audit.html`) for the banner registry and its report.
+
+#### The design
+
+**A new extension file, `lib/launch-audit.js`, name `audit`.** `lib/audit.js` stays the work,
+as `lib/css-purge.js` is purge's. The extension declares:
+
+- `config`: `{ key: 'audit', resolve: resolveAudit }`. `resolveAudit` and its `CHECKS` check
+  move out of `lib/config.js`; `DEFAULT_AUDIT` and the key's place stay core's, as every other
+  key's default does. Its messages are pinned word for word first.
+- `pageFacts`: one entry, `audit`, wanted on every HTML page, whose `extract` is
+  `extractPageFacts`. The facts move from `page.audit` to `page.facts.audit`, with every reader
+  following (below).
+- `steps`: `audit`, `verify`, the body of today's `runAudit` from `lib/build-finish.js`. What
+  it reads of core arrives in `StepContext`: `stackForRecord` and `writeRoot` already, plus
+  `idSlugMismatch` (page identity's) and `auditContributions` (the registry's, below).
+- `report`: the slot becomes a list, as `config` did, and the audit fills two keys, `audit` and
+  `thirdParty`. Core keeps both keys' places in `reportInputs`.
+
+**Page facts split by owner.** `extractConsent` (what a page carries of the consent manager)
+moves to the consent extension as its own `pageFacts` entry, `consent`, wanted on every HTML
+page. So the consent extension reads `page.facts.consent`, not the audit's facts, and the audit
+reads consent's fact only through the contributed checks. `page.audit.html`, which consent
+reads to find the HTML pages, becomes a test of the output path the consent side makes itself.
+
+**A contributed check: the `auditChecks` slot.** `{ ids, run(audited, context, report) }`:
+
+- `ids` are the check ids it runs, each already in `CHECKS`. A test holds the registry to it:
+  every contributed id is in `CHECKS`, no id is run by two owners, and the audit's own checks
+  plus every contribution cover `CHECKS` exactly.
+- `run` receives the audited pages (each with its `buildTo` and its `page.facts`), a context
+  (`siteUrl`, the resolved config, and the audit's shared helpers that a contribution needs:
+  `thirdPartyTest`), and the audit's `report` function, which already drops an ignored id.
+- The audit step asks `context.auditContributions()` for them and runs each after its own
+  checks. Findings are sorted by `CHECKS` index afterwards, as now, so nothing a site sees moves.
+- `lib/extensions.js` exposes `auditContributions()` and hands it in through `StepContext`,
+  because `lib/launch-audit.js`, as an extension file, may not import the registry.
+
+**Consent contributes its eight checks.** `checkConsent` and the helpers only it uses move to a
+new leaf beside the consent modules, `lib/consent-audit.js`, which the consent extension
+declares as `auditChecks: { ids: [the eight consent ids], run }`. `lib/audit.js` then imports
+nothing from `lib/consent.js`. `thirdPartyOrigins`, `extractOrigins` and `thirdPartyTest` stay
+in `lib/audit.js`: the `thirdParty` report and the non-consent checks read them too.
+
+**What stays where it is, and why.** The image checks (`image-oversized`,
+`image-location-metadata`, `img-not-responsive`) read `lib/image-header.js`, which is not the
+images extension, and `host-unset` reads the two host writers' results through `state`; both
+stay the audit's own checks. Moving them is not needed for the exit, and `host-unset` is
+revisited at move 3 when the host writers move.
+
+#### Slices
+
+1. **Pins first**: `resolveAudit`'s messages word for word; one integration build of a consent
+   fixture whose whole `report.audit`, `report.thirdParty` and `report.consent` are pinned, and
+   the `Audit:` log line. All pass on the base.
+2. **Page facts through the contract**: the `audit` and `consent` page facts, `page.audit` to
+   `page.facts.audit`, every reader following (`consent-manager.js`, `build-finish.js`,
+   `kiss-page.js`, `rebuild.js`).
+3. **The audit extension**: `lib/launch-audit.js` with its config, step and report slots; the
+   report slot as a list; `lib/config.js`, `lib/kiss-page.js` and `lib/build-finish.js` import
+   nothing from `lib/audit.js`.
+4. **Consent contributes**: the `auditChecks` slot, `lib/consent-audit.js`, and `lib/audit.js`
+   free of `lib/consent.js`.
+5. **The written contract** gains the two slots and the reaches list the exit test needs.
+
+Each slice: the pins green, `npm test`, Codex at slice 3, and the fleet at slices 3 and 4 (the
+`Reached:` line names no audit reach, so the evidence is whole reports equal, which the fleet
+already compares).
+
+#### Open for the critique
+
+- Whether `page.facts.audit` for every HTML page changes when facts are extracted (today
+  `describeOutput` extracts them unconditionally; `pageFacts` extracts only what `wants` asks).
+- Whether the report slot as a list breaks `collectReportSection`'s one-owner-per-key rule.
+- Whether moving `extractConsent` out of `extractPageFacts` changes anything the non-consent
+  checks read from `facts.consent`.
+- The name `lib/launch-audit.js` beside `lib/audit.js`.

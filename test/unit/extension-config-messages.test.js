@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { resolveConfig } from '../../lib/config.js'
+import { CHECKS } from '../../lib/audit.js'
 
 // Every sentence the three shape-only extension config keys refuse a value
 // with, word for word, through resolveConfig, the path a site's `new Kiss()`
@@ -97,6 +98,24 @@ const CASES = [
   [
     { assets: { images: { quality: { webp: 0 } } } },
     'config.assets.images.quality.webp must be a whole number from 1 to 100 (received 0)',
+  ],
+  // config.audit (lib/config.js's resolveAudit; moving behind the contract
+  // with the audit, move 2)
+  [
+    { audit: 'yes' },
+    'config.audit must be true, false or an object like { check, ignore } (received "yes")',
+  ],
+  [
+    { audit: { ignore: 'title-missing' } },
+    'config.audit.ignore must be an array of check ids (received "title-missing")',
+  ],
+  [
+    { audit: { ignore: ['title-missin'] } },
+    `config.audit.ignore: "title-missin" is not a check — valid ids are ${CHECKS.join(', ')}`,
+  ],
+  [
+    { audit: { privacyPage: '' } },
+    'config.audit.privacyPage must be a page id (a non-empty string) or null (received "")',
   ],
 ]
 
