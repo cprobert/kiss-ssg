@@ -1215,7 +1215,12 @@ path. So that choice is withdrawn. What is built is this:
 - **Known reach kept in core:** `lib/build-report.js`'s `FILE_CHECKS` and `VALUE_CHECKS` sets
   name audit check ids, for the report's path mapping. Recorded for Phase 5.
 - **The fleet cannot show the contributed checks:** no fleet site sets `config.consent`. Their
-  evidence is the audit pin, the unit tests and example 14.
+  evidence is the audit pin, the unit tests and example 14. _Corrected at pulse 3 (2026-12-04),
+  measured:_ the fleet does reach them. `consent-missing` fires when `config.consent` is null,
+  which is every fleet site, and six sites' check logs carry `consent-` lines, equal in count on
+  both sides (swan-love 1, metacarpus 1, learna-kiss 153, oxford-medical 460, diploma-msc 1450,
+  medulla 2294), with whole reports equal on all ten. The checks that need a consent config
+  (`consent-ungated` and the rest) have example 14 and the pin as their evidence.
 
 Also moving, from the critique's list: `test/unit/build-finish.test.js` (imports `runAudit`),
 `test/unit/extensions.test.js:148` (`no extension fills report.audit`), `esm.test.js`'s

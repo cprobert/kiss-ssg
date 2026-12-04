@@ -3,7 +3,7 @@ branch: feat/finish-phase-4
 base: main
 status: open
 opened: 2026-12-04
-scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**, src/**, plugins/kiss-ssg/skills/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, README.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, .claude/skills/branch-pulse/**
+scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**, src/**, plugins/kiss-ssg/skills/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, README.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, .claude/skills/branch-pulse/**, CONTRIBUTING.md
 ---
 
 # Session — 2026-12-04: Finish Phase 4
@@ -65,6 +65,9 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**,
 
 - **2026-12-04, slice 0: the `ws` floor reaches the sites (the operator's choice).** All ten fleet sites lock `ws` 8.21.3 to 8.22.1 through `livereload`'s `^8.4.3`, so PR #107's lockfile bump alone would have fixed this repository and no site. kiss now declares `ws ^8.23.1` itself (`0476cc7`), and `runtimeDeps` is re-recorded from 21 to 22 (`c6c830b`). Measured on k9-solutions' lockfile with a packed tarball: from `main`, `ws` stays 8.21.3 and npm audit flags it; from the branch, it resolves to 8.23.1 with 0 vulnerabilities.
 - **2026-12-04, scope widened to `.claude/skills/branch-pulse/**`.** The fleet tool's `Reached:` line learns redirects and cache headers, and the pulse skill's fleet paragraph lists the features that line names, so it moves with it.
+- **2026-12-04, move 2 widened: the audit itself becomes an extension (the operator's choice).** Phase 5 gives the audit its own package, so by the exit the audit is a feature reachable only through the contract, not only the consent checks inside it. The criterion "audit checks are contributions" is met by more than it names: `lib/launch-audit.js` holds the audit's config, per-page read, step and two report sections, and consent contributes its eight checks.
+- **2026-12-04, a third exception carried to Phase 5 (the operator's choice).** The audit's one per-page read still extracts the consent manager's markup, and the consent extension reads it off `page.audit`. Neither is an import; splitting the read would move consent's facts and add a second read per page. The roadmap's exit names it (`fd8306d`), so the exit-test criterion reads "bar the three exceptions".
+- **2026-12-04, scope widened to `CONTRIBUTING.md`.** Its audit-check checklist names where a check is decided, which move 2 changed for a contributed check.
 
 ## Pulse log
 
