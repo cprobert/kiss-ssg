@@ -30,22 +30,22 @@ It writes no markup and runs nothing in a browser. The gated tags are `lib/conse
   - `'none'` for a `necessary` service, or a Google service under `google.mode: 'advanced'`;
   - `'embed'` for a service with an `embed`;
   - `'script'` otherwise.
-- **`scriptKind(type, language)` → `'classic'|'module'|null`.** How a browser runs a `<script>` with those attributes, as Chromium 156 measured it (`AIKB/upstream.md`). The gate, the wiring check and the audit's inline-script reading all call it, so a type one of them lets through cannot be caught by another.
+- **`scriptKind(type, language)` → `'classic'|'module'|null`**, re-exported from `lib/web-scripts.js` (moved there at move 2, 2026-12-04, with `matchesHost`, `TRACKER_ORIGINS` and `ADS_CMP_SIGNATURES`, so the audit imports no consent module). How a browser runs a `<script>` with those attributes, as Chromium 156 measured it (`AIKB/upstream.md`). The gate, the wiring check and the audit's inline-script reading all call it, so a type one of them lets through cannot be caught by another.
 - **`clientConfig(resolved, { bannerHash })`** → the object `{{consentHead}}` inlines. It carries no URL: the policy link and the logo are in the banner's markup, and the `logoUrl`/`policyUrl` it once carried were read by nothing in the client (removed 2026-11-03). It carries only what the client acts on: the version, the cookie settings, categories, every service with its first-party cookie and storage names (a `necessary` one too: `has()` and `when()` answer for it, it is never refused so its names are never deleted, and a refused service declaring the same name keeps it), the Google block with its computed defaults, the endpoint, the position and two strings.
 - **`consentReport({ consent, pages, real, gatedPages })`** → the report's `consent` key, or `null` without a consent manager.
-- **`originOf(url)`** and **`matchesHost(url, list)`** → URL helpers for the audit.
+- **`originOf(url)`**, and **`matchesHost(url, list)`** re-exported from `lib/web-scripts.js` → URL helpers.
 - **Frozen tables:**
   - `CATEGORY_NAMES`, `CONSENT_TYPES`;
   - `PRESETS` (gtm, gtag, youtube, vimeo, google-maps, instagram, soundcloud; soundcloud's origins measured 2026-11-04, nothing stored logged out);
   - `STORAGE_KINDS` (a storage item's `kind`, as the cookie table names it);
-  - `TRACKER_ORIGINS`, `ADS_CMP_SIGNATURES`;
+  - `TRACKER_ORIGINS`, `ADS_CMP_SIGNATURES`, re-exported from `lib/web-scripts.js`;
   - the `DEFAULT_*` blocks.
 - **`presetService(name)`** → `ConsentService | null`, a preset resolved alone (below).
 - **Typedefs:** `KissConsent`, `KissConsentInput`, `ConsentService`, `ConsentEmbed`, `ConsentStored`, `BuildConsent`, `PageConsentFacts`.
 
 ## Depends on
 
-`node:crypto` (sha256), nothing in `lib/`.
+`node:crypto` (sha256); `./web-scripts.js`, a leaf, for the four names it re-exports.
 
 ## Depended on by
 

@@ -73,7 +73,9 @@ describe('the public type closure', () => {
     return [...seen].sort()
   }
 
-  it('is the entry and the seventeen declarations it reaches', () => {
+  // web-scripts.d.ts joined at move 2 (2026-12-04): consent.d.ts re-exports
+  // the four names moved to lib/web-scripts.js, so its declaration is reached.
+  it('is the entry and the eighteen declarations it reaches', () => {
     expect(closure()).toEqual([
       'aikb.d.ts',
       'audit.d.ts',
@@ -93,6 +95,7 @@ describe('the public type closure', () => {
       'redirects.d.ts',
       'robots.d.ts',
       'utils.d.ts',
+      'web-scripts.d.ts',
     ])
   })
 })

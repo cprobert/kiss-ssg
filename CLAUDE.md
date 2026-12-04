@@ -59,6 +59,7 @@ Detailed per-module notes live in `AIKB/` — read the relevant doc before chang
 | Logger                                              | `lib/logger.js`              | `AIKB/logger.md`              |
 | Config + folder derivation                          | `lib/config.js`              | `AIKB/config.md`              |
 | Consent config + decisions                          | `lib/consent.js`             | `AIKB/consent.md`             |
+| Scripts on the web (kinds, trackers; shared)        | `lib/web-scripts.js`         | `AIKB/web-scripts.md`         |
 | Consent default UI (banner, dialog, table)          | `lib/consent-ui.js`          | `AIKB/consent-ui.md`          |
 | Consent browser client (inlined)                    | `lib/consent-client.js`      | `AIKB/consent-client.md`      |
 | Consent gating markup + wiring check                | `lib/consent-gate.js`        | `AIKB/consent-gate.md`        |
