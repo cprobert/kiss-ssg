@@ -876,3 +876,164 @@ askedBy, lookupPage, assets, images?, extensions? }`. Consent copies `NOT_OURS` 
   - the `provides`, `helpers` and `report` slots in `test/unit/responsive-images.test.js`;
   - the cache-header pin for the client's name (`test/integration/consent.test.js`);
   - the external-logo pin.
+
+### 2026-12-04: the write-up and the validation interface (`feat/finish-phase-4`, move 1)
+
+The roadmap's exit, settled on 2026-12-04, leaves four moves: this write-up, audit checks as
+contributions, host adapters, and model schemas. This section designs the first. It also
+designs the one piece of the contract that does not exist yet: the validation interface that
+config and model schemas are to share. The audit and host-adapter moves get their own sections
+when they start.
+
+#### The write-up
+
+`AIKB/extensions.md` becomes the contract: each slot, its shape, the rules every extension
+keeps (leaf imports, two state homes, `SETTLE_ORDER`, `HELPER_ORDER`, the collect-only report),
+and the reserved slots named as Phase 5's (commands, agent lines, dependencies). It states only
+what `lib/` holds at the commit that writes it. A slot this branch adds joins the doc in the
+commit that lands its code, so the write-up lands first with the slots built so far, and grows
+with each move. This plan stays as the history and the reasoning, and the doc links to it.
+
+#### Facts the interface is designed from (read 2026-12-04)
+
+- **Standard Schema v1** (`standardschema.dev`, read through a fetch agent): a schema is any
+  object with a `~standard` property holding `version: 1`, `vendor`, and
+  `validate(value) → Result | Promise<Result>`. A failure is `{ issues }`, each issue a
+  `message` and an optional `path` of keys or `{ key }` objects. A success is `{ value }`, and
+  whether `value` is transformed (an object schema dropping keys it does not name, a default
+  filled in) is the library's choice, not the spec's. The spec's own advice for a consumer that
+  needs a synchronous answer is to throw when `validate` returns a Promise.
+- **Config resolves synchronously**, inside `new Kiss()`. Each resolver checks its own values
+  and throws a sentence naming the key (`config.packages.schemas must be true or false
+(received …)`, `lib/learning-packages.js`).
+- **Page options are checked by `(value) => string|null`** (`pageOptions`, `pageOptionProblem`),
+  run at registration. Learning packages' `package` option is the one user.
+- **Models resolve asynchronously**, in each registration's promise (`lib/page-registry.js`).
+  A failure is pushed to `state.failures.list` once per page; a bad item in a fan-out fails its
+  own page and nothing else.
+- **A folder model loses each record's file name.** `readModelsFromFolder`
+  (`lib/model-resolver.js`) maps the files to their parsed contents and returns the data alone,
+  so nothing after it can say which file a record came from.
+- **An extension file imports only leaf modules** (§2), so a function both core and an
+  extension call lives in a leaf module or is handed in.
+
+#### The interface
+
+One new leaf module, `lib/validation.js`, with one responsibility: run a Standard Schema and
+say what failed, in kiss's words.
+
+- `validate(schema, value)` → `{ value, issues }`, where `issues` is a list of
+  `{ message, path }` with `path` flattened to strings (`{ key }` segments read through), and
+  empty on success. It returns a Promise when the schema's `validate` does, and the value it
+  received when the result is a success.
+- `validateSync(schema, value, where)`: the same, for a caller that cannot wait. A Promise from
+  the schema throws `<where>: the schema validates asynchronously, and this is checked while
+new Kiss() runs`, the spec's own advice.
+- `isSchema(value)`: whether `value` carries `~standard` with `version: 1` and a `validate`
+  function, so an option can be checked for shape at registration.
+- `issueLine(where, issue)` → `<where>: <path joined with dots>: <message>`, or
+  `<where>: <message>` with no path: the one sentence shape every failure through the interface
+  takes.
+
+**Config through it, the smallest true set.** The roadmap's sentence ("checked through the same
+validation interface extensions use for config") holds once one extension's config and the
+model check call the same function. So the config slot gains one optional member,
+`ConfigKey.schema`: a Standard Schema that `resolveExtensionConfig` runs through
+`validateSync` before `resolve`, throwing the first issue's `issueLine`. Learning packages'
+`config.packages` moves its six checks into a kiss-written schema object (`vendor: 'kiss'`),
+with each message word for word as today. No other resolver changes: its throws stay where they
+are, and converting them is not this branch's work.
+
+**Model schemas through it.** Designed in full at their own section (move 4). What this
+interface fixes now:
+
+- the option is `schema` on `.page()` and `.pages()`, checked for shape by `isSchema` at
+  registration through `pageOptions`, as `package` is;
+- each record is validated after the model resolves and before the controller runs, so the
+  schema checks what the file holds, not what a controller made of it;
+- a failing record fails its own page with `issueLine(<the record's source>, issue)`, where the
+  source is the file (`blog/post-1.json`), the file and index for a one-file array
+  (`blog.json[3]`), or the URL and index; which means `readModelsFromFolder` must keep each
+  record's file.
+
+#### Two decisions for the operator
+
+1. **Check only, or pass on the schema's output.** Passing on the output gives a schema's
+   defaults and coercions to the template, and lets an object schema silently drop every field
+   it does not name. Recommended: check only, the record reaching the controller and the
+   template as written, so adding a schema never changes a page that passes it.
+2. **What the tests and the example validate with.** "No schema library becomes a dependency"
+   rules out a runtime dependency. Recommended: the suite uses hand-written Standard Schema
+   objects, so no library joins `devDependencies` either. The clean room installs a real library
+   (Zod or Valibot) in its own empty folder, which tests the interface against a library kiss
+   never saw.
+
+#### What moves with it
+
+- `AIKB/validation.md`, a `CLAUDE.md` table row and `test/unit/validation.test.js` for the new
+  module. The row grows `claudeMdBytes`, re-recorded in its own commit.
+- `lib/learning-packages.js`, `lib/extensions.js` (`ConfigKey.schema`) and
+  `test/unit/learning-packages.test.js`, whose message tests pin the six sentences.
+- `npm run types`.
+
+#### After the critique (a fresh-context agent, 2026-12-04, before any code)
+
+Two blockers, five majors and three minors. Both blockers were re-checked against `lib/` and
+hold. The operator decided the three choices the critique put open (2026-12-04, each the
+recommendation). What is built is this, where it differs from the draft above:
+
+- **B1: config throws the issue's message verbatim.** `issueLine`'s `<where>: <path>: <message>`
+  cannot produce today's sentences (`config.packages.format must be 'imscp' or 'scorm12' …`,
+  with no colon after the key). A kiss-written config schema's issue carries the whole
+  sentence, and `resolveExtensionConfig` throws it unchanged. `issueLine` is the model path's
+  shape only, and the draft's "one sentence shape every failure takes" is withdrawn.
+- **B2: `schema`'s shape is checked by core, at registration.** `pageOptionProblem` runs inside
+  `preparePage` (`lib/page-registry.js:247`), after the model and the controller, and once per
+  item of a fan-out. So `isSchema` runs in `registerPage` before the chain, beside the view
+  check, and fails the registration once. Model schemas are core, not an extension's option.
+- **M1: pin all six messages in full before moving them.** Only three are tested, one of them
+  in full; `dir`, `title` and `only` have no test. The pins are written first and pass on the
+  base.
+- **M2: a schema validates the supplied value, `undefined` meaning the default.** The resolver
+  checks the merged value today; the two agree only under that rule
+  (`test/unit/learning-packages.test.js:20` passes `dir: undefined`). The guard against a
+  string being spread stays in `resolve`, the one function every caller reaches, and the tests
+  that call `config.resolve` directly keep passing.
+- **M3, the operator's choice: the shape-only resolvers move, not packages alone.**
+  `config.packages`, `assets.purge` and `assets.images` become kiss-written schemas run through
+  the interface, every message verbatim and pinned in full first. Consent and embeds keep their
+  resolvers: they derive and merge, not only check. So the roadmap's sentence holds for every
+  extension key whose resolver only checks.
+- **M4: model-schema details, settled at move 4's own section.** That section must answer:
+  - a `.page()` over a folder or array model: is it checked per record or as a whole?
+  - the sources with no file: inline models, `undefined` models and auto-mapped `<view>.json`;
+  - `redactUrl` on any URL source;
+  - sources returned beside `data` rather than inside it, since `readModelsFromFolder`'s
+    `.filter(Boolean)` would misalign a parallel list;
+  - an index base matching the fan-out's `[item i]`, which counts from 1;
+  - `.pages()` with a non-array model, which skips its schema as it skips its pages today.
+- **M5: `schema` is taken out of the page options before `preparePage`.** The options are the
+  template context and are written beside each page in dev (`kiss-page.js:87,536-537`), so a
+  library schema object would reach the build folder.
+- **Minor: one async `validate`, plus a sync call for kiss's own schemas.** A config schema is
+  always kiss-written, so the sync helper throws on a Promise as a guard against kiss's own
+  mistake, not a site's.
+- **Minor: an index renders as `[0]`, a key as `.key`**, matching
+  `config.assets.pipeline[0].run`.
+- **Minor: watch the name clash.** `config.packages.schemas` (the SCORM schema files) is
+  unrelated to the page `schema` option; the docs say so where both appear.
+- **Decision 1, the operator's choice: check only.** The record reaches the controller and the
+  template as written. A schema fails a bad record and changes nothing else.
+- **Decision 2, the operator's choice: one devDependency, plus hand-written schemas.** One
+  integration test validates through a real library kiss did not write, on every pull request;
+  the budgets count only runtime dependencies. Hand-written schemas cover the edge cases (a
+  Promise result, both path segment shapes). The clean room still installs its own library.
+- **Also moving:** `test/unit/config.test.js`'s config-message tests, `test/unit/extensions.test.js`
+  for `ConfigKey.schema`, `AIKB/learning-packages.md`, `AIKB/purge.md`,
+  `AIKB/responsive-images.md`, and the `coreLines` re-record for the new module, in its own
+  commit; `lib/validation.js` joins `test/integration/esm.test.js`'s first-import list.
+
+Slice order for this move: (1) pins for every config message the three resolvers throw,
+passing on the base; (2) `lib/validation.js` with its tests, doc and table row; (3)
+`ConfigKey.schema` and the three resolvers converted; (4) the write-up of `AIKB/extensions.md`
+as built.
