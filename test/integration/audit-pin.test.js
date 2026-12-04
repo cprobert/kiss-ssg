@@ -59,4 +59,46 @@ describe('the audit, as a site sees it', () => {
       auditLine: lines.find((line) => line.startsWith('Audit:')) ?? null,
     }).toEqual(EXPECTED)
   })
+
+  // A page written as JSON is not HTML, and the per-page checks that read no
+  // markup still run over it: today every written page gets the audit's facts.
+  it('still runs id-slug-mismatch over a page written as JSON', async () => {
+    site = await makeSite({ 'src/pages/data.hbs': '{"ok": true}' })
+    kiss = new Kiss({ folders: site.folders, logger: silentLogger })
+    kiss.page({ view: 'data.hbs', ext: 'json', slug: '-feed', id: '-feed' })
+    kiss.generate()
+    await kiss.complete()
+    expect(
+      kiss
+        .report()
+        .audit.findings.filter((f) => f.check === 'id-slug-mismatch'),
+    ).toEqual([
+      {
+        check: 'id-slug-mismatch',
+        page: `${site.build.replace(/\\/g, '/')}/feed.json`,
+        detail: `id '-feed' ends in the slug as given; the page was written as 'feed'`,
+      },
+    ])
+  })
+
+  // With the audit turned off, the report still carries the third-party
+  // origins and the consent record: they are read from the same page facts,
+  // not from the audit's run.
+  it('keeps thirdParty and consent with audit: false', async () => {
+    site = await makeSite(AUDIT_PIN_FILES)
+    kiss = new Kiss({
+      folders: site.folders,
+      ...AUDIT_PIN_CONFIG,
+      audit: false,
+      logger: silentLogger,
+    })
+    for (const view of ['index.hbs', 'cookies.hbs', 'privacy.hbs', 'blog.hbs'])
+      kiss.page({ view })
+    kiss.generate()
+    await kiss.complete()
+    const sections = pinnedSections(kiss, site.build)
+    expect(sections.audit).toBeNull()
+    expect(sections.thirdParty).toEqual(EXPECTED.thirdParty)
+    expect(sections.consent).toEqual(EXPECTED.consent)
+  })
 })
