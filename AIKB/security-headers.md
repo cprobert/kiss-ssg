@@ -16,16 +16,15 @@ A light, opt-in set of security headers, in the encoding the site's host reads: 
 - `securityHeaders(siteNames)` → `{ headers, skipped }`: the baseline less what the site already sets.
 - `renderSecurityBlock(headers)` → kiss's `_headers` block: one `/*` rule between the markers.
 - `renderFirebaseSecurityHeaders(headers)` → `{ headers: [{ source: '**', headers: [{ key, value }] }] }`, a fragment to merge into `firebase.json`.
-- `writeSecurityHeaders({ config, root, outputs })` → `{ status, headers, skipped, files, formats, unset, uncovered }`. `status: 'none'` and nothing written when `securityHeaders` is off.
-- The `SecurityHeadersWriteResult` typedef.
+  The writer (`writeSecurityHeaders`) is `lib/host-writers.js`' and the per-host table (`SECURITY_HEADER_FORMATS`) is `lib/host-adapters.js`', since the contract plan's move 3 (`AIKB/host-writers.md`, `AIKB/host-adapters.md`).
 
 ## Depends on
 
-`fs-extra`, `node:path`, and `./cache-headers.js` for `mergeHeadersFile`, which takes a block's markers so the two blocks share one merge.
+Nothing: every function here is pure. The writer merges this block into `_headers` with `lib/cache-headers.js`' `mergeHeadersFile`, which takes a block's markers so the two blocks share one merge.
 
 ## Depended on by
 
-`lib/build-finish.js` `writeHostCacheHeaders`, which runs it straight after the cache-header write, in the same latched run (`build.runs.cacheHeaders`, reset by a replay's `resetBuild`), so a rebuild resets both together. A write failure is pushed onto `failures.list` as `<security-headers>` and fails the build. `lib/config.js` declares and checks the key.
+`lib/host-writers.js`, whose `writeSecurityHeaders` `lib/build-finish.js` `writeHostCacheHeaders` runs straight after the cache-header write, in the same latched run (`build.runs.cacheHeaders`, reset by a replay's `resetBuild`), so a rebuild resets both together. A write failure is pushed onto `failures.list` as `<security-headers>` and fails the build. `lib/config.js` declares and checks the key.
 
 ## Non-obvious behavior
 
@@ -33,5 +32,5 @@ A light, opt-in set of security headers, in the encoding the site's host reads: 
 - **It runs after the cache headers and merges into whatever `_headers` is there** — the site's copied file, the cache block, or both — replacing only its own block. It claims the file in the output registry only when it created it: a file the cache writer or the asset copy made stays theirs, so no collision is reported for a merge that lost nothing. The cache writer merges the same way, replacing only its own block, so neither writer drops the other's block, nor one another `Kiss` instance left in a shared folder (Codex review, 2026-11-06). The security block still comes last, after the cache block.
 - **The site's own headers win, for any path, in `_headers` only.** A header the site's `_headers` sets anywhere — `/*` or a narrower path such as `/private/*` — is left out of kiss's `/*` block: the host combines matching rules, so kiss's value would join the site's narrower one and could override it (Codex review, 2026-11-06). Two values of one header are worse than either. The Firebase fragment and `security-headers.json` always carry the full baseline, because Firebase never reads `_headers`: suppressing a header there because `_headers` set it would leave a Firebase deploy without it. Lines inside any `# kiss-ssg:` block are ignored, so a block an earlier build left (under `cleanBuild: false`) is not mistaken for the site's.
 - **`security-headers.json` is written whenever the feature is on**, always with the full baseline, even when every header was left to the site (no `_headers` block is then written).
-- **Turned off, it warns about what an earlier build left, and never deletes it.** Every run ends with `staleHeaders` (`lib/cache-headers.js`): under `cleanBuild: false` an earlier build's security block and files stay live, so the build names them. Deleting them was tried and dropped: another `Kiss` instance sharing the folder writes the same names. A block is also named when the host no longer reads `_headers`, or the site now sets all four itself.
+- **Turned off, it warns about what an earlier build left, and never deletes it.** Every run ends with `staleHeaders` (`lib/host-writers.js`): under `cleanBuild: false` an earlier build's security block and files stay live, so the build names them. Deleting them was tried and dropped: another `Kiss` instance sharing the folder writes the same names. A block is also named when the host no longer reads `_headers`, or the site now sets all four itself.
 - **Firebase replaces HSTS on its own `*.web.app` subdomains**; only a custom domain serves the fragment's value. The build says so whenever it writes the fragment.

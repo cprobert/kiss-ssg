@@ -1,0 +1,28 @@
+# host-writers.js
+
+## Responsibility
+
+The host files a build writes: redirects, cache headers and security headers. It is the one host module that touches the disk. The encodings it writes are `lib/redirects.js`', `lib/cache-headers.js`' and `lib/security-headers.js`', which file each format writes is `lib/host-adapters.js`', and the rules for redirects come from `lib/aliases.js`. The writers moved here unchanged from the three concern modules in the contract plan's move 3 (2026-12-04); each concern's doc keeps the account of what it writes and why (`AIKB/redirects.md`, `AIKB/cache-headers.md`, `AIKB/security-headers.md`).
+
+## Public interface
+
+- `writeRedirects(stack, { config, logger, outputs, overwrite })` → `{ status: 'none' | 'skipped' | 'written', rules, files, formats, unset }`. `none` means no page has an alias: **nothing is written**, not even an empty IR. `files` is every path written, `redirects.json` first; `formats` is the list of names that ran, `'custom'` for each writer function — a machine-readable report should not carry a source-code detail — and `[]` when only the IR was written. `unset` is the upgrade flag: aliases exist, no host file was emitted, and the site never chose. `overwrite: false` protects each target independently, so an existing `_redirects` a project keeps in `src/assets/` survives while the IR beside it is still written. It warns once per dropped alias (`describeDroppedAlias`, `lib/aliases.js`).
+- `normaliseWriterOutput(returned, buildDir)` → a custom redirect writer's return value as `[{ file, contents }]`, with `file` resolved under the build folder. A writer returning nothing writes nothing. An absolute path, or one climbing out with `..`, **throws**: a redirect writer is site code running in a build, and "write any file on this machine" is not the capability it asked for.
+- `hashedFiles({ manifest, consentClient, images, root })` → the `/`-rooted, sorted paths of every hashed file that is on disk under `root`. The input is `assetManifest.toObject()` filtered to `isHashable(name) && name !== output`, plus the consent client, plus `images`: `{{image}}`'s variants (`img/hero-960.<hash>.avif`), which are content-named whatever `assets.hash` says and stay out of the manifest, so `lib/build-finish.js` hands them over from the image index. A variant whose encode failed is not on disk and is dropped like any other. An entry not on disk under `root` is dropped: that is a copy whose target is outside the build folder, which no host serves from here. A path with whitespace in it is dropped too, because it would write two lines.
+- `staleHeaders({ root, markers, files, written, outputs })` → the build-relative names of kiss's output in the folder that this run did not write: `_headers` when it holds the marked block, and each named generated file nothing claimed this build. It deletes nothing. `writeCacheHeaders` and `writeSecurityHeaders` return it as `stale`, and `lib/build-finish.js` warns. Under `cleanBuild: false` an earlier build's block stays live after its feature is turned off; but several `Kiss` instances can share one folder, each with its own output registry, so another instance's output looks the same, and deleting it would silently drop its headers (Codex adversarial reviews, 2026-11-06).
+- `writeCacheHeaders({ config, root, manifest, consentClient, images, outputs })` → `{ status, rules, files, formats, unset, merged, lookalikes, uncovered, stale }`. `status: 'none'` (nothing written) when no file is hashed. `unset` is true when hashed files exist and neither `host` nor `cacheHeaders.format` was set. `uncovered` lists the hosts with no encoding yet (`HOST_NO_CACHE_HEADERS`). A writer function receives `(rules, { buildDir, config })` and returns `[{ file, contents }]`, resolved under the build folder by a private `normaliseCacheWriterOutput`; an absolute path or one climbing out throws. It stays a function of its own rather than sharing the redirect writer's: the two resolve paths differently (`path.resolve` here, a string join there) and say different sentences.
+- `writeSecurityHeaders({ config, root, outputs })` → `{ status, headers, skipped, files, formats, unset, uncovered, stale }`. `status: 'none'` and nothing written when `securityHeaders` is off.
+- The `RedirectWriteResult`, `CacheHeadersWriteResult` and `SecurityHeadersWriteResult` typedefs.
+
+## Depends on
+
+`fs-extra`, `node:path`, `./asset-manifest.js` (`isHashable`), `./utils.js` (`posixPath`), `./aliases.js` (`collectAliases`, `describeDroppedAlias`, `droppedAliasPage`), the three concern modules for their encodings and markers, and `./host-adapters.js` for the tables and the two resolvers.
+
+## Depended on by
+
+`lib/build-finish.js`: `writeRedirects` from `writeAliasRedirects(state)`, the `redirects` step of `SETTLE_STEPS`, and `writeCacheHeaders` then `writeSecurityHeaders` from `writeHostCacheHeaders(state)`, the `cacheHeaders` step, in one latched run (`build.runs.cacheHeaders`). A write that rejects fails the build (`<redirects>`, `<cache-headers>`, `<security-headers>`).
+
+## Non-obvious behavior
+
+- **The only module of the five that writes.** `lib/redirects.js`, `lib/cache-headers.js`, `lib/security-headers.js` and `lib/host-adapters.js` are pure, so the security review's table names this one module for host files and a custom writer's output (`.claude/skills/secrets-scan/SKILL.md`).
+- **A `_headers` file is merged into, never replaced.** The cache writer appends its block to whatever is there (the site's own file, or another `Kiss` instance's security block under `cleanBuild: false`), and claims the file only when nothing else did; the security writer runs after it in the same step and merges its own block beside it.

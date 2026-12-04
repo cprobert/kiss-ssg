@@ -46,14 +46,14 @@ writers' config and a reported path come from `lib/staging.js` (`writeRoot`, `wr
 - `SETTLE_STEPS`: the settle sequence, an array of `{ name, stage, run }` that `complete()` walks in order, each step's reasons written beside its entry. The order is `purge`, `images`, `redirects`, `bannerRegistry`, `consentClient`, `cacheHeaders`, `integrity`, `packages`, `links`, `audit`; the stage is `finalise`, or `verify` for `integrity`, `links` and `audit` (`test/unit/build-finish.test.js` holds the names to that order). Each `run(state)` is one of the functions above, an extension's step wrapped to receive `STEP_CONTEXT` (`purge`, `images`, `bannerRegistry`, `consentClient`, `packages`, `audit`), or, for `links`, a wrapper that passes `quiet: Boolean(state.watch.inFlight)`, so a watch rebuild's settle logs no scan lines; the audit step is quiet the same way by its own reading of `inFlight`. The steps share no skip rule: each keeps its own latch and its own guards. A step that returns no promise (`integrity`, `links`, `audit`) is not awaited.
 
 Three are named apart from what they wrap because the plain name is a function this module
-imports: `checkLinks` (`lib/links.js`), `writeRedirects` (`lib/redirects.js`) and
+imports: `checkLinks` (`lib/links.js`), `writeRedirects` (`lib/host-writers.js`) and
 `redirectFindings` (`lib/aliases.js`).
 
 ## Depends on
 
 `fs-extra`, `./utils.js`, `./build-report.js` (`buildReport`, `auditLines`, `packageSize`), `./links.js`,
-`./kiss-page.js` (`loadMinifier`), `./cache-headers.js` (`writeCacheHeaders`), `./security-headers.js` (`writeSecurityHeaders`),
-`./integrity.js` (`checkIntegrity`), `./redirects.js` (`writeRedirects`),
+`./kiss-page.js` (`loadMinifier`), `./host-writers.js` (`writeRedirects`, `writeCacheHeaders`, `writeSecurityHeaders`),
+`./integrity.js` (`checkIntegrity`),
 `./aliases.js` (`collectAliases`, `droppedAliasPage`, `redirectFindings`), core since the contract plan's move 3,
 `./check.js` (`readReportsFile`), `./page-registry.js` (`stackForRecord`, `idSlugMismatch`),
 `./staging.js` (`writeRoot`, `writeConfig`, `toReportedPath`), `./aikb.js` (`buildSiteMap`,

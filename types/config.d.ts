@@ -365,32 +365,8 @@ export const DEFAULT_MARKDOWN_COPIES: Readonly<{
 export const DEFAULT_REDIRECTS: Readonly<{
     format: any;
 }>;
-export const REDIRECT_FORMATS: readonly string[];
 export const DEFAULT_CACHE_HEADERS: Readonly<{
     format: any;
-}>;
-export const CACHE_HEADER_FORMAT_NAMES: readonly string[];
-export const HOSTS: Readonly<{
-    netlify: {
-        redirects: string;
-        cacheHeaders: string;
-    };
-    cloudflare: {
-        redirects: string;
-        cacheHeaders: string;
-    };
-    firebase: {
-        redirects: string;
-        cacheHeaders: string;
-    };
-    vercel: {
-        redirects: string;
-        cacheHeaders: any;
-    };
-    'github-pages': {
-        redirects: string;
-        cacheHeaders: string;
-    };
 }>;
 export const DEFAULT_PACKAGES: Readonly<{
     format: "imscp";

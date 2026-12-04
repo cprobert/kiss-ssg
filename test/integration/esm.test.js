@@ -88,11 +88,10 @@ describe('package entry', () => {
 describe('module entry order', () => {
   const lib = path.resolve(import.meta.dirname, '../../lib')
   for (const name of [
-    // A cycle until the redirects writer leaves for the hosting writers (the
-    // contract plan's move 3, slice 3): each side reads the other only at
-    // call time.
-    'aliases.js',
-    'redirects.js',
+    // The host modules, which import one another: the writers read the
+    // adapters, the adapters read the encodings (the contract plan's move 3).
+    'host-writers.js',
+    'host-adapters.js',
     'validation.js',
     'learning-packages.js',
     'purge.js',

@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Cache headers for the files kiss content-hashed: say, in the encoding the site's host reads, that each one can be cached for a year (`public, max-age=31536000, immutable`). Pure functions plus one writer (`writeCacheHeaders`), the shape of `lib/redirects.js`. The module holds no state, knows nothing about `Kiss`, and decides nothing about when it runs: `lib/build-finish.js` `writeHostCacheHeaders` does that.
+Cache headers for the files kiss content-hashed: say, in the encoding the site's host reads, that each one can be cached for a year (`public, max-age=31536000, immutable`). Pure functions, the shape of `lib/redirects.js`; the writer is `lib/host-writers.js`' `writeCacheHeaders` (`AIKB/host-writers.md`). The module holds no state, knows nothing about `Kiss`, and decides nothing about when it runs: `lib/build-finish.js` `writeHostCacheHeaders` does that.
 
 **Only hashed files, and never HTML.** A hashed file's bytes are its name, so a year is simply true for it. An unhashed file's right lifetime is the owner's decision: a photograph replaced under its old name would stay stale for a year. That is what the fleet's hand-written rules got wrong on two sites (measured, `planning/research/2026-11-04-static-site-performance.md` § Measured). HTML gets no rule on any host, because a page answers at several URLs (`/about`, `/about.html`, `/courses/index.html`) and a rule written for one misses the others. Netlify's own HTML default (`max-age=0, must-revalidate`) is already right.
 
@@ -13,28 +13,25 @@ Cache headers for the files kiss content-hashed: say, in the encoding the site's
 - `IMMUTABLE` — the one `Cache-Control` value written.
 - `CONSENT_HASH_LENGTH` — `10`, the hex characters in `kiss-consent.<hash>.js` (`lib/consent-client.js`).
 - `BLOCK_START` / `BLOCK_END` — the two marker lines around kiss's block in `_headers`.
-- `hashedFiles({ manifest, consentClient, images, root })` → the `/`-rooted, sorted paths of every hashed file that is on disk under `root`. The input is `assetManifest.toObject()` filtered to `isHashable(name) && name !== output`, plus the consent client, plus `images`: `{{image}}`'s variants (`img/hero-960.<hash>.avif`), which are content-named whatever `assets.hash` says and stay out of the manifest, so `lib/build-finish.js` hands them over from the image index. A variant whose encode failed is not on disk and is dropped like any other. `writeCacheHeaders` takes the same `images` and passes it through. The Firebase pattern (`FIREBASE_HASHED`) matches kiss's hash shape before `.css`, `.js`, `.avif`, `.webp`, `.jpg` and `.png`, so a variant is `immutable` there too, and an unhashed `photo.deadbeef.jpg` is now a lookalike the build warns about. An entry not on disk under `root` is dropped: that is a copy whose target is outside the build folder, which no host serves from here. A path with whitespace in it is dropped too, because it would write two lines.
 - `cacheHeaderRules(files)` → `[{ path, headers: { 'Cache-Control': IMMUTABLE } }]`.
 - `renderCacheHeadersJson(rules)` → the list, pretty-printed and newline-terminated.
 - `renderHeadersBlock(rules)` → kiss's block for a `_headers` file (Netlify, Cloudflare Pages), between the markers.
 - `mergeHeadersFile(existing, block, markers?)` → the site's file with the block appended. A block an earlier build left is replaced, never repeated. `existing` of `null` returns the block alone. `markers` defaults to the cache block's; the security headers pass their own.
 - `removeHeadersBlock(existing, markers?)` → the file with kiss's block, and the blank line before it, taken out: the inverse of `mergeHeadersFile`, which uses it.
-- `staleHeaders({ root, markers, files, written, outputs })` → the build-relative names of kiss's output in the folder that this run did not write: `_headers` when it holds the marked block, and each named generated file nothing claimed this build. It deletes nothing. `writeCacheHeaders` and `writeSecurityHeaders` return it as `stale`, and `lib/build-finish.js` warns. Under `cleanBuild: false` an earlier build's block stays live after its feature is turned off; but several `Kiss` instances can share one folder, each with its own output registry, so another instance's output looks the same, and deleting it would silently drop its headers (Codex adversarial reviews, 2026-11-06).
-- `renderFirebaseCacheHeaders({ consent })` → a fragment to merge into `firebase.json`: `{ headers: [{ regex, headers: [{ key, value }] }] }`, one pattern for kiss's hash shape (`.<8 hex>.css|js`) and one for the consent client.
+- `renderFirebaseCacheHeaders({ consent })` → a fragment to merge into `firebase.json`: `{ headers: [{ regex, headers: [{ key, value }] }] }`, one pattern for kiss's hash shape (`.<8 hex>.css|js`) and one for the consent client. The pattern (`FIREBASE_HASHED`) matches kiss's hash shape before `.css`, `.js`, `.avif`, `.webp`, `.jpg` and `.png`, so an `{{image}}` variant is `immutable` there too, and an unhashed `photo.deadbeef.jpg` is a lookalike the build warns about.
 - `firebaseLookalikes(built, hashed)` → the files in the build the hash pattern matches that kiss did not hash.
-- `CACHE_HEADER_FORMATS` — `netlify` and `cloudflare` (both `_headers`), `firebase` (`cache-headers.firebase.json`). The single table of which formats exist; `lib/config.js` derives its accepted names from it.
-- `resolveCacheHeaderFormats(format)` → the formats to run: `'none'` dropped, a bare name or function as a list of one, `netlify` and `cloudflare` together writing `_headers` once.
-- `writeCacheHeaders({ config, root, manifest, consentClient, outputs })` → `{ status, rules, files, formats, unset, merged, lookalikes, uncovered }`. `status: 'none'` (nothing written) when no file is hashed. `unset` is true when hashed files exist and neither `host` nor `cacheHeaders.format` was set. `uncovered` lists the hosts with no encoding yet (`vercel`). A writer function receives `(rules, { buildDir, config })` and returns `[{ file, contents }]`, resolved under the build folder; an absolute path or one climbing out throws.
-- The `CacheHeaderRule` and `CacheHeadersWriteResult` typedefs.
+- The `CacheHeaderRule` typedef.
+
+The writer (`writeCacheHeaders`, `hashedFiles`, `staleHeaders`) is `lib/host-writers.js`' and the format table (`CACHE_HEADER_FORMATS`, `resolveCacheHeaderFormats`) is `lib/host-adapters.js`', since the contract plan's move 3 (`AIKB/host-writers.md`, `AIKB/host-adapters.md`).
 
 ## Depends on
 
-`fs-extra`, `node:path`, `./asset-manifest.js` (`HASH_LENGTH`, `isHashable`), `./utils.js` (`posixPath`).
+`./asset-manifest.js` (`HASH_LENGTH`). Nothing else: every function here is pure.
 
 ## Depended on by
 
-- `lib/build-finish.js` `writeHostCacheHeaders`, the `cacheHeaders` step of `SETTLE_STEPS` in `complete()`'s settle path, after the consent client and before the integrity check and the packages. It is latched on `build.runs.cacheHeaders` and reset per build by a replay's `resetBuild`. Its result becomes `report().cacheHeaders`, appended after `consent` (`AIKB/build-report.md`).
-- `lib/config.js`: `CACHE_HEADER_FORMATS`, for `CACHE_HEADER_FORMAT_NAMES` and the format check.
+- `lib/host-writers.js`, which writes these encodings: `writeHostCacheHeaders` in `lib/build-finish.js` runs it as the `cacheHeaders` step of `SETTLE_STEPS` in `complete()`'s settle path, after the consent client and before the integrity check and the packages. It is latched on `build.runs.cacheHeaders` and reset per build by a replay's `resetBuild`. Its result becomes `report().cacheHeaders`, appended after `consent` (`AIKB/build-report.md`).
+- `lib/security-headers.js`' writer, through `mergeHeadersFile`.
 - `lib/kiss.js` re-exports `renderCacheHeadersJson`, `renderHeadersBlock` and `renderFirebaseCacheHeaders`, so a custom writer composes an encoding rather than reimplementing one: the redirect renderers' reason (`AIKB/redirects.md`).
 
 ## Non-obvious behavior

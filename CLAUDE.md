@@ -101,6 +101,8 @@ Detailed per-module notes live in `AIKB/` — read the relevant doc before chang
 | Redirects (`aliases` → `_redirects`)                | `lib/redirects.js`           | `AIKB/redirects.md`           |
 | Cache headers for hashed files                      | `lib/cache-headers.js`       | `AIKB/cache-headers.md`       |
 | Security headers (opt-in, beside the cache headers) | `lib/security-headers.js`    | `AIKB/security-headers.md`    |
+| Host tables: hosts, formats, the file each writes   | `lib/host-adapters.js`       | `AIKB/host-adapters.md`       |
+| Host files written (redirects, cache, security)     | `lib/host-writers.js`        | `AIKB/host-writers.md`        |
 | Deterministic zip (learning packages)               | `lib/zip.js`                 | `AIKB/zip.md`                 |
 | Learning package manifest (IMS CP, SCORM)           | `lib/package-manifest.js`    | `AIKB/package-manifest.md`    |
 | Learning packages (`package`, the writer)           | `lib/packages.js`            | `AIKB/packages.md`            |
