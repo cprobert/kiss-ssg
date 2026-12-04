@@ -6,7 +6,7 @@ Remove the CSS no written page uses from the stylesheets a site names in `config
 
 ## Public interface
 
-- `resolvePurge(purge)` → `KissPurge | null`. `null`, `false` and absent purge nothing. An object needs a non-empty `files` list (the paths a template asks for; a leading `/` is dropped). `safelist` is strings and RegExps, default `[]`. `scripts` is a boolean, default `true`. Anything else throws, naming the key: the check is `PURGE_SCHEMA`, a kiss-written Standard Schema run through `lib/validation.js`'s `validateSync`, whose one sentence `resolvePurge` throws unchanged. `lib/purge.js`'s config slot calls it, reached from `lib/config.js` through `lib/extensions.js`, so a typo fails at `new Kiss()`.
+- `resolvePurge(purge)` → `KissPurge | null`. `null`, `false` and absent purge nothing. An object needs a non-empty `files` list (the paths a template asks for; a leading `/` is dropped). `safelist` is strings and RegExps, default `[]`. `scripts` is a boolean, default `true`. Anything else throws, naming the key: the check is `PURGE_SCHEMA`, a private kiss-written Standard Schema run through `lib/validation.js`'s `validateSync`, whose one sentence `resolvePurge` throws unchanged. `lib/purge.js`'s config slot calls it, reached from `lib/config.js` through `lib/extensions.js`, so a typo fails at `new Kiss()`.
 - `purgeCss(css, { html, scripts, safelist, reads })` → the purged CSS. It calls `new PurgeCSS().purge()` over:
   - the raw HTML and JS;
   - **one more content item, holding the pages' exact `class` attribute values** (`attributeClasses`, one per line, extension `kiss-classes`), read by an extractor that only splits lines.

@@ -10,10 +10,11 @@ Run a [Standard Schema](https://standardschema.dev) (v1) and say what failed: th
 - `throwFirst(issues)`: throws the first issue's message unchanged, as an `Error`; returns when there is none.
 - `isSchema(value)` → `boolean`: an object or function carrying `~standard` with `version: 1` and a `validate` function.
 - `validate(schema, value)` → `Promise<ValidationIssue[]>`: what the schema finds wrong, empty when the value passes. It waits for a schema that validates asynchronously.
-- `validateSync(schema, value, where)` → `ValidationIssue[]`: the same for a caller that cannot wait. A schema that answers with a Promise throws `<where>: its schema validates asynchronously, and it is checked while new Kiss() runs`.
+- `validateSync(schema, value, where)` → `ValidationIssue[]`: the same for a caller that cannot wait. A schema that answers with a native Promise throws `<where>: its schema validates asynchronously, and it is checked while new Kiss() runs` (the spec's own `instanceof Promise` test; a thenable that is not a Promise is read as a result).
 - `pathOf(path)` → `string`: an issue path as kiss writes one, `tags[0].name`. A segment is a key or `{ key }`; an index is `[n]`, any later key `.key`; empty for the value as a whole.
 - `issueLine(where, issue)` → `<where>: <path>: <message>`, or `<where>: <message>` with no path.
 - Typedef `ValidationIssue`: `{ message, path }`, `path` already written by `pathOf`.
+- Typedefs `StandardSchema`, `StandardResult` and `PathSegment`: as much of the Standard Schema v1 shape as kiss reads (`~standard.version`, `vendor`, `validate`; a result's `value` and `issues`; a path segment as a key or `{ key }`).
 
 ## Depends on
 
