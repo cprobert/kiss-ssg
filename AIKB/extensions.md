@@ -53,9 +53,9 @@ Closed by move 2: `lib/config.js`, `lib/kiss-page.js` and `lib/build-finish.js` 
 
 ## Public interface
 
-- `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, learningPackages, consent, audit]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/learning-packages.js`, `lib/consent-manager.js`, `lib/launch-audit.js`).
+- `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, hosting, learningPackages, consent, audit]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/hosting.js`, `lib/learning-packages.js`, `lib/consent-manager.js`, `lib/launch-audit.js`).
 - `outputFacts(html, outputPath)`: the one per-page read, from the one extension that fills the `outputFacts` slot (the audit's `extractPageFacts`); `lib/kiss-page.js` parks it on `page.audit` for every written output. Throws `no extension fills outputFacts` when none does. Settle order is `SETTLE_ORDER`'s and helper order is `HELPER_ORDER`'s, so this list's order decides only the order of the other per-slot loops.
-- An extension's config slot names the key by its path, dotted for a nested key (`'assets.purge'`); `resolveExtensionConfig` matches it as a string, and core still owns where the key sits and its default. The slot may be an array of keys: the consent extension resolves `consent` and `embeds`, the second from the first through `tools.resolved`, the config resolved so far.
+- An extension's config slot names the key by its path, dotted for a nested key (`'assets.purge'`); `resolveExtensionConfig` matches it as a string, and core still owns where the key sits and its default. The slot may be an array of keys: the consent extension resolves `consent` and `embeds`, the second from the first through `tools.resolved`, the config resolved so far, and the hosting extension resolves `host`, `redirects`, `cacheHeaders` and `securityHeaders`, the two blocks reading the resolved `host` the same way.
 - `SETTLE_ORDER`: every settle step's name, core's and each extension's, in the order `complete()` walks them. `lib/build-finish.js` builds `SETTLE_STEPS` from it.
 - `resolveExtensionConfig(key, supplied, { defaults?, withoutUndefined?, resolved? })`: the extension that owns `config.<key>` resolves it. Throws `no extension resolves config.<key>` for a key none owns.
 - `pageCheckProblem(output)` → `string|null`: the first problem any extension's `pageChecks` finds with a rendered HTML page's bytes, before anything is added to them. `lib/kiss-page.js` appends ` (<view>)` and fails the page, or warns in dev. The consent wiring is the one check.
@@ -71,7 +71,7 @@ Closed by move 2: `lib/config.js`, `lib/kiss-page.js` and `lib/build-finish.js` 
 
 ## Depends on
 
-`./purge.js`, `./responsive-images.js`, `./learning-packages.js`, `./consent-manager.js` and `./launch-audit.js`, the five extensions. Nothing else: the extension files are leaves, so this module is safe to import first from `config.js`, `build-state.js`, `build-finish.js`, `kiss-page.js`, `page-registry.js` and `handlebars-helpers.js`.
+`./purge.js`, `./responsive-images.js`, `./hosting.js`, `./learning-packages.js`, `./consent-manager.js` and `./launch-audit.js`, the six extensions. Nothing else: the extension files are leaves, so this module is safe to import first from `config.js`, `build-state.js`, `build-finish.js`, `kiss-page.js`, `page-registry.js` and `handlebars-helpers.js`.
 
 ## Depended on by
 

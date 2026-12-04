@@ -4,16 +4,6 @@
  */
 export function resolveFolders(userFolders?: KissFoldersInput): KissFolders;
 /**
- * A concern's formats as `host` implies them: one entry per host that has an
- * encoding, in the hosts' order. A host with none (`null` in `HOSTS`) adds
- * nothing; the writer names it.
- *
- * @param {KissHost[]} hosts
- * @param {'redirects'|'cacheHeaders'} concern
- * @returns {string[]}
- */
-export function formatsForHosts(hosts: KissHost[], concern: "redirects" | "cacheHeaders"): string[];
-/**
  * @param {*} markdownCopies the `markdownCopies` key as supplied, or an
  * already-resolved block; `undefined` when absent
  * @returns {KissMarkdownCopies}

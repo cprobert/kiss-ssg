@@ -50,6 +50,12 @@ const CASES = [
     { securityHeaders: 1 },
     'config.securityHeaders must be true or false (received 1)',
   ],
+  // `null` is a value given, not the default: refused, where `undefined`
+  // reads as `false`.
+  [
+    { securityHeaders: null },
+    'config.securityHeaders must be true or false (received null)',
+  ],
 ]
 
 describe('the hosting keys refuse a value', () => {
@@ -75,8 +81,48 @@ describe('with two bad keys, the same one is named', () => {
       { cacheHeaders: { format: 'y' }, securityHeaders: 'z' },
       `${CACHE} (received "y")`,
     ],
+    // Each side of where they throw: `host` before `audit` (both in the
+    // literal); `ids` and `fetch` before the formats; `securityHeaders`
+    // before `assets.minify`.
+    [{ host: 'x', audit: 'bad' }, `${HOST} (received "x")`],
+    [
+      { ids: 'x', redirects: { format: 'y' } },
+      `config.ids must be 'view' or 'path' (received "x")`,
+    ],
+    [
+      { fetch: { retries: -1 }, cacheHeaders: { format: 'y' } },
+      'config.fetch.retries must be a whole number of 0 or more: the extra attempts after a network error or a 5xx (the value given is not shown)',
+    ],
+    [
+      { securityHeaders: 'z', assets: { minify: 'x' } },
+      'config.securityHeaders must be true or false (received "z")',
+    ],
   ])('%j', (config, message) => {
     expect(thrown(config)).toBe(message)
+  })
+})
+
+// A block that is not an object is merged, not refused: no shape check
+// exists for it today, and the move adds none.
+describe('a redirects or cacheHeaders block that is not an object', () => {
+  it.each(['netlify', true, false])('%j merges with no format', (value) => {
+    const resolved = resolveConfig({ redirects: value, cacheHeaders: value })
+    expect(resolved.redirects.format).toBeNull()
+    expect(resolved.cacheHeaders.format).toBeNull()
+  })
+})
+
+describe('a format the site set', () => {
+  it('is kept as the same value, a list or a function', () => {
+    const list = ['netlify']
+    const writer = () => []
+    const resolved = resolveConfig({
+      host: 'firebase',
+      redirects: { format: list },
+      cacheHeaders: { format: writer },
+    })
+    expect(resolved.redirects.format).toBe(list)
+    expect(resolved.cacheHeaders.format).toBe(writer)
   })
 })
 
@@ -94,6 +140,8 @@ describe('host implies the formats a site left unset', () => {
   it.each([
     [{}, { host: null, redirects: null, cacheHeaders: null }],
     [{ host: null }, { host: null, redirects: null, cacheHeaders: null }],
+    // An empty list is a statement: no formats, rather than unset.
+    [{ host: [] }, { host: [], redirects: [], cacheHeaders: [] }],
     [
       { host: 'netlify' },
       { host: ['netlify'], redirects: ['netlify'], cacheHeaders: ['netlify'] },

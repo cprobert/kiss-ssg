@@ -93,6 +93,7 @@ describe('module entry order', () => {
     'host-writers.js',
     'host-adapters.js',
     'validation.js',
+    'hosting.js',
     'learning-packages.js',
     'purge.js',
     'responsive-images.js',

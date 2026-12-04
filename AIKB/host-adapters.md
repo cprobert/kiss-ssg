@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Which hosts and formats exist, and which file each one writes: one **adapter** per host, and per format that is not a host, from which every table the config's checks, the host writers and the audit read is derived. Pure data and pure functions over it, no I/O and no state. A host that reuses an encoding kiss already writes is one adapter, plus its name in the site-facing unions in `lib/config.js` (`KissHost`, `RedirectFormat`, `CacheHeaderFormat`); a new kind of file also needs its renderer and the writer's branch for it in `lib/host-writers.js`, which knows `headers-file` and Firebase's fragments by name. The tables moved here from `lib/config.js` and the three host modules outright in the contract plan's move 3 (2026-12-04, M2), because the `exports` map has one entry and no site can import them; nothing a site can name moved with them (`test/integration/hosting-pin.test.js` holds the site-facing types' emitted text), and `test/unit/host-adapters.test.js` holds every derived table to the value it had as a literal.
+Which hosts and formats exist, and which file each one writes: one **adapter** per host, and per format that is not a host, from which every table the config's checks (`lib/hosting.js`), the host writers and the audit read is derived. Pure data and pure functions over it, no I/O and no state. A host that reuses an encoding kiss already writes is one adapter, plus its name in the site-facing unions in `lib/config.js` (`KissHost`, `RedirectFormat`, `CacheHeaderFormat`); a new kind of file also needs its renderer and the writer's branch for it in `lib/host-writers.js`, which knows `headers-file` and Firebase's fragments by name. The tables moved here from `lib/config.js` and the three host modules outright in the contract plan's move 3 (2026-12-04, M2), because the `exports` map has one entry and no site can import them; nothing a site can name moved with them (`test/integration/hosting-pin.test.js` holds the site-facing types' emitted text), and `test/unit/host-adapters.test.js` holds every derived table to the value it had as a literal.
 
 ## The adapters
 
@@ -30,7 +30,7 @@ Which hosts and formats exist, and which file each one writes: one **adapter** p
 
 ## Depended on by
 
-- `lib/config.js`: `HOSTS`, `REDIRECT_FORMATS` and `CACHE_HEADER_FORMAT_NAMES`, for the `host`, `redirects.format` and `cacheHeaders.format` checks and the formats `host` implies. It imports them and never re-exports them, so `types/host-adapters.d.ts` stays out of the public type closure.
+- `lib/hosting.js`: `HOSTS`, `REDIRECT_FORMATS` and `CACHE_HEADER_FORMAT_NAMES`, for the `host`, `redirects.format` and `cacheHeaders.format` checks and the formats `host` implies. `lib/config.js`, which had them until the plan's slice 4, imports no host module, so `types/host-adapters.d.ts` stays out of the public type closure.
 - `lib/host-writers.js`: every table and both resolvers, for the dispatch.
 
 ## Non-obvious behavior
