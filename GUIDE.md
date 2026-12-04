@@ -1047,7 +1047,7 @@ new Kiss({ redirects: { format: ['netlify', 'firebase'] } })
 // writes redirects.json, _redirects AND redirects.firebase.json
 ```
 
-A list because a site can legitimately deploy to more than one host — Netlify previews and Firebase production is a real shape, and choosing one at build time would mean building twice. A bare string or a single function is a list of one. Duplicates collapse, order is kept, and a typo anywhere in the list throws at `new Kiss()` rather than being quietly dropped.
+A list because a site can legitimately deploy to more than one host — Netlify previews and Firebase production is a real shape, and choosing one at build time would mean building twice. A bare string or a single function is a list of one. Duplicates collapse, order is kept, and a typo anywhere in the list throws at `new Kiss()` rather than being quietly dropped. So does a block that is not an object: `redirects: 'netlify'` (and `cacheHeaders: 'netlify'`) is refused, because the format goes inside it, `{ format: 'netlify' }`.
 
 | `redirects.format`    | Writes                                          | For                                                                                                                                          |
 | --------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -102,13 +102,25 @@ describe('with two bad keys, the same one is named', () => {
   })
 })
 
-// A block that is not an object is merged, not refused: no shape check
-// exists for it today, and the move adds none.
+// A block that is not an object is refused (the operator's choice at pulse 4,
+// 2026-12-04): it used to spread as its characters, leave the format unset
+// and write no host file. Nothing, `undefined` or `null`, is still the default.
 describe('a redirects or cacheHeaders block that is not an object', () => {
-  it.each(['netlify', true, false])('%j merges with no format', (value) => {
-    const resolved = resolveConfig({ redirects: value, cacheHeaders: value })
-    expect(resolved.redirects.format).toBeNull()
-    expect(resolved.cacheHeaders.format).toBeNull()
+  it.each([
+    [{ redirects: 'netlify' }, 'redirects', '"netlify"'],
+    [{ redirects: true }, 'redirects', 'true'],
+    [{ cacheHeaders: false }, 'cacheHeaders', 'false'],
+    [{ cacheHeaders: ['netlify'] }, 'cacheHeaders', '["netlify"]'],
+  ])('%j is refused', (config, key, received) => {
+    expect(thrown(config)).toBe(
+      `config.${key} must be an object like { format: 'netlify' } (received ${received})`,
+    )
+  })
+
+  it('takes null as the default', () => {
+    const resolved = resolveConfig({ redirects: null, cacheHeaders: null })
+    expect(resolved.redirects).toEqual({ format: null })
+    expect(resolved.cacheHeaders).toEqual({ format: null })
   })
 })
 
