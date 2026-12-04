@@ -1166,3 +1166,66 @@ already compares).
 - Whether moving `extractConsent` out of `extractPageFacts` changes anything the non-consent
   checks read from `facts.consent`.
 - The name `lib/launch-audit.js` beside `lib/audit.js`.
+
+#### After the critique (a fresh-context agent, 2026-12-04, before any code)
+
+Two blockers, six majors, six minors. Both blockers were re-checked against `lib/` and hold.
+Most of the findings (B2, M2, M3, M6, the lone-surrogate minor) came from one choice: routing
+the audit's per-page read through `pageFacts`, which is HTML-only, on demand, round-tripped
+and handed bytes alone, where the read is every output, always, on the string, and handed the
+path. So that choice is withdrawn. What is built is this:
+
+- **The per-page read stays exactly as it is; only who supplies it changes.** A new slot,
+  `outputFacts: (html, outputPath) => facts`, which exactly one extension fills. The audit
+  fills it with `extractPageFacts`. `describeOutput` asks the registry for it and stores the
+  result at `page.audit`, as now, for every output, HTML or not. `lib/kiss-page.js` imports
+  nothing from `lib/audit.js`, and no fact's value, timing or dev cost moves: the two pins
+  added after the critique (a page written as JSON still runs `id-slug-mismatch`; `audit: false`
+  still fills `thirdParty` and `consent`) hold it.
+- **B1: the four names leave `lib/consent.js` for a leaf neither feature owns.** `scriptKind`,
+  `matchesHost`, `TRACKER_ORIGINS` and `ADS_CMP_SIGNATURES` are used by `lib/audit.js`,
+  `lib/consent.js` and `lib/consent-gate.js` only (grep, 2026-12-04). They move to a new leaf,
+  `lib/web-scripts.js` (which scripts a browser runs, and which origins are trackers), that
+  `lib/consent.js` re-exports, so no consent caller changes. `lib/audit.js` then imports
+  nothing from a consent module.
+- **The coupling that is not an import is carried to Phase 5 (the operator's choice,
+  2026-12-04).** The audit's one read still extracts consent's markup (`extractConsent`, which
+  shares the read's HTML helpers), and the consent extension still reads it off `page.audit`.
+  Splitting it would bring back M2, M3 and M6. The roadmap names it as a third known exception,
+  beside the image index and the packages report bits.
+- **M1: the latch and the re-run.** The audit's result stays at `state.build.results.audit`,
+  core's typed field, because `build-report.js`, `rebuild.js` and the report read it there.
+  `lib/build-finish.js` gains `rerunStep(state, name)`, which finds a step by name in
+  `SETTLE_STEPS` and runs it with its context. `lib/rebuild.js` calls it for `audit` in place of
+  importing `runAudit`.
+- **M4: `StepContext` gains `toReportedPath` and `auditLines`**, handed in as `packageSize` is.
+- **M5: contributions are a parameter of `auditBuild`.** `auditBuild({ …, contributions })`
+  runs each contribution's `run(audited, context, report)` after its own checks. Each audited
+  page carries its `buildTo`, its `id` and all of its facts. The step passes
+  `context.auditContributions()`; `test/unit/audit-consent.test.js` passes consent's directly.
+  Consent's contribution runs whatever `config.consent` holds, because `consent-missing` and
+  `consent-ads-cmp` fire when it is null.
+- **The contribution's checks move to `lib/consent-audit.js`**, a leaf that imports
+  `lib/consent.js` and `lib/web-scripts.js`. `thirdPartyTest` moves to `lib/web-scripts.js`,
+  which both sides read.
+- **The report slot becomes a list**, flattened by `collectReportSection`, and a test holds that
+  no two extensions fill one key. The audit fills `audit` and `thirdParty`.
+- **`resolveAudit` runs its schema through `validateSync`** when it moves, by move 1's rule for a
+  resolver that only checks. Its four messages are already pinned.
+- **Known reach kept in core:** `lib/build-report.js`'s `FILE_CHECKS` and `VALUE_CHECKS` sets
+  name audit check ids, for the report's path mapping. Recorded for Phase 5.
+- **The fleet cannot show the contributed checks:** no fleet site sets `config.consent`. Their
+  evidence is the audit pin, the unit tests and example 14.
+
+Also moving, from the critique's list: `test/unit/build-finish.test.js` (imports `runAudit`),
+`test/unit/extensions.test.js:148` (`no extension fills report.audit`), `esm.test.js`'s
+first-import list, `CONTRIBUTING.md`'s audit-check checklist (which names `auditBuild` and
+`lib/audit.js`), AIKB docs and `CLAUDE.md` rows for `lib/launch-audit.js`,
+`lib/consent-audit.js` and `lib/web-scripts.js`, the AIKB docs of `kiss-page`, `build-finish`,
+`rebuild`, `audit`, `consent` and `config`, `npm run types`, and the `coreLines` and
+`claudeMdBytes` re-records, each in its own commit.
+
+Revised slices: (2) `lib/web-scripts.js`, and `lib/audit.js` free of `lib/consent.js`; (3)
+`lib/consent-audit.js` and the `auditChecks` contribution through `auditBuild`'s parameter; (4)
+`lib/launch-audit.js` with `config`, `outputFacts`, `steps` and `report`, `rerunStep`, and core
+importing nothing from `lib/audit.js`; (5) the written contract and the reaches list.
