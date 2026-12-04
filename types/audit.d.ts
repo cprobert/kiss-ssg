@@ -30,15 +30,15 @@ export function extractPageFacts(html: string, outputPath: string): PageFacts;
  * @param {import('./consent.js').KissConsent|null} [options.consent]
  * `config.consent`, resolved, handed to each contribution: the consent
  * checks read its services
- * @param {string[]} [options.hostUnset] the concerns (`'cache headers'`,
- * `'redirects'`) whose writer had something to write and found neither
- * `host` nor a `format` chosen: `host-unset` names them
+ * @param {Record<string, any>} [options.extensions] this build's extension
+ * state, `state.build.extensions`, handed to each contribution: hosting's
+ * `host-unset` reads its own
  * @param {readonly AuditContribution[]} [options.contributions] the checks
  * extensions contribute (the contract's `auditChecks` slot): the consent
- * manager's eight, from `lib/consent-audit.js`
+ * manager's eight, from `lib/consent-audit.js`, and hosting's `host-unset`
  * @returns {AuditResult}
  */
-export function auditBuild({ pages, buildDir, siteUrl, ignore, ownsFolder, debugWritten, extensionLess, trailingSlash, privacyPage, consent, hostUnset, contributions, }: {
+export function auditBuild({ pages, buildDir, siteUrl, ignore, ownsFolder, debugWritten, extensionLess, trailingSlash, privacyPage, consent, extensions, contributions, }: {
     pages: AuditPage[];
     buildDir: string;
     siteUrl?: string | null;
@@ -49,7 +49,7 @@ export function auditBuild({ pages, buildDir, siteUrl, ignore, ownsFolder, debug
     trailingSlash?: boolean;
     privacyPage?: string | null;
     consent?: import("./consent.js").KissConsent | null;
-    hostUnset?: string[];
+    extensions?: Record<string, any>;
     contributions?: readonly AuditContribution[];
 }): AuditResult;
 /**
@@ -414,6 +414,7 @@ export type AuditContribution = {
         siteUrl: string | null;
         consent: import("./consent.js").KissConsent | null;
         thirdPartyTest: (siteUrl: string | null) => (origin: string) => boolean;
+        extensions?: Record<string, any>;
     }, report: (check: CheckId, page?: string | null, detail?: string | null) => void) => void;
 };
 /**

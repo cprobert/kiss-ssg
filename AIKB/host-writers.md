@@ -20,7 +20,7 @@ The host files a build writes: redirects, cache headers and security headers. It
 
 ## Depended on by
 
-`lib/build-finish.js`: `writeRedirects` from `writeAliasRedirects(state)`, the `redirects` step of `SETTLE_STEPS`, and `writeCacheHeaders` then `writeSecurityHeaders` from `writeHostCacheHeaders(state)`, the `cacheHeaders` step, in one latched run (`build.runs.cacheHeaders`). A write that rejects fails the build (`<redirects>`, `<cache-headers>`, `<security-headers>`).
+`lib/hosting.js`, the only importer: `writeRedirects` from its `redirects` step, and `writeCacheHeaders` then `writeSecurityHeaders` from its `cacheHeaders` step, in one latched run (`build.extensions.hosting.runs.cacheHeaders`). A write that rejects fails the build (`<redirects>`, `<cache-headers>`, `<security-headers>`).
 
 ## Non-obvious behavior
 

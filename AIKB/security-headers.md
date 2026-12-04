@@ -24,7 +24,7 @@ Nothing: every function here is pure. The writer merges this block into `_header
 
 ## Depended on by
 
-`lib/host-writers.js`, whose `writeSecurityHeaders` `lib/build-finish.js` `writeHostCacheHeaders` runs straight after the cache-header write, in the same latched run (`build.runs.cacheHeaders`, reset by a replay's `resetBuild`), so a rebuild resets both together. A write failure is pushed onto `failures.list` as `<security-headers>` and fails the build. `lib/config.js` declares and checks the key.
+`lib/host-writers.js`, whose `writeSecurityHeaders` the hosting extension's `cacheHeaders` step (`lib/hosting.js`) runs straight after the cache-header write, in the same latched run (`build.extensions.hosting.runs.cacheHeaders`, reset by a replay's `resetBuild`), so a rebuild resets both together. A write failure is pushed onto `failures.list` as `<security-headers>` and fails the build. `lib/config.js` declares the key and `lib/hosting.js` checks it.
 
 ## Non-obvious behavior
 

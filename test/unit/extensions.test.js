@@ -148,6 +148,7 @@ describe('collectReportSection', () => {
     )
     expect(keys).toEqual([
       'images',
+      'cacheHeaders',
       'packages',
       'consent',
       'audit',
@@ -237,10 +238,16 @@ describe('extension state', () => {
     expect(a).toEqual({
       purge: { run: null, result: null },
       images: { run: null, result: null },
+      hosting: {
+        runs: { redirects: null, cacheHeaders: null },
+        cacheHeaders: null,
+        redirectsUnset: false,
+      },
       packages: { run: null, result: null },
       consent: { registry: null, client: null, clientName: null },
     })
     expect(a.purge).not.toBe(b.purge)
+    expect(a.hosting.runs).not.toBe(b.hosting.runs)
     expect(a.images).not.toBe(b.images)
     expect(a.packages).not.toBe(b.packages)
     const one = freshExtensionInstanceState()

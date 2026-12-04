@@ -88,10 +88,8 @@
  * @property {{ sitemap: string|null, llms: string|null, feed: string|null, redirects: string|null, redirectsJson: string|null }} paths where this build wrote sitemap.xml, llms.txt, the feed, the first host redirects file and `redirects.json`, if it wrote each. Each is filled by a module of its own and is `null` until that module has run, which is not the same as "it ran and found nothing". They are the files as written, so they carry a staging prefix under `'atomic'` and under check and are mapped into the report
  * @property {string[]} redirectsFormats which redirect format ran: with `redirectsFiles`, the two facts a reader of the report needs to know what was actually emitted. `format` is `'custom'` for a writer function — naming the function would put a source-code detail in a machine-readable report
  * @property {string[]} redirectsFiles every file the redirects writer wrote
- * @property {boolean} redirectsUnset whether this build's redirects writer had aliases and no format chosen: the audit's `host-unset` reads it
- * @property {{ links: import('./build-report.js').BuildLinks|null, audit: import('./build-report.js').BuildAudit|null, robots: import('./build-report.js').BuildRobots|null, redirects: import('./build-report.js').BuildRedirects|null,cacheHeaders: import('./build-report.js').BuildCacheHeaders|null, aikb: import('./build-report.js').BuildAikb|null }} results what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
- * @property {{ redirects: Promise<void>|null, cacheHeaders: Promise<void>|null }} runs the one run of each settle writer in this build, held as its promise so the two complete() calls of the nested pattern cannot write a file twice — the second of them would be writing into a staging folder the first has already discarded, recreating it
- * @property {{ purge: import('./purge.js').PurgeBuildState, images: import('./responsive-images.js').ImagesBuildState, packages: import('./learning-packages.js').PackagesBuildState, consent: import('./consent-manager.js').ConsentBuildState }} extensions each extension's state for this build, by name (`lib/extensions.js`): its settle step's latch and result, reset with the rest of the part
+ * @property {{ links: import('./build-report.js').BuildLinks|null, audit: import('./build-report.js').BuildAudit|null, robots: import('./build-report.js').BuildRobots|null, redirects: import('./build-report.js').BuildRedirects|null, aikb: import('./build-report.js').BuildAikb|null }} results what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
+ * @property {{ purge: import('./purge.js').PurgeBuildState, images: import('./responsive-images.js').ImagesBuildState, hosting: import('./hosting.js').HostingBuildState, packages: import('./learning-packages.js').PackagesBuildState, consent: import('./consent-manager.js').ConsentBuildState }} extensions each extension's state for this build, by name (`lib/extensions.js`): its settle step's latch and result, reset with the rest of the part
  */
 /**
  * @typedef {Object} AssetsPart
@@ -493,26 +491,14 @@ export type BuildPart = {
      */
     redirectsFiles: string[];
     /**
-     * whether this build's redirects writer had aliases and no format chosen: the audit's `host-unset` reads it
-     */
-    redirectsUnset: boolean;
-    /**
-     * what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build; `cacheHeaders` when nothing was written. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
+     * what each settle step and output found, `null` when it did not run, which is not "it ran and found nothing": `audit` in dev, under `audit.check: false` and on a failed build. `links` and `audit` latch, for the reason `report` does. `robots` is an object rather than a path, because `Disallow: /` is a fact the report has to carry and a path cannot say. The aikb verdict and the redirect findings are reused by `refreshReport`: neither an asset re-copy nor a helpers reload can change a map of pages and partials or a set of page aliases, so re-deriving them would be cost with no answer attached
      */
     results: {
         links: import("./build-report.js").BuildLinks | null;
         audit: import("./build-report.js").BuildAudit | null;
         robots: import("./build-report.js").BuildRobots | null;
         redirects: import("./build-report.js").BuildRedirects | null;
-        cacheHeaders: import("./build-report.js").BuildCacheHeaders | null;
         aikb: import("./build-report.js").BuildAikb | null;
-    };
-    /**
-     * the one run of each settle writer in this build, held as its promise so the two complete() calls of the nested pattern cannot write a file twice — the second of them would be writing into a staging folder the first has already discarded, recreating it
-     */
-    runs: {
-        redirects: Promise<void> | null;
-        cacheHeaders: Promise<void> | null;
     };
     /**
      * each extension's state for this build, by name (`lib/extensions.js`): its settle step's latch and result, reset with the rest of the part
@@ -520,6 +506,7 @@ export type BuildPart = {
     extensions: {
         purge: import("./purge.js").PurgeBuildState;
         images: import("./responsive-images.js").ImagesBuildState;
+        hosting: import("./hosting.js").HostingBuildState;
         packages: import("./learning-packages.js").PackagesBuildState;
         consent: import("./consent-manager.js").ConsentBuildState;
     };

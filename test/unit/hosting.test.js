@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { hosting } from '../../lib/hosting.js'
 import { BUILT_IN_EXTENSIONS } from '../../lib/extensions.js'
+import { auditBuild } from '../../lib/audit.js'
 
 // The hosting extension's resolvers, called as `lib/config.js` calls them.
 // Their sentences and the order they throw in, through `resolveConfig`, are
@@ -67,5 +68,50 @@ describe('the hosting extension', () => {
     expect(() => resolver('securityHeaders')(null, {})).toThrow(
       'config.securityHeaders must be true or false (received null)',
     )
+  })
+})
+
+// `host-unset`, hosting's contribution to the audit (it was core's until the
+// contract plan's move 3, slice 5): read from the build's hosting state, which
+// the audit hands every contribution as `extensions`.
+describe('host-unset', () => {
+  const audit = (extensions, options = {}) =>
+    auditBuild({
+      pages: [],
+      buildDir: 'no-such-build',
+      contributions: [hosting.auditChecks],
+      extensions,
+      ...options,
+    })
+  const only = (result) =>
+    result.findings.filter((f) => f.check === 'host-unset')
+  const state = (cacheUnset, redirectsUnset) => ({
+    hosting: {
+      runs: { redirects: null, cacheHeaders: null },
+      cacheHeaders: cacheUnset === null ? null : { unset: cacheUnset },
+      redirectsUnset,
+    },
+  })
+
+  it('names the concerns with no host file chosen, once, for the whole site', () => {
+    expect(only(audit(state(true, true)))).toEqual([
+      { check: 'host-unset', page: null, detail: 'cache headers, redirects' },
+    ])
+    expect(only(audit(state(null, true)))).toEqual([
+      { check: 'host-unset', page: null, detail: 'redirects' },
+    ])
+  })
+
+  it('is silent when every concern was decided, or nothing was handed in', () => {
+    expect(only(audit(state(false, false)))).toEqual([])
+    expect(only(audit(state(null, false)))).toEqual([])
+    expect(only(audit(undefined))).toEqual([])
+    expect(only(audit({}))).toEqual([])
+  })
+
+  it('can be ignored', () => {
+    const result = audit(state(true, false), { ignore: ['host-unset'] })
+    expect(only(result)).toEqual([])
+    expect(result.ignored).toEqual(['host-unset'])
   })
 })

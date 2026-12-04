@@ -53,13 +53,16 @@ The state holds nine parts:
 - **`build`**, one build's work and results: `stack`, `promises`, `generating`, `callbacks`,
   `assetQueue`, `idIndex`, `idNoticed`, `startedAt`, `debugWritten`, `finishedAt`, `report`,
   `pipelineResults`, `paths` (`sitemap`, `llms`, `feed`, `redirects`, `redirectsJson`),
-  `redirectsFormats`, `redirectsFiles`, `redirectsUnset`, `results` (`links`, `audit`, `robots`,
-  `redirects`, `cacheHeaders`, `aikb`), `runs` (the four latched core settle writers:
-  `redirects`, `bannerRegistry`, `consentClient`, `cacheHeaders`) and `extensions` (each
+  `redirectsFormats`, `redirectsFiles` (core fields the hosting extension's redirects step
+  writes, read into the report's `redirects`), `results` (`links`, `audit`, `robots`,
+  `redirects`, `aikb`) and `extensions` (each
   built-in extension's state for this build, by name, from `freshExtensionBuildState()`:
   `purge.run` and `purge.result`, the purge step's latch and what it purged; `images.run` and
-  `images.result`, the image encode's latch and the report's `images`; `packages.run`, the
-  step's latch, and `packages.result`, the report's `packages`).
+  `images.result`, the image encode's latch and the report's `images`; `hosting.runs` (the
+  redirects and cache-header writers' latches), `hosting.cacheHeaders` (the report's
+  `cacheHeaders`) and `hosting.redirectsUnset` (read by `host-unset`); `packages.run`, the
+  step's latch, and `packages.result`, the report's `packages`; and consent's latches and
+  client name).
 - **`watch`**, written by `lib/rebuild.js` (and by `lib/kiss.js`'s start and `close()`, for the
   server): `watcher`, `devServer`, `inFlight` (the rebuild queue's in-flight slot), the pending
   slot (`pendingReplay`, `pendingTargets`, `pendingAssets`) and `unswept` (the paths a replay

@@ -92,6 +92,7 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @typedef {Object} StepContext
  * @property {typeof import('./page-registry.js').stackForRecord} stackForRecord
  * @property {typeof import('./staging.js').writeRoot} writeRoot
+ * @property {typeof import('./staging.js').writeConfig} writeConfig the config with `folders.build` at the write root, which the redirects writer is handed
  * @property {typeof import('./build-report.js').packageSize} packageSize
  * @property {typeof import('./kiss-page.js').loadMinifier} loadMinifier the pages' own minifier, loaded once
  * @property {typeof import('./page-registry.js').idSlugMismatch} idSlugMismatch page identity's rule, for the audit's `id-slug-mismatch`
@@ -217,6 +218,10 @@ export type BuildState = import("./build-state.js").BuildState;
 export type StepContext = {
     stackForRecord: typeof import("./page-registry.js").stackForRecord;
     writeRoot: typeof import("./staging.js").writeRoot;
+    /**
+     * the config with `folders.build` at the write root, which the redirects writer is handed
+     */
+    writeConfig: typeof import("./staging.js").writeConfig;
     packageSize: typeof import("./build-report.js").packageSize;
     /**
      * the pages' own minifier, loaded once

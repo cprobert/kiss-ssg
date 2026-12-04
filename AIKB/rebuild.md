@@ -77,7 +77,7 @@ first build has settled. Tests call the module functions with `stateOf(kiss)`.
   beside the purge's latch, and keeps the extension's `extensions.images.outputs`, which is what
   lets the replay's encode remove the variants no page asks for now.
 
-- `replaySession` resets `build.runs.cacheHeaders`, `build.results.cacheHeaders` and `build.redirectsUnset` with the redirects latch, so a non-dev replay writes the cache-header files again and the audit's `host-unset` reads this build's answer, not the last one's.
+- `replaySession` resets the hosting extension's `build.extensions.hosting` (both writers' latches, the cache-header result and `redirectsUnset`, all in `freshBuild()`), so a non-dev replay writes the redirects and cache-header files again and the audit's `host-unset` reads this build's answer, not the last one's.
 - `replaySession` resets the consent extension's `build.extensions.consent.registry` and `.client` latches with the redirects latch (all in `freshBuild()`), so a replay writes `consent-banners.json` again; `extensions.consent.bannerTexts` is kept, since only the hashes the new pages carry are written.
 - `replaySession` resets `build.extensions.packages` (the learning packages step's latch and result) with the redirects latch, so a non-dev `.watch()` replay writes its learning packages again. A dev session writes none at all, and a scoped re-render re-runs no writer, so the zips of a dev build would be stale: this is in the Known knowns below.
 - Non-dev `watch()` with `cleanBuild: 'atomic'` is unsupported: a failed build latches disposal, and later replays can write staging without promoting it. Use a separate one-shot atomic build for publication. This existing limitation is documented, not repaired by the source-protection branch.

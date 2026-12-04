@@ -405,29 +405,6 @@ function audit(options = {}) {
 
 const only = (result, check) => result.findings.filter((f) => f.check === check)
 
-describe('auditBuild — host-unset', () => {
-  it('names the concerns with no host file chosen, once, for the whole site', () => {
-    const result = audit({ hostUnset: ['redirects', 'cache headers'] })
-    expect(only(result, 'host-unset')).toEqual([
-      { check: 'host-unset', page: null, detail: 'cache headers, redirects' },
-    ])
-  })
-
-  it('is silent when every concern was decided', () => {
-    expect(only(audit({ hostUnset: [] }), 'host-unset')).toEqual([])
-    expect(only(audit({}), 'host-unset')).toEqual([])
-  })
-
-  it('can be ignored', () => {
-    const result = audit({
-      hostUnset: ['cache headers'],
-      ignore: ['host-unset'],
-    })
-    expect(only(result, 'host-unset')).toEqual([])
-    expect(result.ignored).toEqual(['host-unset'])
-  })
-})
-
 describe('auditBuild — id-slug-mismatch', () => {
   it('reports the detail page-registry decided, on any written page, HTML or not', () => {
     const detail =

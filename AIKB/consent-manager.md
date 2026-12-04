@@ -23,7 +23,7 @@ Not here, and core's: the keys' places and defaults (`consent: null`, `embeds: n
 
 ## Depended on by
 
-`lib/extensions.js`, its one importer. `lib/build-finish.js`'s cache-header step reads `state.build.extensions.consent.clientName`. `test/unit/consent-manager.test.js` holds its slots; `test/integration/consent.test.js`, `test/unit/embed.test.js` and `test/unit/handlebars-helpers.test.js` drive the helpers; `test/integration/extension-pins.test.js` pins their key order.
+`lib/extensions.js`, its one importer. The hosting extension's cache-header step (`lib/hosting.js`) reads `state.build.extensions.consent.clientName`. `test/unit/consent-manager.test.js` holds its slots; `test/integration/consent.test.js`, `test/unit/embed.test.js` and `test/unit/handlebars-helpers.test.js` drive the helpers; `test/integration/extension-pins.test.js` pins their key order.
 
 ## Non-obvious behavior
 
