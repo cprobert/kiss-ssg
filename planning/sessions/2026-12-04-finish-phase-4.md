@@ -72,6 +72,40 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**,
      criteria status + evidence + the continue/adjust/amend/close decision.
      Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
 
+- **2026-12-04, pulse 1** (after slice 0 and move 1's first two slices, at `3859f04`).
+  - **Slice 0, Dependabot #18: met.** The evidence is the probe and the gates:
+    - k9-solutions' own lockfile, installing a packed tarball, resolves `ws` 8.23.1 from the branch and keeps 8.21.3 from `main`, with npm audit at 0 against 1 flagged;
+    - `npm run gates` passed test, lint, typecheck, pack and budgets. Format failed only on an uncommitted plan edit made during the run, fixed before its commit.
+    - `test/integration/run-dev.test.js:244` connects a WebSocket client to the livereload server on 8.23.1.
+  - **Slice 0's fleet run** (base `main` 460d4ac). The branch side moved from `c6c830b` to `e25ad96` during the run, because it packs `HEAD` per site; every ref carries the floor and none changed `lib/`. Each verdict:
+    - `Fleet check: a1k9training, main (460d4ac, 2.21.2) against HEAD (c6c830b, 2.21.2): identical.` `- Reached: base 20 page(s); purge (1 stylesheet(s)), {{image}} (447 variant(s), all from the cache: no encode); branch the same.`
+    - `Fleet check: k9-solutions … identical.` `- Reached: 11 page(s); {{image}} (36 variant(s), all from the cache: no encode)` both sides.
+    - `Fleet check: pro-plumbing … identical.` `- Reached: 7 page(s); none` both sides.
+    - `Fleet check: swan-love … identical.` `- Reached: 11 page(s); none` both sides.
+    - `Fleet check: oxford-medical … identical.` `- Reached: 402 page(s); none` both sides.
+    - `Fleet check: diploma-msc … identical.` `- Reached: 673 page(s); purge (1 stylesheet(s))` both sides.
+    - `Fleet check: learna-kiss … identical.` `- Reached: 151 page(s); none` both sides.
+    - `Fleet check: medulla … identical.` `- Reached: 1148 page(s); none` both sides.
+    - `Fleet check: metacarpus … identical.` `- Reached: 101 page(s); none` both sides.
+    - `Fleet check: packages-site … identical.` `- Reached: 48 page(s); packages (96)` both sides.
+
+    No build loads `ws`, which runs only in the dev server, so "identical" has no reach for this slice. Which `ws` each side installed is not compared. The ten `.env` copies were deleted from the temp folder.
+
+  - **The core row: met** (`2fbc9fc`).
+  - **Design first, move 1: met.** The design is in `2925a6a`; the critique found 2 blockers, 5 majors and 3 minors; your three choices were all the recommendations.
+  - **Contract written down: not yet.** `lib/validation.js` landed (`97bfb10`), with its doc fixed after the look (`3859f04`). The pins came first: the 18 config sentences in 21 cases, passing on the base (`e25ad96`).
+  - **Audit, host adapters, schemas, clean room, exit test: not yet.**
+  - **Fleet reach line: partial.** `f3691e3`; its new test, red-first: `- red-first: test/unit/fleet-check.test.js failed at main (460d4ac), 2026-12-04`. Not yet run on a real site.
+  - **Checks run:** `npm test` passed, 5496, after `npm run types` emitted the declaration the module's commit had skipped (`4b78a9b`). The coverage check is clean: both new modules have tests. Scope clean; 0 commits behind `origin/main`.
+  - **Codex** over `main...HEAD`: "No actionable defects … The validation module is not yet integrated into runtime callers." It ran no tests.
+  - **Draft PR:** you said yes. The secrets scan was clean, and #116 is open as a draft.
+  - **Eyeball: looked, by the advisor**, at your request, on `AIKB/validation.md`. Both decisions are stated right; three sentences were wider than `lib/` held, fixed in `3859f04`. This does not meet the "operator's own look" criterion, so the next look goes to you first.
+  - **Offer:** the two message shapes (config verbatim, model `source: path: message`). Your answer: keep.
+  - **Open items:**
+    - Done here: a1k9training through the new reach line, running now, to confirm it names redirects and cache headers.
+    - Done here, before slice 3: the plan section records that each resolver runs its schema through `validateSync` itself, rather than the registry running a `ConfigKey.schema`. Tests and `responsive-images.js:166` call `resolvePurge` and `resolveImages` directly and would lose the checks otherwise.
+  - **Decision: continue** with move 1, slice 3.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
