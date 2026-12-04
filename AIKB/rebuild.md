@@ -25,7 +25,7 @@ old private `_page()` did. An asset re-copy (the queue's batch and the sweep's r
 watch copy, which the public `copyAssets` cannot ask for. The replay runs
 `queuePipeline(state)`, the helpers watcher chains `reloadSiteHelpers(state, true)` onto
 `render.helpersReady`, and after the orphan sweep and after a scoped rebuild it calls
-`runLinkCheck`, `runAudit` and `refreshReport` from `lib/build-finish.js`.
+`runLinkCheck`, the audit step (by name, `rerunStep(state, 'audit', { quiet: false })`) and `refreshReport` from `lib/build-finish.js`.
 
 A replay starts a new build with `resetBuild(state)` (`lib/build-state.js`): every `build` field
 back at `freshBuild()`'s value, in place, plus `assets.outputs.beginPages()`,
@@ -59,7 +59,7 @@ writing into them; nothing holds one of them across a replay. A scoped rebuild r
 `copyAssetFolder`, `queuePipeline`), `./markdown-copy.js` (`markdownCopyPath`),
 `./build-state.js` (`resetBuild`, `clearPageFailure`, `recordPageFailure`), `./staging.js`
 (`stagedPath`), `./page-registry.js` (`registerPage`), `./build-finish.js` (`runLinkCheck`,
-`runAudit`, `refreshReport`).
+`rerunStep`, `refreshReport`).
 
 ## Depended on by
 

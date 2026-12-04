@@ -93,6 +93,7 @@ describe('module entry order', () => {
     'purge.js',
     'responsive-images.js',
     'consent-manager.js',
+    'launch-audit.js',
     'extensions.js',
     'handlebars-helpers.js',
     'config.js',

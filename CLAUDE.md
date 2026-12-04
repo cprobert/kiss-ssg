@@ -96,6 +96,7 @@ Detailed per-module notes live in `AIKB/` — read the relevant doc before chang
 | Site knowledge base (`kiss-ssg aikb`)               | `lib/aikb.js`                | `AIKB/aikb.md`                |
 | Broken internal links                               | `lib/links.js`               | `AIKB/links.md`               |
 | Launch-readiness audit                              | `lib/audit.js`               | `AIKB/audit.md`               |
+| The audit, as a built-in extension                  | `lib/launch-audit.js`        | `AIKB/launch-audit.md`        |
 | Redirects (`aliases` → `_redirects`)                | `lib/redirects.js`           | `AIKB/redirects.md`           |
 | Cache headers for hashed files                      | `lib/cache-headers.js`       | `AIKB/cache-headers.md`       |
 | Security headers (opt-in, beside the cache headers) | `lib/security-headers.js`    | `AIKB/security-headers.md`    |

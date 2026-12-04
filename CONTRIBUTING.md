@@ -49,7 +49,7 @@ Start with `npx vitest run test/unit/audit.test.js -t <check-id>`.
 
 1. Write the test first, in `test/unit/audit.test.js` beside the other per-page checks: build pages with `page({ … })`, run `audit({ pages })` and compare `only(result, '<check-id>')`. Include the value just inside the limit, which must not fire.
    verify: `node scripts/red-first.mjs test/unit/audit.test.js -t <check-id>` exits 0.
-2. Append the id to `CHECKS` in `lib/audit.js`, after the last one: the order is public, so never slot it in. Then decide it in `auditBuild`, from the facts `extractPageFacts` already read, or add a fact there.
+2. Append the id to `CHECKS` in `lib/audit.js`, after the last one: the order is public, so never slot it in. Then decide it in `auditBuild`, from the facts `extractPageFacts` already read, or add a fact there. A check about one extension's feature is that extension's contribution instead (its `auditChecks` slot, as `lib/consent-audit.js` is the consent manager's): add the id to its `ids` and decide it in its `run`, and the test passes the contribution to `auditBuild` as `test/unit/audit-consent.test.js` does.
    verify: `npx vitest run test/unit/audit.test.js -t <check-id>` passes.
 3. Fix the two tests in `test/unit/audit.test.js` that pin the tail of `CHECKS`: the list in `describe('CHECKS')`, which gains the new id, and `the speed checks are appended to CHECKS`, whose `CHECKS.slice(-n, -m)` bounds each move back one place. They fail with a diff of ids, and the second only with `expected [...] to deeply equal [...]`.
    verify: `npx vitest run test/unit/audit.test.js`.

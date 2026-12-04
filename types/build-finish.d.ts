@@ -53,13 +53,6 @@ export function runLinkCheck(state: Pick<BuildState, "site" | "staging" | "failu
 }): import("./build-report.js").BuildLinks;
 /**
  * @param {Pick<BuildState, 'site'|'staging'|'failures'|'build'>} state
- * @param {{ quiet?: boolean }} [options]
- */
-export function runAudit(state: Pick<BuildState, "site" | "staging" | "failures" | "build">, { quiet }?: {
-    quiet?: boolean;
-}): import("./audit.js").AuditResult;
-/**
- * @param {Pick<BuildState, 'site'|'staging'|'failures'|'build'>} state
  */
 export function checkPageIntegrity(state: Pick<BuildState, "site" | "staging" | "failures" | "build">): void;
 /**
@@ -98,6 +91,18 @@ export function findRedirectChanges(state: Pick<BuildState, "site" | "staging" |
     }[];
 };
 /**
+ * Runs one settle step again, by name, with its context: how
+ * `lib/rebuild.js` re-runs the audit after its orphan sweep without
+ * importing the audit. The caller resets the step's latch first.
+ *
+ * @param {BuildState} state
+ * @param {string} name
+ * @param {{ quiet?: boolean }} [options] handed to an extension's step
+ */
+export function rerunStep(state: BuildState, name: string, options?: {
+    quiet?: boolean;
+}): void | Promise<unknown>;
+/**
  * The settle sequence, in the order `complete()` walks it: after the drain,
  * above the three-way branch that discards or promotes the staging folder.
  * Core's steps and each extension's, in `SETTLE_ORDER`, built once at load.
@@ -114,8 +119,10 @@ export type SettleStep = {
     name: string;
     stage: "finalise" | "verify";
     /**
-     * its own latch and its own skip conditions are inside it
+     * its own latch and its own skip conditions are inside it; `options` only from `rerunStep`, handed to an extension's step
      */
-    run: (state: BuildState) => Promise<unknown> | void;
+    run: (state: BuildState, options?: {
+        quiet?: boolean;
+    }) => Promise<unknown> | void;
 };
 import { buildReport } from './build-report.js';
