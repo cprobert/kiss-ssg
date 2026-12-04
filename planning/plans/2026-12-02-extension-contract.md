@@ -1256,3 +1256,117 @@ Revised slices: (2) `lib/web-scripts.js`, and `lib/audit.js` free of `lib/consen
 `lib/consent-audit.js` and the `auditChecks` contribution through `auditBuild`'s parameter; (4)
 `lib/launch-audit.js` with `config`, `outputFacts`, `steps` and `report`, `rerunStep`, and core
 importing nothing from `lib/audit.js`; (5) the written contract and the reaches list.
+
+### 2026-12-04: hosting, one extension with per-host adapters (move 3)
+
+**The operator's choices (2026-12-04):** the Astro shape, one `hosting` extension whose hosts are
+adapter objects, replacing the per-concern tables; and a Phase 5 package of its own,
+`@kiss-ssg/hosting`, bundled by the preset.
+
+#### What a site can see (measured 2026-12-04)
+
+- **Config keys:** `host` (one name or a list), `redirects: { format }`, `cacheHeaders: { format }`,
+  `securityHeaders` (a boolean). A `format` is a name, a writer function, or a list of them, and an
+  explicit format wins over the one `host` implies. The accepted names are derived from the tables:
+  `REDIRECT_FORMATS` (`netlify`, `firebase`, `vercel`, `htaccess`, `none`) and
+  `CACHE_HEADER_FORMAT_NAMES` (`netlify`, `cloudflare`, `firebase`, `none`). `HOSTS` maps the five
+  hosts (`netlify`, `cloudflare`, `firebase`, `vercel`, `github-pages`) to a format per concern, `null`
+  for one kiss has no encoding for. `REDIRECT_FORMATS`, `CACHE_HEADER_FORMAT_NAMES` and `HOSTS` are
+  exported from `lib/config.js` and appear in `types/config.d.ts`.
+- **Files:** `redirects.json` and the chosen host files (`_redirects`, `redirects.firebase.json`,
+  `redirects.vercel.json`, `redirects.htaccess`); `cache-headers.json` and `_headers` (merged into a
+  site's own, between `BLOCK_START` and `BLOCK_END`) or `cache-headers.firebase.json`;
+  `security-headers.json` and the same host files.
+- **Report keys:** `redirects` (the files, the rules, and the rename findings measured against
+  `last-build.json`) and `cacheHeaders`. **Log lines:** the unset-format warning, the stale-file
+  warnings, the uncovered-host warnings, the Firebase notices, and the three security notices.
+- **Public API:** `Kiss.renderRedirects`, `.renderRedirectsJson`, `.renderFirebaseRedirects`,
+  `.renderVercelRedirects`, `.renderHtaccessRedirects`, `.renderCacheHeadersJson`,
+  `.renderHeadersBlock`, `.renderFirebaseCacheHeaders`, as statics and as named exports of
+  `lib/kiss.js`, so a custom writer can reuse kiss's own encodings.
+
+#### Core's reaches today (grep, 2026-12-04)
+
+| Importer               | What it reaches                                                                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lib/config.js`        | `HOST_FORMATS` (`redirects.js`), `CACHE_HEADER_FORMATS` (`cache-headers.js`), to derive the accepted names; its own `HOSTS`, `resolveHost`, `formatsForHosts` and the two format asserts                                                                                       |
+| `lib/build-finish.js`  | `writeRedirects`, `collectAliases`, `droppedAliasPage`, `redirectFindings`; `writeCacheHeaders`; `writeSecurityHeaders`; the `redirects` and `cacheHeaders` steps; `findRedirectChanges`, run once in `finishBuild` before the report and before `last-build.json` is replaced |
+| `lib/kiss.js`          | the eight public renderers                                                                                                                                                                                                                                                     |
+| `lib/cache-headers.js` | the consent extension's `clientName`, handed in by `build-finish.js`                                                                                                                                                                                                           |
+| `lib/launch-audit.js`  | `results.cacheHeaders.unset` and `build.redirectsUnset`, for `host-unset`                                                                                                                                                                                                      |
+
+#### The design
+
+**`lib/host-adapters.js`, a leaf: one object per host.** Each adapter says how that host encodes
+each concern, or that it has no encoding:
+
+- `netlify`: redirects `_redirects` (`renderRedirects`), cache headers and security headers into
+  `_headers`;
+- `cloudflare`: redirects in netlify's encoding, cache and security headers into `_headers`;
+- `firebase`: `redirects.firebase.json`, `cache-headers.firebase.json`,
+  `security-headers.firebase.json`;
+- `vercel`: `redirects.vercel.json`, no cache-header or security encoding (`null`, which warns);
+- `htaccess`: `redirects.htaccess` only; a redirects format with no host row today, kept as an
+  adapter with one concern;
+- `github-pages`: every concern `'none'`, the host's fact, silent.
+
+`HOST_FORMATS`, `CACHE_HEADER_FORMATS`, the security table, `HOSTS`, `REDIRECT_FORMATS` and
+`CACHE_HEADER_FORMAT_NAMES` become views derived from the adapters, so each exported name and its
+value stay as they are, pinned first. Adding a host is one adapter.
+
+**`lib/hosting.js`, the extension, name `hosting`:**
+
+- `config`: the four keys, `host`, `redirects`, `cacheHeaders` and `securityHeaders`, each
+  resolved here through a kiss-written schema with every message word for word; the implication
+  of a format from `host` moves with them (it is the second key derived from the first, as
+  `embeds` from `consent`). The keys' places and defaults stay core's.
+- `steps`: `redirects` and `cacheHeaders` (security headers inside the second, as now), the
+  bodies of `writeAliasRedirects` and `writeHostCacheHeaders` moved unchanged.
+- `report`: `redirects` and `cacheHeaders`.
+- **A new slot for work that must run once before the report:** `findRedirectChanges` reads the
+  previous `last-build.json`, so it runs in `finishBuild` before `writeLastBuild` replaces the
+  record, not at every assembly. Proposed: `settled: (state, context) => void`, run by
+  `finishBuild` in `BUILT_IN_EXTENSIONS` order before the report, with `lastBuildRecord` and
+  `stackForRecord` in its context. The result stays at `state.build.results.redirects`, collected
+  by the `redirects` report section.
+
+**The consent reach, closed by a slot rather than a read.** A file another extension writes that
+a host should cache for a year is declared, not read off that extension's state: a new slot,
+`immutableFiles: (state) => string[]`, which the consent extension fills with its client file.
+The cache-header step asks the registry for every extension's list. The image variants stay
+handed over from `state.render.imageIndex`, core's state, which is exception 1.
+
+**The public renderers stay public, without a core import.** `lib/kiss.js` may not import a
+feature module, and the renderers are hosting's. Proposed: the registry exposes
+`publicExports()`, the hosting extension's frozen `{ renderRedirects, … }` through a new
+`exports` slot, and `lib/kiss.js` takes its statics and named exports from it. The names, the
+functions and the types stay the same objects, pinned first.
+
+**`host-unset` and the audit.** The audit keeps reading `results.cacheHeaders.unset` and
+`build.redirectsUnset` through `state`: core's typed fields, written by the hosting steps.
+
+#### Slices
+
+1. **Pins first**, all passing on the base: every message of the four keys; the exported tables
+   (`HOSTS`, `REDIRECT_FORMATS`, `CACHE_HEADER_FORMAT_NAMES`) deep-equal; the eight public
+   renderers identical as statics and as named exports; one build per host and format (each of
+   the six adapters, a list of two, `'none'`, a custom writer function), with every file written
+   byte for byte, the `redirects` and `cacheHeaders` report keys, and the log lines.
+2. **`lib/host-adapters.js`**, the per-concern tables derived from it, and `lib/config.js`'s
+   tables re-pointed.
+3. **`lib/hosting.js`**: config, steps, report, the `settled` and `immutableFiles` slots, and
+   `lib/config.js` and `lib/build-finish.js` free of the three host modules.
+4. **The public renderers** through the `exports` slot, and `lib/kiss.js` free of them.
+5. **The written contract and the reaches list**, and the Phase 5 table's new row.
+
+Each slice: the pins green and `npm test`; Codex at slice 3; the fleet at slices 3 and 4. The
+`Reached:` line names redirects and cache headers, and eight sites reach one or both (pulse 2's
+table); no fleet site sets `securityHeaders`, so its evidence is the pin.
+
+#### Open for the critique
+
+- Whether `host` implying formats can move into one resolver without changing the order keys
+  resolve in (`config.js` derives the formats after both blocks merge).
+- Whether `settled` is the right slot, or whether `findRedirectChanges` belongs in a step.
+- Whether the `exports` slot keeps `types/kiss.d.ts` and the public type closure stable.
+- Whether the derived views can reproduce `HOSTS`'s `null` cells and `htaccess` exactly.
