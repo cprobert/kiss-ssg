@@ -106,6 +106,46 @@ scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**,
     - Done here, before slice 3: the plan section records that each resolver runs its schema through `validateSync` itself, rather than the registry running a `ConfigKey.schema`. Tests and `responsive-images.js:166` call `resolvePurge` and `resolveImages` directly and would lose the checks otherwise.
   - **Decision: continue** with move 1, slice 3.
 
+- **2026-12-04, pulse 2** (after move 1, at `73206d3`).
+  - **The open items from pulse 1: done.**
+    - a1k9training through the new reach line: `- Reached: base 20 page(s); purge (1 stylesheet(s)), {{image}} (447 variant(s), all from the cache: no encode), redirects (16 rule(s)), cache headers (2 file(s))`, the same on the branch.
+    - The plan records that each resolver runs its own schema (`ee914db`).
+  - **Contract written down: met.**
+    - `AIKB/extensions.md` has a `## The contract` section (`be74abd`), narrowed by the look (`73206d3`).
+    - The shared validation interface is `lib/validation.js`. `assets.purge`, `assets.images` and `packages` check through it (`e5ca329`), and the 18 sentences are unchanged: `extension-config-messages.test.js` passes before and after.
+    - `coreLines` was re-recorded twice in commits of their own (`7c8a17a`, `bba3c81`).
+  - **Fleet for slice 3**, base `main` 460d4ac, branch pinned at `bba3c81` (all `identical`):
+
+    | Site           | Pages | Reached                                                                     |
+    | -------------- | ----- | --------------------------------------------------------------------------- |
+    | a1k9training   | 20    | purge (1), `{{image}}` (447, all cached), redirects (16), cache headers (2) |
+    | k9-solutions   | 11    | `{{image}}` (36, all cached), cache headers (2)                             |
+    | pro-plumbing   | 7     | cache headers (1)                                                           |
+    | swan-love      | 11    | none                                                                        |
+    | oxford-medical | 402   | redirects (380)                                                             |
+    | diploma-msc    | 673   | purge (1), cache headers (2)                                                |
+    | learna-kiss    | 151   | cache headers (2)                                                           |
+    | medulla        | 1148  | cache headers (2)                                                           |
+    | metacarpus     | 101   | none                                                                        |
+    | packages-site  | 48    | packages (96)                                                               |
+    - Every site's config passes through the three resolvers. Purge, images and packages take their non-default paths on the sites the reach column names.
+    - "Identical" shows that valid configs resolve the same. No site reaches a refusal sentence, so the 21 pins are the evidence for those.
+    - Every site locks kiss 2.19.x, which neither side runs: not compared.
+    - The `.env` copies are deleted.
+
+  - **Codex** over `3859f04..bba3c81`: "No actionable regressions were found; tests were not run." The doc-only commits after `bba3c81` are unreviewed.
+  - **CI:** all four legs pass on `be74abd` (`gh run list`: `be74abd success`). `npm test` passed, 5500, on slice 3.
+  - **Eyeball: looked, by the advisor**, twice, at your choice each time.
+    - `AIKB/validation.md`: three gaps, fixed in `21b3ba4`.
+    - The written contract: two sentences wider than measured, fixed in `73206d3`.
+    - That is three advisor looks running, so move 1 has no look of yours. Asked once, you kept the criterion: "Keep: I'll look at move 2."
+  - **Offer:** the `{*}` annotations on the three check functions, which `anyAnnotations` does not count. Your answer: keep.
+  - **Open items:**
+    - Before the exit test, done here: a list in `AIKB/extensions.md` of core's reaches outside the registry, from a grep of each feature module's importers, each tagged closed by move 2, closed by move 3, or carried to Phase 5.
+    - Before move 2's design, done here: read `CONTRIBUTING.md`'s audit-check checklist, and measure the check names, their order in `CHECKS`, and how `config.js` validates `config.audit`.
+    - Out until the close: your look at move 2.
+  - **Decision: continue** to move 2, audit checks as contributions.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
