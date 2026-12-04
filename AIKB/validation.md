@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Run a [Standard Schema](https://standardschema.dev) (v1) and say what failed, in kiss's words. It is the one validation interface config and model schemas share (`planning/plans/2026-12-02-extension-contract.md`, the 2026-12-04 section). It only checks: a schema's output, with its defaults, coercions and dropped keys, is never handed on, so adding a schema changes nothing a passing value does (the operator's decision, 2026-12-04).
+Run a [Standard Schema](https://standardschema.dev) (v1) and say what failed: the schema's own messages, with each path written as kiss writes one. It is designed as the one validation interface config and model schemas share (`planning/plans/2026-12-02-extension-contract.md`, the 2026-12-04 section); nothing calls it yet. It only checks: a schema's output, with its defaults, coercions and dropped keys, is never handed on, so adding a schema changes nothing a passing value does (the operator's decision, 2026-12-04).
 
 ## Public interface
 
@@ -23,6 +23,6 @@ None yet; `test/unit/validation.test.js`.
 
 ## Non-obvious behavior
 
-- **Config never uses `issueLine`.** A config sentence names its key with no colon (`config.packages.dir must be a build-relative folder (received 3)`), so a kiss-written config schema's issue carries the whole sentence and the caller throws it unchanged. `issueLine` is the shape for a value with a source, such as a model record.
+- **Config is not to use `issueLine` (designed; no caller yet).** A config sentence names its key with no colon (`config.packages.dir must be a build-relative folder (received 3)`), so a kiss-written config schema's issue is to carry the whole sentence, thrown unchanged. `issueLine` is the shape for a value with a source, such as a model record.
 - **`validateSync`'s throw guards against kiss's own mistake.** Only kiss's own schemas reach config, and no site registers an extension, so a Promise there means a kiss schema was written asynchronously.
 - **A success's `value` is ignored.** The spec leaves it to each library whether the value is transformed, so reading it would make a site's output depend on which library it chose.
