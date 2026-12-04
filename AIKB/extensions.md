@@ -4,6 +4,34 @@
 
 The registry of built-in extensions (`planning/plans/2026-12-02-extension-contract.md` §3). It is the one module that imports an extension file, and the one place the settle order is written down. Core reaches an extension only through the functions here, one per slot, and each reads `BUILT_IN_EXTENSIONS` when it is called. The contract is **internal**: no site registers an extension, and none of it is in `GUIDE.md`, `llms.txt`, `README.md` or the public types.
 
+## The contract
+
+What an extension is, as built. `planning/plans/2026-12-02-extension-contract.md` holds the reasoning and the history of each move; this section is what holds now. An extension is a plain object, the `Extension` typedef, every slot optional:
+
+| Slot          | Shape                                                                                 | Who calls it, and when                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | a unique string                                                                       | the key of its state in both homes                                                                                          |
+| `config`      | `{ key, resolve(supplied, tools) }`, or a list of them; `key` dotted for a nested key | `lib/config.js`, through `resolveExtensionConfig`, inside `new Kiss()`; core keeps the key's place and its default          |
+| `pageOptions` | `{ [option]: (value) => problem \| null }`                                            | `lib/page-registry.js`'s `preparePage`, after the model and the controller, once per page                                   |
+| `pageFacts`   | `{ name, wants(page), extract(read) }[]`                                              | `lib/kiss-page.js`'s `describeOutput`, one pass over each written page                                                      |
+| `pageChecks`  | `(output) => problem \| null` list                                                    | `lib/kiss-page.js`, on a rendered HTML page's bytes before anything is added; the page fails, or warns in dev               |
+| `provides`    | `{ [name]: (hbs, context) => capability }`                                            | `registerExtensionHelpers`, once per helper environment, before any helper; handed to every extension as `context.provided` |
+| `helpers`     | `(hbs, context) => { [name]: helper }`                                                | `registerExtensionHelpers`, registered in `HELPER_ORDER`                                                                    |
+| `steps`       | `{ name, stage: 'finalise' \| 'verify', run(state, context) }[]`                      | `lib/build-finish.js`, at the settle, in `SETTLE_ORDER`                                                                     |
+| `state`       | `{ build?(), instance?() }`                                                           | `lib/build-state.js`: `state.build.extensions[name]` (reset each build), `state.extensions[name]` (kept)                    |
+| `report`      | `{ key, collect(state, context) }`                                                    | `lib/build-finish.js`'s `reportInputs`, at every assembly of the report; collect only                                       |
+
+The rules every extension keeps:
+
+- **It imports only leaf modules.** What it needs from core arrives as an argument: `ConfigTools`, `HelperContext`, `StepContext`, `ReportContext`. `lib/extensions.js` is the one module that imports an extension file.
+- **Order is written down once.** `SETTLE_ORDER` for steps and `HELPER_ORDER` for helpers, both in `lib/extensions.js`; the order of `BUILT_IN_EXTENSIONS` decides only the other per-slot loops.
+- **A config value is checked by its own resolver, not the registry.** The shape-only keys (`packages`, `assets.purge`, `assets.images`) run a kiss-written Standard Schema through `lib/validation.js`'s `validateSync` as their first step and throw its one sentence unchanged, so every caller of the resolver gets the check. `consent` and `embeds` keep their resolvers: they derive and merge, not only check.
+- **A file it writes is claimed** through `state.assets.outputs.claim(file, owner)`, with a descriptive owner (`'images'`, `'consent client'`).
+- **The report slot is collect only.** Core keeps the key's place, its failure rule and its summary lines (`lib/build-report.js`).
+- **The contract is internal.** No site registers an extension; none of it is in `GUIDE.md`, `llms.txt`, `README.md` or the public types.
+
+Reserved to Phase 5, not specified: **commands** (`kiss-ssg <name>`), **agent lines** (a site's `llms.txt` and skills) and **dependencies** (`sharp` leaving core). `lib/check.js` and `lib/css-audit.js` import their features' modules directly until then.
+
 ## Public interface
 
 - `BUILT_IN_EXTENSIONS`: the frozen list, `[purge, images, learningPackages, consent]` (`lib/purge.js`, `lib/responsive-images.js`, `lib/learning-packages.js`, `lib/consent-manager.js`). Settle order is `SETTLE_ORDER`'s and helper order is `HELPER_ORDER`'s, so this list's order decides only the order of the other per-slot loops.
