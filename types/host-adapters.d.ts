@@ -32,6 +32,8 @@ export function resolveRedirectFormats(format: any): (string | Function)[];
  * @returns {Array<string|Function>}
  */
 export function resolveCacheHeaderFormats(format: any): Array<string | Function>;
+/** @type {Readonly<Record<string, HostAdapter>>} */
+export const ADAPTERS: Readonly<Record<string, HostAdapter>>;
 /**
  * The redirect formats, each with the file it writes beside `redirects.json`
  * and its renderer. `'none'` has no row on purpose: the writer reads a missing
@@ -78,15 +80,23 @@ export type HostAdapter = {
      * whether `config.host` accepts this name
      */
     host: boolean;
+    /**
+     * a format of its own (`file` and `render`), or another adapter's (`format`
+     * alone)
+     */
     redirects?: {
         format: string;
-        file?: string;
-        render?: (rules: import("./redirects.js").RedirectRule[]) => string;
+        file: string;
+        render: (rules: import("./redirects.js").RedirectRule[]) => string;
+    } | {
+        format: string;
     } | "none" | null;
     cacheHeaders?: {
         format: string;
-        file?: string;
-        kind?: "headers-file" | "firebase";
+        file: string;
+        kind: "headers-file" | "firebase";
+    } | {
+        format: string;
     } | "none" | null;
     securityHeaders?: {
         file: string;

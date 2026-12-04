@@ -201,10 +201,12 @@ describe('writeRedirects: format dispatch', () => {
     )
   })
 
-  // The cross-module guard. `config.js` validates the format name and
-  // `redirects.js` dispatches on it, and until these two were tied together a
-  // name added to the validator alone would pass every other test in this
-  // file: `HOST_FORMATS[format]` is `undefined`, the `if (host)` skips, only
+  // The cross-module guard. `config.js` validates the format name against
+  // `REDIRECT_FORMATS` and `writeRedirects` dispatches on `HOST_FORMATS`, both
+  // derived from the adapters in `host-adapters.js`, and until the two were
+  // tied together a name accepted by the validator alone would pass every
+  // other test in this file: `HOST_FORMATS[format]` is `undefined`, the
+  // `if (host)` skips, only
   // the IR is written, and the build reports success. That is precisely the
   // silent no-op this whole block exists to abolish, reintroduced one level up
   // in the maintainer's path rather than the user's. This iterates the
@@ -225,7 +227,7 @@ describe('writeRedirects: format dispatch', () => {
         const host = result.files.filter((file) => file !== ir)
         expect(
           host,
-          `format '${format}' validates but writes no host file — add its row to HOST_FORMATS`,
+          `format '${format}' validates but writes no host file — give its adapter a file and a renderer`,
         ).toHaveLength(1)
         // Written, and not empty: a renderer returning '' would be the same
         // silent nothing wearing a filename.
@@ -650,6 +652,43 @@ describe('writeCacheHeaders', () => {
     })
     expect(result.formats).toEqual([])
     expect(await fs.pathExists(path.join(root, '_headers'))).toBe(false)
+  })
+
+  // A writer function is site code running in a build: what it returns is
+  // written under the build folder or refused, never anywhere else. The
+  // redirect writer's guards have had these cases since 2.4; the cache
+  // writer's had none until pulse 3 of the hosting move found the gap.
+  it('writes what a writer function returns, and refuses an entry that would write elsewhere', async () => {
+    await touch('css/site.a1b2c3d4.css')
+    const run = (returned) =>
+      writeCacheHeaders({
+        config: resolveConfig({ cacheHeaders: { format: () => returned } }),
+        root,
+        manifest,
+      })
+    const written = await run({ file: 'hosting/cache.txt', contents: 'x' })
+    expect(written.formats).toEqual(['custom'])
+    expect(
+      await fs.readFile(path.join(root, 'hosting', 'cache.txt'), 'utf8'),
+    ).toBe('x')
+    await expect(run({ contents: 'x' })).rejects.toThrow(
+      'config.cacheHeaders.format writer returned an entry with no `file`',
+    )
+    await expect(run({ file: 'a.txt', contents: 1 })).rejects.toThrow(
+      'config.cacheHeaders.format writer returned a non-string `contents` for a.txt',
+    )
+    const absolute = path.resolve(root, '..', 'elsewhere.txt')
+    await expect(run({ file: absolute, contents: 'x' })).rejects.toThrow(
+      `config.cacheHeaders.format writer returned an absolute path (${absolute}); paths are relative to the build folder`,
+    )
+    await expect(
+      run({ file: '../elsewhere.txt', contents: 'x' }),
+    ).rejects.toThrow(
+      'config.cacheHeaders.format writer returned a path outside the build folder (../elsewhere.txt)',
+    )
+    expect(await fs.pathExists(path.resolve(root, '..', 'elsewhere.txt'))).toBe(
+      false,
+    )
   })
 })
 

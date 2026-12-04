@@ -28,7 +28,7 @@ export function normaliseWriterOutput(returned: any, buildDir: string): {
  * @property {boolean} unset whether this build has aliases, emitted no host file, and never chose — the upgrade case worth one notice
  */
 /**
- * Writes the redirects. The one impure function here.
+ * Writes the redirects.
  *
  * Two files at most: `redirects.json` (the host-neutral IR, always) and the one
  * `config.redirects.format` names (`_redirects` by default). A custom writer

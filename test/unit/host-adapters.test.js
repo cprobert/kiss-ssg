@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  ADAPTERS,
   CACHE_HEADER_FORMATS,
   CACHE_HEADER_FORMAT_NAMES,
   HOSTS,
@@ -84,6 +85,38 @@ describe('the host tables', () => {
       'firebase',
       'none',
     ])
+  })
+
+  // Nothing checks an adapter when the module loads, so these are its checks:
+  // a host that leaves a concern out would put `undefined` in `HOSTS`, and a
+  // format of its own with no file would write a file named `undefined`.
+  it('come from adapters that each say everything a table needs', () => {
+    const KINDS = ['headers-file', 'firebase']
+    for (const [name, adapter] of Object.entries(ADAPTERS)) {
+      if (adapter.host)
+        for (const concern of ['redirects', 'cacheHeaders', 'securityHeaders'])
+          expect(adapter[concern], `${name}.${concern}`).not.toBeUndefined()
+      for (const concern of ['redirects', 'cacheHeaders']) {
+        const cell = adapter[concern]
+        if (typeof cell !== 'object' || cell === null) continue
+        const where = `${name}.${concern}`
+        // A file of its own exactly when the format is its own name; a
+        // reused format names an adapter that has one.
+        expect('file' in cell, where).toBe(cell.format === name)
+        if ('file' in cell) {
+          expect(cell.file, where).toMatch(/^[^/\\]+$/)
+          if (concern === 'redirects')
+            expect(typeof cell.render, where).toBe('function')
+          else expect(KINDS, where).toContain(cell.kind)
+        } else
+          expect('file' in ADAPTERS[cell.format][concern], where).toBe(true)
+      }
+      const security = adapter.securityHeaders
+      if (typeof security === 'object' && security !== null) {
+        expect(security.file, name).toMatch(/^[^/\\]+$/)
+        expect(KINDS, name).toContain(security.kind)
+      }
+    }
   })
 
   it('are frozen', () => {
