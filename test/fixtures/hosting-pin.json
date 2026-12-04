@@ -682,6 +682,142 @@
         "success: <build>/redirects.json",
         "success: <build>/redirects.firebase.json"
       ]
+    },
+    "firebase lookalike": {
+      "files": {
+        "_headers": "/*\n  Content-Security-Policy: default-src self\n",
+        "cache-headers.firebase.json": "{\n  \"headers\": [\n    {\n      \"regex\": \"^/(?:.*/)?[^/]+\\\\.[0-9a-f]{8}\\\\.(?:css|js|avif|webp|jpg|png)$\",\n      \"headers\": [\n        {\n          \"key\": \"Cache-Control\",\n          \"value\": \"public, max-age=31536000, immutable\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "cache-headers.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"path\": \"/css/site.6700e3e5.css\",\n      \"headers\": {\n        \"Cache-Control\": \"public, max-age=31536000, immutable\"\n      }\n    }\n  ]\n}\n",
+        "redirects.firebase.json": "{\n  \"redirects\": [\n    {\n      \"source\": \"/about-us/\",\n      \"destination\": \"/about\",\n      \"type\": 301\n    },\n    {\n      \"source\": \"/team\",\n      \"destination\": \"/about\",\n      \"type\": 301\n    }\n  ]\n}\n",
+        "redirects.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"from\": \"/about-us/\",\n      \"to\": \"/about\",\n      \"status\": 301\n    },\n    {\n      \"from\": \"/team\",\n      \"to\": \"/about\",\n      \"status\": 301\n    }\n  ]\n}\n"
+      },
+      "redirects": {
+        "file": "<build>/redirects.firebase.json",
+        "aliases": 2,
+        "removed": [],
+        "collisions": [],
+        "moved": [],
+        "rules": [
+          { "from": "/about-us/", "to": "/about" },
+          { "from": "/team", "to": "/about" }
+        ],
+        "json": "<build>/redirects.json",
+        "formats": ["firebase"],
+        "files": ["<build>/redirects.json", "<build>/redirects.firebase.json"],
+        "dropped": []
+      },
+      "cacheHeaders": {
+        "rules": [
+          {
+            "path": "/css/site.6700e3e5.css",
+            "headers": {
+              "Cache-Control": "public, max-age=31536000, immutable"
+            }
+          }
+        ],
+        "files": [
+          "<build>/cache-headers.json",
+          "<build>/cache-headers.firebase.json"
+        ],
+        "formats": ["firebase"],
+        "unset": false,
+        "merged": false
+      },
+      "log": [
+        "success: <build>/redirects.json",
+        "success: <build>/redirects.firebase.json",
+        "warn: cache headers: /img/photo.0123abcd.png is not hashed, but its name matches the Firebase pattern for hashed files, so Firebase will cache it for a year — rename it"
+      ]
+    },
+    "security the site sets": {
+      "files": {
+        "_headers": "/*\n  X-Content-Type-Options: nosniff\n\n# kiss-ssg: cache headers for hashed files (generated, do not edit)\n/css/site.6700e3e5.css\n  Cache-Control: public, max-age=31536000, immutable\n# kiss-ssg: end of cache headers\n\n# kiss-ssg: security headers (generated, do not edit)\n/*\n  Strict-Transport-Security: max-age=63072000\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: geolocation=(), camera=(), microphone=()\n# kiss-ssg: end of security headers\n",
+        "_redirects": "/about-us/ /about 301\n/team /about 301\n",
+        "cache-headers.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"path\": \"/css/site.6700e3e5.css\",\n      \"headers\": {\n        \"Cache-Control\": \"public, max-age=31536000, immutable\"\n      }\n    }\n  ]\n}\n",
+        "redirects.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"from\": \"/about-us/\",\n      \"to\": \"/about\",\n      \"status\": 301\n    },\n    {\n      \"from\": \"/team\",\n      \"to\": \"/about\",\n      \"status\": 301\n    }\n  ]\n}\n",
+        "security-headers.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"path\": \"/*\",\n      \"headers\": {\n        \"Strict-Transport-Security\": \"max-age=63072000\",\n        \"X-Content-Type-Options\": \"nosniff\",\n        \"Referrer-Policy\": \"strict-origin-when-cross-origin\",\n        \"Permissions-Policy\": \"geolocation=(), camera=(), microphone=()\"\n      }\n    }\n  ]\n}\n"
+      },
+      "redirects": {
+        "file": "<build>/_redirects",
+        "aliases": 2,
+        "removed": [],
+        "collisions": [],
+        "moved": [],
+        "rules": [
+          { "from": "/about-us/", "to": "/about" },
+          { "from": "/team", "to": "/about" }
+        ],
+        "json": "<build>/redirects.json",
+        "formats": ["netlify"],
+        "files": ["<build>/redirects.json", "<build>/_redirects"],
+        "dropped": []
+      },
+      "cacheHeaders": {
+        "rules": [
+          {
+            "path": "/css/site.6700e3e5.css",
+            "headers": {
+              "Cache-Control": "public, max-age=31536000, immutable"
+            }
+          }
+        ],
+        "files": ["<build>/cache-headers.json", "<build>/_headers"],
+        "formats": ["netlify"],
+        "unset": false,
+        "merged": true
+      },
+      "log": [
+        "success: <build>/redirects.json",
+        "success: <build>/_redirects",
+        "notice: security headers: the site's _headers already sets X-Content-Type-Options, so kiss left it to the site"
+      ]
+    },
+    "stale": {
+      "files": {
+        "_headers": "/*\n  Content-Security-Policy: default-src self\n\n# kiss-ssg: cache headers for hashed files (generated, do not edit)\n/css/site.6700e3e5.css\n  Cache-Control: public, max-age=31536000, immutable\n# kiss-ssg: end of cache headers\n\n# kiss-ssg: security headers (generated, do not edit)\n/*\n  Strict-Transport-Security: max-age=63072000\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: geolocation=(), camera=(), microphone=()\n# kiss-ssg: end of security headers\n",
+        "_redirects": "/about-us/ /about 301\n/team /about 301\n",
+        "cache-headers.firebase.json": "{\n  \"headers\": [\n    {\n      \"regex\": \"^/(?:.*/)?[^/]+\\\\.[0-9a-f]{8}\\\\.(?:css|js|avif|webp|jpg|png)$\",\n      \"headers\": [\n        {\n          \"key\": \"Cache-Control\",\n          \"value\": \"public, max-age=31536000, immutable\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "cache-headers.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"path\": \"/css/site.6700e3e5.css\",\n      \"headers\": {\n        \"Cache-Control\": \"public, max-age=31536000, immutable\"\n      }\n    }\n  ]\n}\n",
+        "redirects.firebase.json": "{\n  \"redirects\": [\n    {\n      \"source\": \"/about-us/\",\n      \"destination\": \"/about\",\n      \"type\": 301\n    },\n    {\n      \"source\": \"/team\",\n      \"destination\": \"/about\",\n      \"type\": 301\n    }\n  ]\n}\n",
+        "redirects.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"from\": \"/about-us/\",\n      \"to\": \"/about\",\n      \"status\": 301\n    },\n    {\n      \"from\": \"/team\",\n      \"to\": \"/about\",\n      \"status\": 301\n    }\n  ]\n}\n",
+        "security-headers.firebase.json": "{\n  \"headers\": [\n    {\n      \"source\": \"**\",\n      \"headers\": [\n        {\n          \"key\": \"Strict-Transport-Security\",\n          \"value\": \"max-age=63072000\"\n        },\n        {\n          \"key\": \"X-Content-Type-Options\",\n          \"value\": \"nosniff\"\n        },\n        {\n          \"key\": \"Referrer-Policy\",\n          \"value\": \"strict-origin-when-cross-origin\"\n        },\n        {\n          \"key\": \"Permissions-Policy\",\n          \"value\": \"geolocation=(), camera=(), microphone=()\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "security-headers.json": "{\n  \"version\": 1,\n  \"rules\": [\n    {\n      \"path\": \"/*\",\n      \"headers\": {\n        \"Strict-Transport-Security\": \"max-age=63072000\",\n        \"X-Content-Type-Options\": \"nosniff\",\n        \"Referrer-Policy\": \"strict-origin-when-cross-origin\",\n        \"Permissions-Policy\": \"geolocation=(), camera=(), microphone=()\"\n      }\n    }\n  ]\n}\n"
+      },
+      "redirects": {
+        "file": "<build>/_redirects",
+        "aliases": 2,
+        "removed": [],
+        "collisions": [],
+        "moved": [],
+        "rules": [
+          { "from": "/about-us/", "to": "/about" },
+          { "from": "/team", "to": "/about" }
+        ],
+        "json": "<build>/redirects.json",
+        "formats": ["netlify"],
+        "files": ["<build>/redirects.json", "<build>/_redirects"],
+        "dropped": []
+      },
+      "cacheHeaders": {
+        "rules": [
+          {
+            "path": "/css/site.6700e3e5.css",
+            "headers": {
+              "Cache-Control": "public, max-age=31536000, immutable"
+            }
+          }
+        ],
+        "files": ["<build>/cache-headers.json", "<build>/_headers"],
+        "formats": ["netlify"],
+        "unset": false,
+        "merged": true
+      },
+      "log": [
+        "success: <build>/redirects.json",
+        "success: <build>/_redirects",
+        "warn: cache headers: the build folder still has cache-headers.firebase.json, from an earlier build (cleanBuild: false keeps the folder) — this build did not write it. Delete stale output by hand, or leave it if another Kiss instance in this folder wrote it",
+        "warn: security headers: the build folder still has security-headers.firebase.json, from an earlier build (cleanBuild: false keeps the folder) — this build did not write it. Delete stale output by hand, or leave it if another Kiss instance in this folder wrote it"
+      ]
     }
   }
 }

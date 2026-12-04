@@ -34,7 +34,15 @@ const cacheWriter = (rules) => ({
   contents: JSON.stringify(rules),
 })
 
-/** @type {Record<string, { config: object, consent?: boolean }>} */
+/**
+ * `files` adds to or replaces the site's files; `before` is a first build into
+ * the same folder, whose log is not recorded, so the second can find what it
+ * left.
+ *
+ * @typedef {{ config: object, consent?: boolean, files?: Record<string, string>, before?: object }} HostingScenario
+ */
+
+/** @type {Record<string, HostingScenario>} */
 export const HOSTING_SCENARIOS = {
   netlify: { config: { host: 'netlify' } },
   cloudflare: { config: { host: 'cloudflare' } },
@@ -63,22 +71,41 @@ export const HOSTING_SCENARIOS = {
     config: { host: 'firebase', consent: CONSENT_CONFIG },
     consent: true,
   },
+  // An unhashed image whose name looks hashed: Firebase's pattern would cache
+  // it for a year, and the build says so.
+  'firebase lookalike': {
+    config: { host: 'firebase' },
+    files: { 'src/assets/img/photo.0123abcd.png': 'png' },
+  },
+  // A header the site's own `_headers` already sets is left to the site.
+  'security the site sets': {
+    config: { host: 'netlify', securityHeaders: true },
+    files: { 'src/assets/_headers': '/*\n  X-Content-Type-Options: nosniff\n' },
+  },
+  // Firebase's files, then a Netlify build into the same folder under
+  // `cleanBuild: false`: the stale-file warnings.
+  stale: {
+    before: { host: 'firebase', securityHeaders: true },
+    config: { host: 'netlify', securityHeaders: true, cleanBuild: false },
+  },
 }
 
 /**
  * The scenario's files: the hosting site, plus the consent site's pages for
  * the consent scenario.
  *
- * @param {{ consent?: boolean }} scenario
+ * @param {HostingScenario} scenario
  */
-export const scenarioFiles = (scenario) =>
-  scenario.consent
+export const scenarioFiles = (scenario) => ({
+  ...(scenario.consent
     ? {
         ...CONSENT_FILES,
         ...HOSTING_PIN_FILES,
         'src/pages/index.hbs': CONSENT_FILES['src/pages/index.hbs'],
       }
-    : HOSTING_PIN_FILES
+    : HOSTING_PIN_FILES),
+  ...scenario.files,
+})
 
 /**
  * Builds one scenario with a given Kiss and site, and returns what a site sees
@@ -87,9 +114,24 @@ export const scenarioFiles = (scenario) =>
  *
  * @param {*} Kiss
  * @param {{ folders: object, build: string, root: string }} site
- * @param {{ config: object, consent?: boolean }} scenario
+ * @param {HostingScenario} scenario
  */
 export async function buildScenario(Kiss, site, scenario) {
+  const build = async (config, logger) => {
+    const kiss = new Kiss({ folders: site.folders, ...BASE, ...config, logger })
+    kiss.page({ view: 'index.hbs' })
+    kiss.page({ view: 'about.hbs', aliases: ['/about-us/', '/team'] })
+    if (scenario.consent) {
+      kiss.page({ view: 'cookies.hbs' })
+      kiss.page({ view: 'privacy.hbs' })
+    }
+    kiss.generate()
+    await kiss.complete()
+    const report = kiss.report()
+    await kiss.close()
+    return report
+  }
+  if (scenario.before) await build(scenario.before, silentLogger)
   const log = []
   const logger = Object.fromEntries(
     Object.keys(silentLogger).map((level) => [
@@ -99,22 +141,7 @@ export async function buildScenario(Kiss, site, scenario) {
         : (...args) => log.push(`${level}: ${args.join(' ')}`),
     ]),
   )
-  const kiss = new Kiss({
-    folders: site.folders,
-    ...BASE,
-    ...scenario.config,
-    logger,
-  })
-  kiss.page({ view: 'index.hbs' })
-  kiss.page({ view: 'about.hbs', aliases: ['/about-us/', '/team'] })
-  if (scenario.consent) {
-    kiss.page({ view: 'cookies.hbs' })
-    kiss.page({ view: 'privacy.hbs' })
-  }
-  kiss.generate()
-  await kiss.complete()
-  const report = kiss.report()
-  await kiss.close()
+  const report = await build(scenario.config, logger)
   return normalise(
     {
       files: hostFiles(site.build),
