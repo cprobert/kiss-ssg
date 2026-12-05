@@ -18,7 +18,7 @@ Run a [Standard Schema](https://standardschema.dev) (v1) and say what failed: th
 
 ## Depends on
 
-Nothing. It is a leaf, so an extension file, `lib/extensions.js`, `lib/config.js` and `lib/page-registry.js` can each import it first without a cycle.
+Nothing at runtime; one JSDoc type, `KissSchema`, from `lib/kiss.js`. It is a leaf, so an extension file, `lib/extensions.js`, `lib/config.js` and `lib/page-registry.js` can each import it first without a cycle.
 
 ## Depended on by
 

@@ -5,8 +5,9 @@
  * defaults, coercions and dropped keys, is never handed on, so adding a
  * schema changes nothing a passing value does.
  *
- * A leaf: it imports nothing, so an extension file, `lib/extensions.js`,
- * `lib/config.js` and `lib/page-registry.js` can all import it first.
+ * A leaf: it has no runtime import (its one import is a JSDoc type, from
+ * `lib/kiss.js`), so an extension file, `lib/extensions.js`, `lib/config.js`
+ * and `lib/page-registry.js` can all import it first.
  */
 /**
  * One thing a schema found wrong: its message, and where in the value, as

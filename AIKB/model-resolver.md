@@ -23,7 +23,7 @@ Resolves `options.model` (in any of its four accepted shapes) into `{ id, data }
 
 ## Depended on by
 
-`lib/page-registry.js` (`resolveModel`, in `registerPage`).
+`lib/page-registry.js` (`resolveModel`, in `registerPage`; `readRecordsFromFolder`, when a page's `schema` fails a folder's record and the failure names its file).
 
 ## Non-obvious behavior
 

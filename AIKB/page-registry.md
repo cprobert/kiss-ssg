@@ -65,7 +65,7 @@ documentation and their `return this`, and pass `stateOf(this)`.
 ## Depends on
 
 `fs-extra` (`existsSync`, `outputJson`), `node:path`, `node:util` (`inspect`, for the debug dump of a failure), `./staging.js` (`unstageText`), `./utils.js` (the default object; `isUrlModel` and `redactUrl`, for the `No view specified` log), `./kiss-page.js`
-(`KissPage`, `withoutConfig`), `./model-resolver.js`, `./controller-resolver.js`, `./aikb.js` (`pageOrigin`), `./config.js`
+(`KissPage`, `withoutConfig`), `./model-resolver.js` (`resolveModel`; `readRecordsFromFolder`, to name a folder's failing record), `./validation.js` (`isSchema`, `validate`, `pathOf`, for a page's `schema`), `./controller-resolver.js`, `./aikb.js` (`pageOrigin`), `./config.js`
 (`resolveMarkdownCopies`, `redactFetchHeaders`), `./extensions.js` (`pageOptionProblem`), `./staging.js`
 (`writeRoot`); the `PageOptions` typedef from `./kiss.js` and the `BuildState` and `StackEntry`
 typedefs from `./build-state.js`, as type-only imports.

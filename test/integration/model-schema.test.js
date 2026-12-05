@@ -4,6 +4,7 @@ import Kiss from '../helpers/kiss.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite, waitFor } from '../helpers/site.js'
 import { stateOf } from '../helpers/state.js'
+import { replaySession } from '../../lib/rebuild.js'
 
 // A page's `schema` (the contract plan's move 4), through `Kiss`, with
 // hand-written Standard Schemas: the edge cases a library would not reach.
@@ -360,11 +361,38 @@ describe('the schema object goes nowhere past the check', () => {
   })
 
   it('checks again on a replay', async () => {
-    const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
-      k.page({ view: 'a.hbs', model: { title: 1 }, schema: titled() }),
+    let calls = 0
+    const counted = schemaOf(() => {
+      calls++
+      return []
+    })
+    await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
+      k.page({ view: 'a.hbs', model: { title: 'T' }, schema: counted }),
     )
-    expect(failures).toHaveLength(1)
-    const registration = stateOf(kiss).registry.registrations.at(-1)
-    expect(registration.schema).toBeDefined()
+    expect(calls).toBe(1)
+    // A whole-site watch replay re-registers from the stored registration,
+    // which kept the schema.
+    await replaySession(stateOf(kiss))
+    expect(calls).toBe(2)
+  })
+
+  it('checks nothing, and builds nothing, for .pages() over a model that is not an array', async () => {
+    let calls = 0
+    const { failures, lines } = await build(
+      { 'src/pages/post.hbs': '<p>x</p>' },
+      (k) =>
+        k.pages({
+          view: 'post.hbs',
+          model: { title: 'one' },
+          schema: schemaOf(() => {
+            calls++
+            return []
+          }),
+        }),
+    )
+    // As before schemas: one logged line, no failure, no page.
+    expect(calls).toBe(0)
+    expect(failures).toEqual([])
+    expect(lines).toContain('error: Data in dynamic model must be an array')
   })
 })
