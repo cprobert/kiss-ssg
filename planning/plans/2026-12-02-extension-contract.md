@@ -1778,3 +1778,28 @@ register no page). The operator decided the five open items and two the critique
   `{ data: null, error }`), with both cases pinned; a `null` file in a folder is still dropped
   and never validated, said in `GUIDE.md`; a schema that throws fails with
   `schema: <source>: <its message>`.
+
+#### Settled at pulse 6 (2026-12-05, the operator's choices, each the recommendation)
+
+- **The sentences**, redrafted after the advisor's read; slice 2 prints each from a scratch build
+  before a test pins it:
+  - a bad shape: `schema must be a Standard Schema, from a library that implements
+standardschema.dev, got object (post.hbs)`; for a value with `@type` or `@context`:
+    `schema must be a Standard Schema, got a schema.org object: structured data goes in the
+template, as a <script type="application/ld+json"> (post.hbs)`;
+  - no model: `schema needs a model to check, and this page has none: it checks the model as
+given, not what a controller makes (post.hbs)`;
+  - a failing record: `schema: blog/post-1.json: title: Expected string, received number; date:
+Invalid date (post.hbs)`: the source once, the issues joined by `; `, the view last.
+- **The cap:** the first 10 issues, then `and N more issues` (`and 1 more issue`).
+- **The libraries:** Valibot is the devDependency and Zod the clean room's. Measured in a scratch
+  install: `valibot@1.6.0` and `zod@4.6.7` both report `~standard.version` 1, the install added
+  only the two packages, and neither declares Node `engines`; the floor is CI's floor leg, which
+  runs the integration test. Valibot's issue paths are `{ key, … }` objects
+  (`Invalid type: Expected string but received 1`) and Zod's plain keys
+  (`Invalid input: expected string, received number`), so the suite and the clean room meet both
+  shapes `pathOf` reads.
+- **The type check:** in the clean room, whose agent typechecks its own router against the packed
+  types (`tsc --noEmit --checkJs`), the way a site meets the type. No new tooling here.
+- **The `llms.txt` cut:** the `Kiss.mode` sentence on the commands line (49 characters), which
+  `GUIDE.md` holds in full (lines 51 and 53), makes room for the `.page()` line's `schema`.
