@@ -57,6 +57,11 @@ export const SECURITY_HEADER_FORMATS: Readonly<Record<string, {
     file: string;
     kind: "headers-file" | "firebase";
 }>>;
+/**
+ * What a person still has to do with a host's security-header file, by the
+ * format that wrote it (`firebase`: merge the fragment), logged as a notice.
+ */
+export const SECURITY_HEADER_NOTICES: Readonly<Record<string, string>>;
 export const REDIRECT_FORMATS: readonly string[];
 export const CACHE_HEADER_FORMAT_NAMES: readonly string[];
 export const HOSTS: Readonly<{
@@ -98,8 +103,13 @@ export type HostAdapter = {
     } | {
         format: string;
     } | "none" | null;
+    /**
+     * `notice`, when set, is logged after the file is written: what a person still
+     * has to do with it
+     */
     securityHeaders?: {
         file: string;
         kind: "headers-file" | "firebase";
+        notice?: string;
     } | "none" | null;
 };

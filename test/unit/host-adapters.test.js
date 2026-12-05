@@ -8,6 +8,7 @@ import {
   HOST_NO_CACHE_HEADERS,
   REDIRECT_FORMATS,
   SECURITY_HEADER_FORMATS,
+  SECURITY_HEADER_NOTICES,
   resolveCacheHeaderFormats,
   resolveRedirectFormats,
 } from '../../lib/host-adapters.js'
@@ -56,6 +57,12 @@ describe('the host tables', () => {
       netlify: { file: '_headers', kind: 'headers-file' },
       cloudflare: { file: '_headers', kind: 'headers-file' },
       firebase: { file: 'security-headers.firebase.json', kind: 'firebase' },
+    })
+    // The sentence lib/build-finish.js logged literally before the notice
+    // became the adapter's (move 3, slice 5c).
+    expect(SECURITY_HEADER_NOTICES).toEqual({
+      firebase:
+        'security headers: merge security-headers.firebase.json into firebase.json. Firebase replaces HSTS on *.web.app; only a custom domain serves it',
     })
     expect(HOSTS).toEqual({
       netlify: { redirects: 'netlify', cacheHeaders: 'netlify' },
@@ -115,6 +122,8 @@ describe('the host tables', () => {
       if (typeof security === 'object' && security !== null) {
         expect(security.file, name).toMatch(/^[^/\\]+$/)
         expect(KINDS, name).toContain(security.kind)
+        if ('notice' in security)
+          expect(security.notice, name).toMatch(/^security headers: /)
       }
     }
   })
@@ -124,6 +133,7 @@ describe('the host tables', () => {
       HOST_FORMATS,
       CACHE_HEADER_FORMATS,
       SECURITY_HEADER_FORMATS,
+      SECURITY_HEADER_NOTICES,
       HOSTS,
       REDIRECT_FORMATS,
       CACHE_HEADER_FORMAT_NAMES,
