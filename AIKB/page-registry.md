@@ -52,10 +52,11 @@ documentation and their `return this`, and pass `stateOf(this)`.
     its own file (`resolveModel`'s `files`, from the read that resolved it, never a second read),
     and any other array's item by `<source> [item i]`, counting from 1 like the page
     `<view> [item i]` it fails. A schema that throws fails with
-    `schema: <source>: <its message> (<view>)`, with no `cause`. Every URL in a library's own text
-    (an issue's path and message, a thrown message) goes through `redactUrl` (`redactUrlsIn`),
-    since a message quotes the value it rejected and a record's key may be a URL (Codex, at the
-    phase exit, rounds 1 and 2).
+    `schema: <source>: <its message> (<view>)`, its `cause` kept. kiss redacts what it writes itself,
+    the source; the library's own text (an issue's path and message, a thrown message) is printed
+    as it wrote it, as a controller's thrown message is. Codex's phase-exit rounds 1 to 3 found a
+    guessed URL boundary inside that text leaking three ways, and the operator chose this rule
+    over a fourth guess.
 - `preparePage(state, options, origin, idPrefix, directory, order)` → the stack entry, or `null`
   when the page failed (a duplicate output path, a duplicate explicit id, an invalid `canonical`).
 - `idIndexFor(state)` → `{ byId, withdrawn }`, memoised on `build.idIndex`.

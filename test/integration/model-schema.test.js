@@ -340,57 +340,34 @@ describe('a record that does not match fails its own page, naming its source', (
     ])
   })
 
-  // Codex, at the phase exit: a schema library's message quotes the value it
-  // rejected, so a record's URL reached the log with its credentials. Every
-  // URL in the sentence is redacted as a URL model's source is. Round 2: an
-  // issue's path too, since a record's key may be a URL.
-  it('redacts a URL a schema quotes, from an issue, a path and a throw', async () => {
-    const url = 'https://user:pass@example.test/data?token=probe-secret#frag'
-    const { failures } = await build(
-      {
-        'src/pages/a.hbs': '<p>a</p>',
-        'src/pages/b.hbs': '<p>b</p>',
-        'src/pages/c.hbs': '<p>c</p>',
-      },
-      (k) =>
-        k
-          .page({
-            view: 'a.hbs',
-            model: { link: url },
-            schema: schemaOf((value) => [
-              {
-                message: `Expected number but received "${value.link}"`,
-                path: ['link'],
-              },
-            ]),
-          })
-          .page({
-            view: 'b.hbs',
-            model: { link: url },
-            schema: {
-              '~standard': {
-                version: 1,
-                validate: (value) => {
-                  throw new Error(`cannot read ${value.link}`)
-                },
-              },
-            },
-          })
-          .page({
-            view: 'c.hbs',
-            model: { [url]: 1 },
-            schema: schemaOf((value) =>
-              Object.keys(value).map((key) => ({
-                message: 'Expected string',
-                path: [key],
-              })),
-            ),
-          }),
+  // The operator's choice at the phase exit (Codex, rounds 1 to 3): kiss
+  // redacts what it writes itself, the source, and prints a library's own
+  // text (an issue's path and message) as the library wrote it, as it prints
+  // a controller's thrown message. A boundary guessed inside someone else's
+  // text was found wrong three rounds running.
+  it("prints a library's path and message as written, and its own source redacted", async () => {
+    const quoted = 'https://example.test/data?token=t'
+    vi.stubGlobal('fetch', async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: async () => JSON.stringify({ [quoted]: 1 }),
+      json: async () => ({ [quoted]: 1 }),
+    }))
+    const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
+      k.page({
+        view: 'a.hbs',
+        model: 'https://api.example/a?token=secret',
+        schema: schemaOf((value) =>
+          Object.keys(value).map((key) => ({
+            message: `Expected string but received "${key}"`,
+            path: [key],
+          })),
+        ),
+      }),
     )
-    expect(messages(failures).sort()).toEqual([
-      'a.hbs => schema: inline model: link: Expected number but received "https://example.test/data?token=[redacted]" (a.hbs)',
-      'b.hbs => schema: inline model: cannot read https://example.test/data?token=[redacted] (b.hbs)',
-      'c.hbs => schema: inline model: https://example.test/data?token=[redacted]: Expected string (c.hbs)',
+    expect(messages(failures)).toEqual([
+      `a.hbs => schema: https://api.example/a?token=[redacted]: ${quoted}: Expected string but received "${quoted}" (a.hbs)`,
     ])
   })
 

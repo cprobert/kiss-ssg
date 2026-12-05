@@ -1817,5 +1817,12 @@ of the folder named the wrong file when the folder changed between the two reads
 now returns a folder's `files` beside its `data`, from its one read, and `readModelsFromFolder`
 is gone. What M2 protected still holds: `lib/page-registry.js` keeps `files` out of the
 registration's result, so `complete()`'s data is `{ id, data }` as before
-(`test/integration/model-data.test.js`). The same round redacts every URL a schema library's
-message quotes, since a message quotes the rejected value.
+(`test/integration/model-data.test.js`). The same round redacted every URL a schema library's
+message quotes, since a message quotes the rejected value; rounds 2 and 3 each found that guessed
+boundary leaking another way (a URL as a key, an apostrophe in a password).
+
+_Settled after round 3 (2026-12-05, the operator's choice, as recommended):_ **a library's text is
+printed as it wrote it.** kiss redacts what it writes itself, the source; an issue's path and
+message and a thrown message are the library's, printed as a controller's thrown message already
+is (measured on `main` and on this branch: `Error in controller for a.hbs: cannot read
+https://user:pass@…`). The redaction is removed. The stop rule's category 5 is amended to match.
