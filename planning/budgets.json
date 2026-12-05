@@ -1,5 +1,5 @@
 {
-  "coreLines": 37704,
+  "coreLines": 37705,
   "privateReach": 0,
   "anyAnnotations": 67,
   "runtimeDeps": 22,
@@ -8,6 +8,6 @@
   "llmsTxtChars": 15983,
   "msPerPage": 2.5,
   "failureBoilerplate": 0,
-  "aikbBytes": 1130090,
+  "aikbBytes": 1130409,
   "sessionLogs": 85
 }
