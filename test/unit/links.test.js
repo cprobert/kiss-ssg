@@ -503,6 +503,26 @@ describe('checkLinks', () => {
     expect(result.checked).toBe(2)
   })
 
+  it('reads the doubled slash under a siteUrl prefix and extensionLess as it reads one slash', () => {
+    const built = new Set(['public/index.html', 'public/about/index.html'])
+    const result = checkLinks({
+      pages: [
+        {
+          buildTo: './public/index.html',
+          links: ['//docs/about/', '//cdn.example/about/'],
+        },
+        { buildTo: './public/about/index.html', links: [] },
+      ],
+      buildDir: './public',
+      siteUrl: 'https://site.example/docs',
+      extensionLess: true,
+      exists: (file) => built.has(file),
+    })
+    expect(result.broken).toEqual([
+      { page: './public/index.html', href: '//docs/about/' },
+    ])
+  })
+
   it('does not list a reference to a page that failed, and counts it', () => {
     const result = checkLinks({
       pages,
