@@ -963,7 +963,7 @@ describe('link', () => {
   it('throws for an unknown id, naming the id and the page that asked', () => {
     linkHbs({ about: 'about.html' })
     expect(() => renderIn('{{link "contact"}}')).toThrow(
-      'link: no page with id "contact". This build has 1 ids; kiss-ssg check lists them. (asked by index.hbs / /)',
+      'link: no page with id "contact". This build has 1 id; each page\'s is its `id` in kiss-ssg check\'s JSON report. (asked by index.hbs / /)',
     )
   })
 

@@ -113,22 +113,21 @@ describe('createBuildState', () => {
         },
         redirectsFormats: [],
         redirectsFiles: [],
-        redirectsUnset: false,
         results: {
           links: null,
           audit: null,
           robots: null,
           redirects: null,
-          cacheHeaders: null,
           aikb: null,
-        },
-        runs: {
-          redirects: null,
-          cacheHeaders: null,
         },
         extensions: {
           purge: { run: null, result: null },
           images: { run: null, result: null },
+          hosting: {
+            runs: { redirects: null, cacheHeaders: null },
+            cacheHeaders: null,
+            redirectsUnset: false,
+          },
           packages: { run: null, result: null },
           consent: { registry: null, client: null, clientName: null },
         },
@@ -162,7 +161,7 @@ describe('createBuildState', () => {
     expect(a.idNoticed).not.toBe(b.idNoticed)
     expect(a.paths).not.toBe(b.paths)
     expect(a.results).not.toBe(b.results)
-    expect(a.runs).not.toBe(b.runs)
+    expect(a.extensions.hosting.runs).not.toBe(b.extensions.hosting.runs)
   })
 
   it('keeps a frozen copy of the run request, never the request itself', () => {

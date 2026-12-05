@@ -689,6 +689,7 @@ _Note:_ Slugs and path segments are slugified: accented Latin letters are transl
 What the option list above leaves implicit:
 
 - A `model` given as a folder name loads every `*.json` in it as an array. A URL model whose response is not 2xx fails that page.
+- `schema` checks the model against a Standard Schema (Zod, Valibot, ArkType…) and fails a record that does not match, naming its file and field: see **Checking a model** under `.pages()`.
 - `ext` defaults to `html`. A leading `.` is stripped and the rest slugified, so an `ext` derived from model data cannot steer the output path (`'.xml'` → `xml`, `'../x'` → `x`).
 - `aliases` lists old URL paths this page now answers, each emitted as a `301` (see **Redirects**); a leading `/` is optional, so `/menu` and `menu` write the same rule. On a `.pages()` fan-out the aliases belong to each **record**, never to the registration.
 - `config` overrides settings for this page only, including `extensionLess`: on an `extensionLess` site, `config: { extensionLess: false }` with `slug: '404'` writes `404.html` rather than `404/index.html`, which is the filename Netlify and Cloudflare Pages look for and will not fall back from.
@@ -750,6 +751,30 @@ kiss
 The report carries `ids`, and the next build's rename finding (`moved`) pairs pages by id only when the last record used the same setting, so a switch reports no false moves.
 
 Each item's slug is its controller's `slug`, or its record's; with neither, it gets `-N` appended.
+
+#### Checking a model: `schema`
+
+`schema` takes a [Standard Schema](https://standardschema.dev): what Zod, Valibot, ArkType and most schema libraries make. kiss depends on none of them; install the one you use. A record that does not match fails its own page, naming the file and the field; under `.pages()` every other record's page still builds:
+
+```js
+import * as v from 'valibot'
+
+const Bake = v.object({ slug: v.string(), name: v.string(), price: v.number() })
+
+kiss.pages({ view: 'bakes/bake.hbs', model: 'bakes', schema: Bake })
+// schema: bakes/rye.json: price: Invalid type: Expected number but received "4.50" (bakes/bake.hbs)
+```
+
+- **What is checked is the model as it resolves.** For `.pages()`, each record; for `.page()`, the whole model, so a listing page over the same folder takes an array schema (`v.array(Bake)`). It runs before the controller, so a controller that replaces the model is not checked.
+- **A `.page()` schema fails the whole page.** A listing page whose array schema finds one bad record fails, so its id is never claimed and every `{{link}}` to it fails too: one bad field in `bakes/rye.json` can fail the listing and each page that links to it. Give the listing page a schema only if that is what you want; the `.pages()` schema already checks each record.
+- **It only checks.** A schema's defaults, coercions and dropped keys change nothing: the controller and the template get the record as written.
+- **The failure names the record's source:** its own file for a folder model (`bakes/rye.json`); for any other array under `.pages()` (one file holding it, a URL, an array passed directly), the source and the item, counting from 1 like the failing page (`bakes.json [item 2]` fails the page `bakes/bake.hbs [item 2: rye]`); a URL with its query values redacted; `inline model` for an object or array passed directly. A path inside the model counts from 0, as JSON does: a `.page()` over that same file says `bakes.json: [1].price: …`, while a `.page()` over a folder names the record's own file, with no index (`bakes/rye.json: price: …`). At most ten issues are named, and the rest counted.
+- **Keep secrets out of records: a failure can print the value.** kiss redacts only the source it names. The path and message after it are the schema library's own, printed as the library wrote them, and a library that quotes the value it rejected prints that value. A token in a record that fails reaches the build log, the build report, and the `AIKB/last-build.json` that `kiss-ssg aikb` records.
+- **Where you read it:** the line is the page's failure in `check` and in the report; in the build log, a `.pages()` item's line starts `Error preparing page bakes/bake.hbs [item 2: rye]:`.
+- **It needs a model.** A `schema` on a page with none (not even a `<view>.json` it maps automatically) fails the page, and so does a value that is not a Standard Schema. A schema.org object is not one: structured data goes in the template, as a `<script type="application/ld+json">`.
+- **It never reaches the page.** The template, the controller and the dev-mode `.json` beside the page never see it. Your own options object keeps it. Without a `schema`, kiss writes `config` onto the object you pass, and `.page()` also its resolved `model` (and a `controller` it found by the view's name); a page with a `schema` is worked on as a copy, so none of those is written. `.pages()` marks the object `dynamic` either way.
+- A file in a models folder that holds `null` (or `false`, or `0`) is no record: it is left out of the array, so no schema sees it. A `.pages()` model that is not an array fails the build (`.pages() needs a model that resolves to an array, and site.json gave object (post.hbs)`), checking nothing.
+- `config.packages.schemas` is unrelated: it copies a learning package's SCORM schema files.
 
 ### Controller
 
@@ -1047,7 +1072,7 @@ new Kiss({ redirects: { format: ['netlify', 'firebase'] } })
 // writes redirects.json, _redirects AND redirects.firebase.json
 ```
 
-A list because a site can legitimately deploy to more than one host — Netlify previews and Firebase production is a real shape, and choosing one at build time would mean building twice. A bare string or a single function is a list of one. Duplicates collapse, order is kept, and a typo anywhere in the list throws at `new Kiss()` rather than being quietly dropped.
+A list because a site can legitimately deploy to more than one host — Netlify previews and Firebase production is a real shape, and choosing one at build time would mean building twice. A bare string or a single function is a list of one. Duplicates collapse, order is kept, and a typo anywhere in the list throws at `new Kiss()` rather than being quietly dropped. So does a block that is not an object: `redirects: 'netlify'` (and `cacheHeaders: 'netlify'`) is refused, because the format goes inside it, `{ format: 'netlify' }`. So is `false`: to write no host file, say `{ format: 'none' }`.
 
 | `redirects.format`    | Writes                                          | For                                                                                                                                          |
 | --------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

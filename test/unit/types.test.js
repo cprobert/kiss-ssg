@@ -52,10 +52,13 @@ describe('types/ is what `npm run types` emits', () => {
 
 // The declarations a consuming site's editor reads: every file reachable from
 // the entry by an `import("./…")` or `from './…'`. The extension moves hold
-// these byte-identical to the base (planning/plans/
-// 2026-12-02-extension-contract.md §5 and §9), so the list is pinned here
-// rather than re-counted by hand at each move. A module joining or leaving
-// it is a public-surface change to decide, not a count to update.
+// this list as it is (planning/plans/2026-12-02-extension-contract.md §5 and
+// §9), so it is pinned here rather than re-counted by hand at each move. A
+// module joining or leaving it is a public-surface change to decide, not a
+// count to update. The files' contents may change where they declare engine
+// internals: the hosting move took its tables and writers out of three of
+// them, and what a site can name in them is pinned by its emitted text in
+// test/integration/hosting-pin.test.js instead.
 describe('the public type closure', () => {
   const closure = () => {
     const seen = new Set()

@@ -56,14 +56,6 @@ export function runLinkCheck(state: Pick<BuildState, "site" | "staging" | "failu
  */
 export function checkPageIntegrity(state: Pick<BuildState, "site" | "staging" | "failures" | "build">): void;
 /**
- * @param {Pick<BuildState, 'site'|'staging'|'failures'|'render'|'assets'|'build'>} state
- */
-export function writeHostCacheHeaders(state: Pick<BuildState, "site" | "staging" | "failures" | "render" | "assets" | "build">): Promise<void>;
-/**
- * @param {Pick<BuildState, 'site'|'staging'|'failures'|'assets'|'build'>} state
- */
-export function writeAliasRedirects(state: Pick<BuildState, "site" | "staging" | "failures" | "assets" | "build">): Promise<void>;
-/**
  * @param {Pick<BuildState, 'site'>} state
  */
 export function lastBuildRecord(state: Pick<BuildState, "site">): import("./build-report.js").BuildReport;

@@ -56,18 +56,21 @@ describe('validate', () => {
     )
   })
 
-  it('lists each issue with its path', async () => {
+  it('lists each issue with its path, printed and as raw keys', async () => {
     const schema = schemaAnswering({
       issues: [
         { message: 'is required', path: ['title'] },
         { message: 'must be a string', path: ['tags', { key: 1 }] },
         { message: 'is not an object' },
+        // A key that only prints like an index: the raw keys tell them apart.
+        { message: 'odd', path: ['[4]'] },
       ],
     })
     expect(await validate(schema, {})).toEqual([
-      { message: 'is required', path: 'title' },
-      { message: 'must be a string', path: 'tags[1]' },
-      { message: 'is not an object', path: '' },
+      { message: 'is required', path: 'title', segments: ['title'] },
+      { message: 'must be a string', path: 'tags[1]', segments: ['tags', 1] },
+      { message: 'is not an object', path: '', segments: [] },
+      { message: 'odd', path: '[4]', segments: ['[4]'] },
     ])
   })
 
@@ -75,7 +78,9 @@ describe('validate', () => {
     const schema = schemaAnswering(
       Promise.resolve({ issues: [{ message: 'no', path: ['a'] }] }),
     )
-    expect(await validate(schema, {})).toEqual([{ message: 'no', path: 'a' }])
+    expect(await validate(schema, {})).toEqual([
+      { message: 'no', path: 'a', segments: ['a'] },
+    ])
   })
 })
 
@@ -83,7 +88,7 @@ describe('validateSync', () => {
   it('answers without waiting', () => {
     expect(
       validateSync(schemaAnswering({ issues: [{ message: 'bad' }] }), 1, 'x'),
-    ).toEqual([{ message: 'bad', path: '' }])
+    ).toEqual([{ message: 'bad', path: '', segments: [] }])
   })
 
   it('throws, naming what was checked, when the schema answers with a Promise', () => {
@@ -114,7 +119,7 @@ describe('schemaOf and throwFirst', () => {
 
   it('carries the whole sentence as the one issue, with no path', () => {
     expect(validateSync(positive, -1, 'x')).toEqual([
-      { message: 'x must be positive (received -1)', path: '' },
+      { message: 'x must be positive (received -1)', path: '', segments: [] },
     ])
   })
 

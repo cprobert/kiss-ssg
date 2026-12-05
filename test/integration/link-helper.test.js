@@ -749,7 +749,7 @@ describe('what can be linked', () => {
 
     const error = await kiss.complete().catch((err) => err)
     expect(error.failures[0].error.message).toContain(
-      'This build has 2 ids; kiss-ssg check lists them.',
+      "This build has 2 ids; each page's is its `id` in kiss-ssg check's JSON report.",
     )
   })
 

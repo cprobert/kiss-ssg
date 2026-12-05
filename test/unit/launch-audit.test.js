@@ -82,9 +82,9 @@ const stateWith = ({
       },
       failures: { list: failures },
       build: {
-        results: { audit: latched, cacheHeaders: null },
+        results: { audit: latched },
         debugWritten: false,
-        redirectsUnset: false,
+        extensions: {},
       },
       watch: { inFlight },
     }),

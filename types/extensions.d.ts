@@ -71,6 +71,16 @@ export function extensionSteps(): ExtensionStep[];
  */
 export function auditContributions(): import("./audit.js").AuditContribution[];
 /**
+ * Every file any extension declares it wrote this build that a host may
+ * cache for a year, in `BUILT_IN_EXTENSIONS` order: what the hosting
+ * extension's cache-header step reads, so it reads no other extension's
+ * state.
+ *
+ * @param {BuildState} state
+ * @returns {ImmutableFile[]}
+ */
+export function immutableFiles(state: BuildState): ImmutableFile[];
+/**
  * Each extension's state for one build, by name: built by `freshBuild()`, so a
  * replay resets it.
  *
@@ -92,12 +102,23 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @typedef {Object} StepContext
  * @property {typeof import('./page-registry.js').stackForRecord} stackForRecord
  * @property {typeof import('./staging.js').writeRoot} writeRoot
+ * @property {typeof import('./staging.js').writeConfig} writeConfig the config with `folders.build` at the write root, which the redirects writer is handed
  * @property {typeof import('./build-report.js').packageSize} packageSize
  * @property {typeof import('./kiss-page.js').loadMinifier} loadMinifier the pages' own minifier, loaded once
  * @property {typeof import('./page-registry.js').idSlugMismatch} idSlugMismatch page identity's rule, for the audit's `id-slug-mismatch`
  * @property {typeof import('./staging.js').toReportedPath} toReportedPath a staging path as the report will carry it
  * @property {typeof import('./build-report.js').auditLines} auditLines the summary's own audit lines, so the log and `check --summary` cannot differ
  * @property {typeof auditContributions} auditContributions every extension's contributed audit checks
+ * @property {typeof immutableFiles} immutableFiles every file an extension wrote this build that a host may cache for a year
+ */
+/**
+ * A file an extension wrote that a host may cache for a year: its path,
+ * build-relative, and the pattern a host that matches by path (Firebase)
+ * names it by.
+ *
+ * @typedef {Object} ImmutableFile
+ * @property {string} path build-relative, as the build wrote it
+ * @property {string} pattern a regular expression over the `/`-rooted served path
  */
 /**
  * @typedef {Object} ExtensionStep
@@ -190,6 +211,7 @@ export function freshExtensionInstanceState(): Record<string, object>;
  * @property {{ build?: () => object, instance?: () => object }} [state] each build's state (reset with the build) and the instance's (kept)
  * @property {ReportSection|ReportSection[]} [report] one report section, or several (the audit fills `audit` and `thirdParty`)
  * @property {import('./audit.js').AuditContribution} [auditChecks] checks it contributes to the launch-readiness audit, each id already in `CHECKS`
+ * @property {(state: BuildState) => ImmutableFile[]} [immutableFiles] the files it wrote this build that a host may cache for a year (the consent client), for the cache headers
  * @property {(html: string, outputPath: string) => any} [outputFacts] the one per-page read every written output gets, HTML or not, parked on `page.audit`; exactly one extension fills it (the audit)
  */
 /** @type {readonly Extension[]} */
@@ -217,6 +239,10 @@ export type BuildState = import("./build-state.js").BuildState;
 export type StepContext = {
     stackForRecord: typeof import("./page-registry.js").stackForRecord;
     writeRoot: typeof import("./staging.js").writeRoot;
+    /**
+     * the config with `folders.build` at the write root, which the redirects writer is handed
+     */
+    writeConfig: typeof import("./staging.js").writeConfig;
     packageSize: typeof import("./build-report.js").packageSize;
     /**
      * the pages' own minifier, loaded once
@@ -238,6 +264,25 @@ export type StepContext = {
      * every extension's contributed audit checks
      */
     auditContributions: typeof auditContributions;
+    /**
+     * every file an extension wrote this build that a host may cache for a year
+     */
+    immutableFiles: typeof immutableFiles;
+};
+/**
+ * A file an extension wrote that a host may cache for a year: its path,
+ * build-relative, and the pattern a host that matches by path (Firebase)
+ * names it by.
+ */
+export type ImmutableFile = {
+    /**
+     * build-relative, as the build wrote it
+     */
+    path: string;
+    /**
+     * a regular expression over the `/`-rooted served path
+     */
+    pattern: string;
 };
 export type ExtensionStep = {
     /**
@@ -416,6 +461,10 @@ export type Extension = {
      * checks it contributes to the launch-readiness audit, each id already in `CHECKS`
      */
     auditChecks?: import("./audit.js").AuditContribution;
+    /**
+     * the files it wrote this build that a host may cache for a year (the consent client), for the cache headers
+     */
+    immutableFiles?: (state: BuildState) => ImmutableFile[];
     /**
      * the one per-page read every written output gets, HTML or not, parked on `page.audit`; exactly one extension fills it (the audit)
      */

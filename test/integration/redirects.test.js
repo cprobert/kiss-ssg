@@ -280,6 +280,29 @@ describe('_redirects, written from page aliases', () => {
 })
 
 describe('the host format, and the upgrade it must not lose in silence', () => {
+  // The error line names the configured format, so a throwing custom writer
+  // is named as one. It printed the formats that ran, which only a write that
+  // succeeded records: `[]` for every failure (/code-review, 2026-12-05).
+  it('names the configured format when a writer throws', async () => {
+    const errors = []
+    await buildSite({
+      over: {
+        redirects: {
+          format: [
+            'netlify',
+            () => {
+              throw new Error('boom')
+            },
+          ],
+        },
+        logger: { ...silentLogger, error: (msg) => errors.push(String(msg)) },
+      },
+    }).catch(() => {})
+    expect(errors).toContain(
+      'Error writing redirects (config.redirects.format: ["netlify","custom"])',
+    )
+  })
+
   it('writes only the IR by default, and says so once', async () => {
     // v2.3 always wrote `_redirects`. Now the IR is the baseline and the host
     // encoding is opt-in, so a site upgrading with aliases and no `format`
