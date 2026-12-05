@@ -1803,3 +1803,10 @@ Invalid date (post.hbs)`: the source once, the issues joined by `; `, the view l
   types (`tsc --noEmit --checkJs`), the way a site meets the type. No new tooling here.
 - **The `llms.txt` cut:** the `Kiss.mode` sentence on the commands line (49 characters), which
   `GUIDE.md` holds in full (lines 51 and 53), makes room for the `.page()` line's `schema`.
+
+_Corrected at slice 3's pulse (2026-12-05, the advisor's read of `GUIDE.md`):_ "a schema
+describes the `model` each page's template receives" is untrue when a controller replaces the
+model, which is never checked. The rule is **the model as it resolves**: each `.pages()` item,
+and `.page()`'s whole model. A path inside that model counts from 0 (`bakes.json: [1].price`, a
+`.page()` over one file), beside `[item i]` counting from 1 for the same record under `.pages()`;
+both are pinned in `test/integration/model-schema.test.js`.

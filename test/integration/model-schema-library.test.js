@@ -40,14 +40,13 @@ describe('a Valibot schema', () => {
       },
       (k) => k.pages({ view: 'post.hbs', model: 'blog', schema: Post }),
     )
-    expect(failures).toEqual([
-      {
-        view: 'post.hbs [item 2]',
-        buildTo: null,
-        message:
-          'schema: blog/b.json: tags[1]: Invalid type: Expected string but received 2 (post.hbs)',
-      },
-    ])
+    // What kiss writes is pinned exactly; Valibot's own sentence loosely, so
+    // a reworded message in a later release does not fail kiss's CI.
+    expect(failures).toHaveLength(1)
+    expect(failures[0].view).toBe('post.hbs [item 2]')
+    expect(failures[0].message).toMatch(
+      /^schema: blog\/b\.json: tags\[1\]: .*string.* \(post\.hbs\)$/i,
+    )
     expect(await site.read('public/post-1.html')).toContain('<h1>A</h1>')
   })
 

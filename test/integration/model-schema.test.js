@@ -242,6 +242,33 @@ describe('a record that does not match fails its own page, naming its source', (
     expect(blogReads).toBe(8)
   })
 
+  // One record, named by .pages() with [item i] counting from 1 like its
+  // page, and by .page() with a JSON path counting from 0.
+  it("names one file's array by [item i] under .pages() and by [i] under .page()", async () => {
+    const titles = schemaOf((list) =>
+      list.flatMap((record, i) =>
+        typeof record.title === 'string'
+          ? []
+          : [{ message: 'Expected string', path: [i, 'title'] }],
+      ),
+    )
+    const { failures } = await build(
+      {
+        'src/pages/post.hbs': '<p>{{model.title}}</p>',
+        'src/pages/list.hbs': '<p>{{model.length}}</p>',
+        'src/models/posts.json': '[{"title":"a"},{"title":2}]',
+      },
+      (k) =>
+        k
+          .pages({ view: 'post.hbs', model: 'posts.json', schema: titled() })
+          .page({ view: 'list.hbs', model: 'posts.json', schema: titles }),
+    )
+    expect(messages(failures)).toEqual([
+      'list.hbs => schema: posts.json: [1].title: Expected string (list.hbs)',
+      'post.hbs [item 2] => schema: posts.json [item 2]: title: Expected string (post.hbs)',
+    ])
+  })
+
   it('names the source once, and counts the issues past ten', async () => {
     const keys = [...Array(11)].map((_, i) => `k${i}`)
     const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
