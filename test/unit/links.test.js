@@ -477,6 +477,32 @@ describe('checkLinks', () => {
     ])
   })
 
+  // A clean room (2026-12-05) wrote `href="/{{link "about"}}"`: `{{link}}`
+  // already starts with `/`, so the page held `//about.html`, which a browser
+  // reads as a host, and the scan counted nothing.
+  it("reports a protocol-relative link that names this build's own file", () => {
+    const result = checkLinks({
+      pages: [
+        {
+          buildTo: './public/index.html',
+          links: [
+            '//css/site.css',
+            '//cdn.example/x.js',
+            '//shelf/item.html?x#y',
+          ],
+        },
+        { buildTo: './public/shelf/item.html', links: [] },
+      ],
+      buildDir: './public',
+      exists,
+    })
+    expect(result.broken).toEqual([
+      { page: './public/index.html', href: '//css/site.css' },
+      { page: './public/index.html', href: '//shelf/item.html?x#y' },
+    ])
+    expect(result.checked).toBe(2)
+  })
+
   it('does not list a reference to a page that failed, and counts it', () => {
     const result = checkLinks({
       pages,
