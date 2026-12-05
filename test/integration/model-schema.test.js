@@ -403,7 +403,7 @@ describe('the schema object goes nowhere past the check', () => {
     expect(calls).toBe(2)
   })
 
-  it('checks nothing, and builds nothing, for .pages() over a model that is not an array', async () => {
+  it('fails the registration, checking nothing, for .pages() over a model that is not an array', async () => {
     let calls = 0
     const { failures, lines } = await build(
       { 'src/pages/post.hbs': '<p>x</p>' },
@@ -417,9 +417,12 @@ describe('the schema object goes nowhere past the check', () => {
           }),
         }),
     )
-    // As before schemas: one logged line, no failure, no page.
+    // A failure of the registration: until 2026-12-05 it only logged, so
+    // the build reported ok with no page built and nothing checked.
+    const sentence =
+      '.pages() needs a model that resolves to an array, and inline model gave object (post.hbs)'
     expect(calls).toBe(0)
-    expect(failures).toEqual([])
-    expect(lines).toContain('error: Data in dynamic model must be an array')
+    expect(messages(failures)).toEqual([`post.hbs => ${sentence}`])
+    expect(lines).toContain(`error: ${sentence}`)
   })
 })

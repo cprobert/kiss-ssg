@@ -489,6 +489,8 @@ describe('checkLinks', () => {
             '//css/site.css',
             '//cdn.example/x.js',
             '//shelf/item.html?x#y',
+            // Three slashes go to the same wrong host as two.
+            '///css/site.css',
           ],
         },
         { buildTo: './public/shelf/item.html', links: [] },
@@ -497,10 +499,11 @@ describe('checkLinks', () => {
       exists,
     })
     expect(result.broken).toEqual([
+      { page: './public/index.html', href: '///css/site.css' },
       { page: './public/index.html', href: '//css/site.css' },
       { page: './public/index.html', href: '//shelf/item.html?x#y' },
     ])
-    expect(result.checked).toBe(2)
+    expect(result.checked).toBe(3)
   })
 
   it('reads the doubled slash under a siteUrl prefix and extensionLess as it reads one slash', () => {

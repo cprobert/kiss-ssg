@@ -772,7 +772,7 @@ kiss.pages({ view: 'bakes/bake.hbs', model: 'bakes', schema: Bake })
 - **Where you read it:** the line is the page's failure in `check` and in the report; in the build log, a `.pages()` item's line starts `Error preparing page bakes/bake.hbs [item 2: rye]:`.
 - **It needs a model.** A `schema` on a page with none (not even a `<view>.json` it maps automatically) fails the page, and so does a value that is not a Standard Schema. A schema.org object is not one: structured data goes in the template, as a `<script type="application/ld+json">`.
 - **It never reaches the page.** The template, the controller and the dev-mode `.json` beside the page never see it. Your own options object keeps it. Without a `schema`, kiss writes `config` onto the object you pass, and `.page()` also its resolved `model` (and a `controller` it found by the view's name); a page with a `schema` is worked on as a copy, so none of those is written. `.pages()` marks the object `dynamic` either way.
-- A file in a models folder that holds `null` (or `false`, or `0`) is no record: it is left out of the array, so no schema sees it. A `.pages()` model that is not an array builds no page and checks nothing.
+- A file in a models folder that holds `null` (or `false`, or `0`) is no record: it is left out of the array, so no schema sees it. A `.pages()` model that is not an array fails the build (`.pages() needs a model that resolves to an array, and site.json gave object (post.hbs)`), checking nothing.
 - `config.packages.schemas` is unrelated: it copies a learning package's SCORM schema files.
 
 ### Controller
@@ -1071,7 +1071,7 @@ new Kiss({ redirects: { format: ['netlify', 'firebase'] } })
 // writes redirects.json, _redirects AND redirects.firebase.json
 ```
 
-A list because a site can legitimately deploy to more than one host — Netlify previews and Firebase production is a real shape, and choosing one at build time would mean building twice. A bare string or a single function is a list of one. Duplicates collapse, order is kept, and a typo anywhere in the list throws at `new Kiss()` rather than being quietly dropped. So does a block that is not an object: `redirects: 'netlify'` (and `cacheHeaders: 'netlify'`) is refused, because the format goes inside it, `{ format: 'netlify' }`.
+A list because a site can legitimately deploy to more than one host — Netlify previews and Firebase production is a real shape, and choosing one at build time would mean building twice. A bare string or a single function is a list of one. Duplicates collapse, order is kept, and a typo anywhere in the list throws at `new Kiss()` rather than being quietly dropped. So does a block that is not an object: `redirects: 'netlify'` (and `cacheHeaders: 'netlify'`) is refused, because the format goes inside it, `{ format: 'netlify' }`. So is `false`: to write no host file, say `{ format: 'none' }`.
 
 | `redirects.format`    | Writes                                          | For                                                                                                                                          |
 | --------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -113,7 +113,7 @@ describe('a redirects or cacheHeaders block that is not an object', () => {
     [{ cacheHeaders: ['netlify'] }, 'cacheHeaders', '["netlify"]'],
   ])('%j is refused', (config, key, received) => {
     expect(thrown(config)).toBe(
-      `config.${key} must be an object like { format: 'netlify' } (received ${received})`,
+      `config.${key} must be an object like { format: 'netlify' }, or { format: 'none' } for no host file (received ${received})`,
     )
   })
 
