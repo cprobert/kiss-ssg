@@ -1539,3 +1539,25 @@ Revised slices (supersede the six above):
 
 The reaches list after slice 6 names two kept imports. `lib/kiss.js` imports the renderers, a
 public API re-export. `lib/build-finish.js` imports `lib/aliases.js`, which is core.
+
+#### As built (`feat/phase-4-exit`, 2026-12-05)
+
+Move 3 landed in the six slices above, slice 3 split into a verbatim relocation (3a) and the
+reshape into adapters (3b), and slice 5 into the steps' relocation (5a), the `immutableFiles` slot
+(5b) and the Firebase notice as an adapter field (5c). Where it differs from the plan:
+
+- **The reaches list keeps a third import, not two.** `lib/aliases.js` imports `sortRules` from
+  `lib/redirects.js`, the second critique's minor. With the renderers, that makes the two pure
+  encoding leaves core's, which the roadmap's Phase 5 table now says in place of
+  `lib/host-encodings.js`. `lib/build-finish.js` → `lib/aliases.js` is core to core and is not a
+  reach.
+- **One behaviour change a site can see:** a `redirects` or `cacheHeaders` block that is not an
+  object is refused (the operator's choice at pulse 4). It used to be spread and write no host
+  file. Everything else is held by the pins, the fleet (all ten sites identical at the config and
+  the steps slices) and three Codex reviews, all clean.
+- **The latch was not pinned by the build-level test.** With both writers' latches removed, the
+  nested-`complete()` integration test still passed; a unit pin on each step now holds them
+  (pulse 5).
+- **The written contract** is `AIKB/extensions.md`: the `immutableFiles` slot, the rule that an
+  extension reads no other extension's state, hosting's claim owners, and the reaches table
+  re-measured.
