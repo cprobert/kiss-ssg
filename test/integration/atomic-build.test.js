@@ -188,9 +188,11 @@ describe("cleanBuild: 'atomic'", () => {
     expect(staging(site.root)).toEqual([])
   })
 
-  // The host writers latch per build: the nested pattern's second complete()
-  // must not write into a staging folder the first has already swapped in
-  // (the latches moved into the hosting extension, move 3's slice 5).
+  // The nested pattern with every host writer on: the host files reach the
+  // real folder and no staging folder is left behind (move 3's slice 5 moved
+  // the writers into the hosting extension). It passes with the writers'
+  // latches removed too, measured at pulse 5; test/unit/hosting.test.js is
+  // the pin that holds the latches.
   it('writes the host files once for the nested complete() pattern', async () => {
     site = await makeSite({
       'src/pages/index.hbs': 'i',

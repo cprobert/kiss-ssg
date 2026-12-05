@@ -71,6 +71,53 @@ describe('the hosting extension', () => {
   })
 })
 
+// Each writer runs once per build: the nested complete() pattern settles a
+// build twice, and the second run must hand back the first's promise rather
+// than write into a staging folder the first has swapped in. The build-level
+// nested test (atomic-build.test.js) passes with these latches removed, so
+// this is the pin that holds them.
+describe('the steps latch per build', () => {
+  const step = (name) => {
+    const found = hosting.steps?.find((s) => s.name === name)
+    if (!found) throw new Error(`no step ${name}`)
+    return found.run
+  }
+  const state = () =>
+    /** @type {any} */ ({
+      site: {
+        config: { dev: true, redirects: { format: null } },
+        logger: { warn() {}, notice() {}, error() {} },
+      },
+      failures: { list: [] },
+      assets: { outputs: { claim() {}, kind: () => null } },
+      build: {
+        stack: [],
+        paths: {},
+        extensions: {
+          hosting: {
+            runs: { redirects: null, cacheHeaders: null },
+            cacheHeaders: null,
+            redirectsUnset: false,
+          },
+        },
+      },
+    })
+  const context = /** @type {any} */ ({
+    writeRoot: () => 'no-such-build',
+    writeConfig: (s) => s.site.config,
+    immutableFiles: () => [],
+  })
+
+  it('hands back the same promise on a second run in one build', () => {
+    for (const name of ['redirects', 'cacheHeaders']) {
+      const one = state()
+      const first = step(name)(one, context)
+      expect(first, name).toBeInstanceOf(Promise)
+      expect(step(name)(one, context), name).toBe(first)
+    }
+  })
+})
+
 // `host-unset`, hosting's contribution to the audit (it was core's until the
 // contract plan's move 3, slice 5): read from the build's hosting state, which
 // the audit hands every contribution as `extensions`.
