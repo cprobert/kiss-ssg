@@ -689,6 +689,7 @@ _Note:_ Slugs and path segments are slugified: accented Latin letters are transl
 What the option list above leaves implicit:
 
 - A `model` given as a folder name loads every `*.json` in it as an array. A URL model whose response is not 2xx fails that page.
+- `schema` checks the model against a Standard Schema (Zod, Valibot, ArkType…) and fails a record that does not match, naming its file and field: see **Checking a model** under `.pages()`.
 - `ext` defaults to `html`. A leading `.` is stripped and the rest slugified, so an `ext` derived from model data cannot steer the output path (`'.xml'` → `xml`, `'../x'` → `x`).
 - `aliases` lists old URL paths this page now answers, each emitted as a `301` (see **Redirects**); a leading `/` is optional, so `/menu` and `menu` write the same rule. On a `.pages()` fan-out the aliases belong to each **record**, never to the registration.
 - `config` overrides settings for this page only, including `extensionLess`: on an `extensionLess` site, `config: { extensionLess: false }` with `slug: '404'` writes `404.html` rather than `404/index.html`, which is the filename Netlify and Cloudflare Pages look for and will not fall back from.
@@ -750,6 +751,27 @@ kiss
 The report carries `ids`, and the next build's rename finding (`moved`) pairs pages by id only when the last record used the same setting, so a switch reports no false moves.
 
 Each item's slug is its controller's `slug`, or its record's; with neither, it gets `-N` appended.
+
+#### Checking a model: `schema`
+
+`schema` takes a [Standard Schema](https://standardschema.dev): what Zod, Valibot, ArkType and most schema libraries make. kiss depends on none of them; install the one you use. A record that does not match fails its own page, naming the file and the field, and every other page still builds:
+
+```js
+import * as v from 'valibot'
+
+const Bake = v.object({ slug: v.string(), name: v.string(), price: v.number() })
+
+kiss.pages({ view: 'bakes/bake.hbs', model: 'bakes', schema: Bake })
+// schema: bakes/rye.json: price: Invalid type: Expected number but received "4.50" (bakes/bake.hbs)
+```
+
+- **What is checked is the `model` the page's template receives.** For `.pages()`, each record. For `.page()`, the whole model, so a listing page over the same folder takes an array schema (`v.array(Bake)`).
+- **It checks the model as its source holds it, before the controller runs**, and only checks. A schema's defaults, coercions and dropped keys change nothing: the controller and the template get the record as written.
+- **The failure names the record's source:** its own file for a folder model (`bakes/rye.json`); the file and the item for one file holding an array (`bakes.json [item 3]`, counting from 1 like the page `bakes/bake.hbs [item 3]` it fails); a URL with its query values redacted; `inline model` for an object or array passed directly. At most ten issues are named, and the rest counted.
+- **It needs a model.** A `schema` on a page with none (not even a `<view>.json` it maps automatically) fails the page, and so does a value that is not a Standard Schema. A schema.org object is not one: structured data goes in the template, as a `<script type="application/ld+json">`.
+- **It never reaches the page.** The template, the controller and the dev-mode `.json` beside the page never see it. Your own options object keeps it, and a page with a `schema` leaves that object as you wrote it, where a page without one has `model`, `config` and `controller` filled in on it.
+- A file in a models folder that holds `null` (or `false`, or `0`) is no record: it is left out of the array, so no schema sees it. A `.pages()` model that is not an array builds no page and checks nothing.
+- `config.packages.schemas` is unrelated: it copies a learning package's SCORM schema files.
 
 ### Controller
 
