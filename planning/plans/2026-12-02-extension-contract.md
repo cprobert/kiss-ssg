@@ -1725,3 +1725,56 @@ before slice 1), so it is regression evidence only.
 - `no model` with a schema: a registration error (proposed), or validate `{}`.
 - The type: structural in `lib/kiss.js` (proposed), or `lib/validation.js`'s, growing the closure.
 - The item log line: every item failure's message (proposed), or a schema failure's only.
+
+#### After the critique (a fresh-context agent, 2026-12-05, before any code)
+
+No blockers, four majors and six minors. Claude re-checked M2 and M4 against the code and both
+hold (`test/unit/model-resolver.test.js:150` and `:351` compare `resolveModel`'s return with
+`toEqual`; `kiss-seo`'s description lists "schema" among its triggers). Measured since: no fleet
+site's router or page registration and no example passes a `schema` page option (the fleet clones
+of 2026-12-05; `packages-site`'s sixteen `schema:` hits are its own JSON-Schema data, in files that
+register no page). The operator decided the five open items and two the critique raised
+(2026-12-05, each the recommendation). This supersedes the section above where they differ:
+
+- **One rule for what is validated:** a schema describes the `model` each page's template
+  receives. For `.pages()` that is each item; for `.page()` the whole value, an array over a
+  folder or a one-file array.
+- **The index:** an item of a one-file array or an array URL is `blog.json [item 3]`, counting
+  from 1, agreeing with the failure's view `post.hbs [item 3]`. The Intent's `blog.json[3]` is
+  amended.
+- **No model:** a registration error, checked **after** the `<view>.json` auto-map, with "no
+  model" meaning the auto-map's own test (`!options.model`): `model: null` counts, as it already
+  resolves to `data: null` (measured by the critique). The message says a schema checks the
+  source, not what a controller makes.
+- **M1, the folder case needs the raw path:** `pathOf` flattens a path to a string, and a key
+  literally named `"[4]"` prints like index 4. So `validate`'s issues keep their raw segments
+  beside the printed path, and the registry reads the first segment to name a folder's file.
+  `lib/validation.js` and its test join slice 2.
+- **M2, one source channel, and `resolveModel` unchanged:** `registerPage` already knows a file's,
+  a URL's, an inline model's and an absent model's name from `options.model`, as it builds
+  `modelId`. Only a folder needs a list, so only the folder read pairs each record with its file,
+  through a function beside `readModelsFromFolder`, whose own return stays. `resolveModel`'s
+  return, its tests and `AIKB/model-resolver.md`'s `{ id, data }` stay as they are.
+- **M3, the operator's choice: copy only with a schema.** A page with `schema !== undefined`
+  works on a shallow copy without it, so the site's own object is left untouched for that page;
+  a page without one takes today's path, the site's object changed as now. The difference is
+  stated in `GUIDE.md`. `schema: undefined` is absent.
+- **M4, the operator's choice: keep `schema`.** It also means schema.org structured data, and an
+  agent following `kiss-seo` could write `.page({ schema: { '@type': … } })`. Such a value is not
+  a Standard Schema, so it fails loudly at registration, and the shape message says structured
+  data belongs under another option name. A controller returning `schema` is unaffected: it runs
+  after the copy. `CHANGELOG.md` gets an `### Upgrading` note.
+- **The type, written once:** structural in `lib/kiss.js`; `lib/validation.js` refers to it by a
+  type-only `import('./kiss.js')`, so the closure keeps its 19 files and there is one definition.
+  Whether the devDependency library's schema is assignable to it is settled in slice 3, where the
+  library is installed: `npm run typecheck` reaches only `lib/`, `scripts/` and `bin/`, so the
+  check needs a home there, or is recorded as not measured.
+- **The item log line:** every failed `.pages()` item logs its error's message, as `.page()`'s
+  catch does. Recorded in the changelog.
+- **Minors taken as written:** the integration test's absence checks name the readers that
+  matter (the template context, the options a controller receives, the dev `.json` sibling,
+  `debug.json`), not the aikb record or the report, which never read options wholesale;
+  `BuildDatum`'s `error` is reworded (a model that resolved and failed its schema also returns
+  `{ data: null, error }`), with both cases pinned; a `null` file in a folder is still dropped
+  and never validated, said in `GUIDE.md`; a schema that throws fails with
+  `schema: <source>: <its message>`.
