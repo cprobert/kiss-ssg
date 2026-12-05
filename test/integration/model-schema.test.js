@@ -219,6 +219,28 @@ describe('a record that does not match fails its own page, naming its source', (
     ])
   })
 
+  // Codex, on slice 2: each failing item re-read the whole folder to name its
+  // file, N failures costing N² reads. One read to resolve, one to name.
+  it("reads a folder's files once more for its names, however many items fail", async () => {
+    const files = Object.fromEntries(
+      [...Array(4)].map((_, i) => [
+        `src/models/blog/p${i}.json`,
+        '{"title":1}',
+      ]),
+    )
+    const reads = vi.spyOn(fs, 'readFileSync')
+    const { failures } = await build(
+      { 'src/pages/post.hbs': '<p>{{model.title}}</p>', ...files },
+      (k) => k.pages({ view: 'post.hbs', model: 'blog', schema: titled() }),
+    )
+    const blogReads = reads.mock.calls.filter((call) =>
+      String(call[0]).includes('/blog/'),
+    ).length
+    reads.mockRestore()
+    expect(failures).toHaveLength(4)
+    expect(blogReads).toBe(8)
+  })
+
   it('names the source once, and counts the issues past ten', async () => {
     const keys = [...Array(11)].map((_, i) => `k${i}`)
     const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
