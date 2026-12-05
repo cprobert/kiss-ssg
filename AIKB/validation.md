@@ -13,8 +13,8 @@ Run a [Standard Schema](https://standardschema.dev) (v1) and say what failed: th
 - `validateSync(schema, value, where)` → `ValidationIssue[]`: the same for a caller that cannot wait. A schema that answers with a native Promise throws `<where>: its schema validates asynchronously, and it is checked while new Kiss() runs` (the spec's own `instanceof Promise` test; a thenable that is not a Promise is read as a result).
 - `pathOf(path)` → `string`: an issue path as kiss writes one, `tags[0].name`. A segment is a key or `{ key }`; an index is `[n]`, any later key `.key`; empty for the value as a whole.
 - `issueLine(where, issue)` → `<where>: <path>: <message>`, or `<where>: <message>` with no path.
-- Typedef `ValidationIssue`: `{ message, path }`, `path` already written by `pathOf`.
-- Typedefs `StandardSchema`, `StandardResult` and `PathSegment`: as much of the Standard Schema v1 shape as kiss reads (`~standard.version`, `vendor`, `validate`; a result's `value` and `issues`; a path segment as a key or `{ key }`).
+- Typedef `ValidationIssue`: `{ message, path, segments }`, `path` already written by `pathOf` and `segments` the raw keys (`['tags', 1]`, a `{ key }` segment unwrapped), so a reader can tell an index from a key that only prints like one (`'[4]'`). A model schema names a folder's record by its first segment (`lib/page-registry.js`).
+- Typedefs `StandardSchema`, `StandardResult` and `PathSegment`: as much of the Standard Schema v1 shape as kiss reads (`~standard.version`, `vendor`, `validate`; a result's `value` and `issues`; a path segment as a key or `{ key }`). `StandardSchema` is `lib/kiss.js`' public `KissSchema`, read through a type-only import: written once, and this module's declaration stays out of the public type closure, which the reference runs from here to `kiss.d.ts`, never back.
 
 ## Depends on
 
@@ -22,7 +22,7 @@ Nothing. It is a leaf, so an extension file, `lib/extensions.js`, `lib/config.js
 
 ## Depended on by
 
-The four config resolvers that only check, each running its own schema through `validateSync` and `throwFirst`: `lib/css-purge.js` (`PURGE_SCHEMA`, `assets.purge`), `lib/images.js` (`IMAGES_SCHEMA`, `assets.images`) and `lib/learning-packages.js` (`packagesSchema`, `packages`); and, since move 2, `lib/launch-audit.js` (`audit`). `test/unit/validation.test.js`; `test/unit/extension-config-messages.test.js` pins their 22 sentences word for word.
+The four config resolvers that only check, each running its own schema through `validateSync` and `throwFirst`: `lib/css-purge.js` (`PURGE_SCHEMA`, `assets.purge`), `lib/images.js` (`IMAGES_SCHEMA`, `assets.images`) and `lib/learning-packages.js` (`packagesSchema`, `packages`); and, since move 2, `lib/launch-audit.js` (`audit`); since move 3, `lib/hosting.js` (the four hosting keys). And a page's model schema: `lib/page-registry.js` (`isSchema` at registration, `validate` per record, `pathOf` for a folder's record path), since move 4. `test/unit/validation.test.js`; `test/unit/extension-config-messages.test.js` pins their 22 sentences word for word.
 
 ## Non-obvious behavior
 

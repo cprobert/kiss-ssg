@@ -118,9 +118,10 @@ describe('a failed .pages() item', () => {
         message: 'Error in controller for post.hbs: it broke',
       },
     ])
-    // Today the log names the item and not the cause; move 4 adds the cause.
+    // The log names the item and its cause. Until move 4's slice 2 it named
+    // only the item, and the cause reached nothing but the report.
     expect(lines).toEqual([
-      'error: Error preparing page post.hbs [item 2: two]',
+      'error: Error preparing page post.hbs [item 2: two]: Error in controller for post.hbs: it broke',
     ])
   })
 })

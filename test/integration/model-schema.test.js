@@ -1,0 +1,348 @@
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import fs from 'fs-extra'
+import Kiss from '../helpers/kiss.js'
+import { silentLogger } from '../../lib/logger.js'
+import { makeSite, waitFor } from '../helpers/site.js'
+import { stateOf } from '../helpers/state.js'
+
+// A page's `schema` (the contract plan's move 4), through `Kiss`, with
+// hand-written Standard Schemas: the edge cases a library would not reach.
+// test/integration/model-schema-library.test.js validates through a real one.
+
+let site
+let kiss
+afterEach(async () => {
+  if (kiss) await kiss.close()
+  kiss = null
+  if (site) await site.cleanup()
+  site = null
+  vi.unstubAllGlobals()
+})
+
+/**
+ * A Standard Schema from a check returning the issues for a value.
+ *
+ * @param {(value: any) => { message: string, path?: any[] }[]} check
+ * @param {{ transform?: (value: any) => any, async?: boolean }} [extra]
+ */
+const schemaOf = (check, extra = {}) => ({
+  '~standard': {
+    version: 1,
+    vendor: 'test',
+    validate: (value) => {
+      const issues = check(value)
+      const result = issues.length
+        ? { issues }
+        : { value: extra.transform ? extra.transform(value) : value }
+      return extra.async ? Promise.resolve(result) : result
+    },
+  },
+})
+// `title` must be a string.
+const titled = (extra) =>
+  schemaOf(
+    (value) =>
+      typeof value?.title === 'string'
+        ? []
+        : [{ message: 'Expected string', path: ['title'] }],
+    extra,
+  )
+
+const build = async (files, register, extra = {}) => {
+  site = await makeSite(files)
+  const lines = []
+  const log =
+    (level) =>
+    (...args) =>
+      lines.push(`${level}: ${args.map(String).join(' ')}`)
+  kiss = new Kiss({
+    folders: site.folders,
+    logger: { ...silentLogger, error: log('error'), warn: log('warn') },
+    ...extra,
+  })
+  register(kiss)
+  kiss.generate()
+  const result = await kiss.complete().catch((e) => e)
+  const failures = result instanceof Error ? result.report.failures : []
+  return { result, failures, lines }
+}
+const messages = (failures) => failures.map((f) => `${f.view} => ${f.message}`)
+
+describe('the shape, checked once at registration', () => {
+  it('refuses a value that is not a Standard Schema, once for a fan-out', async () => {
+    const { failures, result } = await build(
+      {
+        'src/pages/post.hbs': '<p>{{model.title}}</p>',
+        'src/models/posts.json': '[{"title":"a"},{"title":"b"}]',
+      },
+      (k) => k.pages({ view: 'post.hbs', model: 'posts.json', schema: {} }),
+    )
+    expect(messages(failures)).toEqual([
+      'post.hbs => schema must be a Standard Schema, from a library that implements standardschema.dev, got object (post.hbs)',
+    ])
+    // Recorded by the chain's one catch, so the registration still has its
+    // entry in the data, failed.
+    const data = await Promise.all(stateOf(kiss).build.promises)
+    expect(data[1]).toMatchObject({ data: null })
+    expect(result.failures).toHaveLength(1)
+  })
+
+  it('points schema.org structured data at the template', async () => {
+    const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
+      k.page({
+        view: 'a.hbs',
+        model: { a: 1 },
+        schema: { '@context': 'https://schema.org', '@type': 'Course' },
+      }),
+    )
+    expect(messages(failures)).toEqual([
+      'a.hbs => schema must be a Standard Schema, got a schema.org object: structured data goes in the template, as a <script type="application/ld+json"> (a.hbs)',
+    ])
+  })
+
+  it('takes undefined as no schema, and refuses null', async () => {
+    const { failures } = await build(
+      {
+        'src/pages/a.hbs': '<p>{{model.title}}</p>',
+        'src/pages/b.hbs': '<p>{{model.title}}</p>',
+      },
+      (k) =>
+        k
+          .page({ view: 'a.hbs', model: { title: 1 }, schema: undefined })
+          .page({ view: 'b.hbs', model: { title: 1 }, schema: null }),
+    )
+    expect(messages(failures)).toEqual([
+      'b.hbs => schema must be a Standard Schema, from a library that implements standardschema.dev, got null (b.hbs)',
+    ])
+  })
+
+  it('needs a model, counting one the view auto-maps', async () => {
+    const { failures } = await build(
+      {
+        'src/pages/bare.hbs': '<p>bare</p>',
+        'src/pages/about.hbs': '<p>{{model.title}}</p>',
+        'src/models/about.json': '{"title":"About"}',
+      },
+      (k) =>
+        k
+          .page({ view: 'bare.hbs', schema: titled() })
+          .page({ view: 'about.hbs', schema: titled() }),
+    )
+    expect(messages(failures)).toEqual([
+      'bare.hbs => schema needs a model to check, and this page has none: it checks the model as given, not what a controller makes (bare.hbs)',
+    ])
+    expect(await site.read('public/about.html')).toContain('About')
+  })
+})
+
+describe('a record that does not match fails its own page, naming its source', () => {
+  it('names a file, an inline model and a redacted URL', async () => {
+    vi.stubGlobal('fetch', async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ title: 3 }),
+      text: async () => '{"title":3}',
+    }))
+    const { failures } = await build(
+      {
+        'src/pages/a.hbs': '<p>a</p>',
+        'src/models/a.json': '{"title":1}',
+      },
+      (k) =>
+        k
+          .page({ view: 'a.hbs', model: 'a.json', schema: titled() })
+          .page({
+            view: 'a.hbs',
+            slug: 'inline',
+            model: { title: 2 },
+            schema: titled(),
+          })
+          .page({
+            view: 'a.hbs',
+            slug: 'remote',
+            model: 'https://api.example/a?token=secret',
+            schema: titled(),
+          }),
+    )
+    expect(messages(failures)).toEqual([
+      'a.hbs => schema: a.json: title: Expected string (a.hbs)',
+      'a.hbs => schema: inline model: title: Expected string (a.hbs)',
+      'a.hbs => schema: https://api.example/a?token=[redacted]: title: Expected string (a.hbs)',
+    ])
+  })
+
+  it('names a fan-out item by [item i], counting from 1 like its page, and the rest build', async () => {
+    const { failures, lines } = await build(
+      {
+        'src/pages/post.hbs': '<p>{{model.title}}</p>',
+        'src/models/posts.json': '[{"title":"a"},{"title":2},{"title":"c"}]',
+      },
+      (k) =>
+        k.pages({ view: 'post.hbs', model: 'posts.json', schema: titled() }),
+    )
+    expect(messages(failures)).toEqual([
+      'post.hbs [item 2] => schema: posts.json [item 2]: title: Expected string (post.hbs)',
+    ])
+    expect(lines).toContain(
+      'error: Error preparing page post.hbs [item 2]: schema: posts.json [item 2]: title: Expected string (post.hbs)',
+    )
+    expect(await site.exists('public/post-1.html')).toBe(true)
+    expect(await site.exists('public/post-3.html')).toBe(true)
+  })
+
+  it("names a folder's record by its file, aligned past a file holding null", async () => {
+    const { failures } = await build(
+      {
+        'src/pages/post.hbs': '<p>{{model.title}}</p>',
+        'src/pages/list.hbs': '<p>{{model.length}}</p>',
+        'src/models/blog/a.json': '{"title":"a"}',
+        'src/models/blog/b.json': 'null',
+        'src/models/blog/c.json': '{"title":3}',
+      },
+      (k) =>
+        k.pages({ view: 'post.hbs', model: 'blog', schema: titled() }).page({
+          view: 'list.hbs',
+          model: 'blog',
+          schema: schemaOf((list) =>
+            list.flatMap((record, i) =>
+              typeof record.title === 'string'
+                ? []
+                : [{ message: 'Expected string', path: [i, 'title'] }],
+            ),
+          ),
+        }),
+    )
+    expect(messages(failures)).toEqual([
+      'list.hbs => schema: blog/c.json: title: Expected string (list.hbs)',
+      'post.hbs [item 2] => schema: blog/c.json: title: Expected string (post.hbs)',
+    ])
+  })
+
+  it('names the source once, and counts the issues past ten', async () => {
+    const keys = [...Array(11)].map((_, i) => `k${i}`)
+    const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
+      k.page({
+        view: 'a.hbs',
+        model: { x: 1 },
+        schema: schemaOf(() =>
+          keys.map((key) => ({ message: 'missing', path: [key] })),
+        ),
+      }),
+    )
+    expect(failures[0].message).toBe(
+      `schema: inline model: ${keys
+        .slice(0, 10)
+        .map((key) => `${key}: missing`)
+        .join('; ')}; and 1 more issue (a.hbs)`,
+    )
+  })
+
+  it('fails the page with the source when the schema itself throws', async () => {
+    const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
+      k.page({
+        view: 'a.hbs',
+        model: { x: 1 },
+        schema: {
+          '~standard': {
+            version: 1,
+            validate: () => {
+              throw new Error('boom')
+            },
+          },
+        },
+      }),
+    )
+    expect(messages(failures)).toEqual([
+      'a.hbs => schema: inline model: boom (a.hbs)',
+    ])
+  })
+
+  it('waits for a schema that answers asynchronously', async () => {
+    const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
+      k.page({
+        view: 'a.hbs',
+        model: { title: 1 },
+        schema: titled({ async: true }),
+      }),
+    )
+    expect(messages(failures)).toEqual([
+      'a.hbs => schema: inline model: title: Expected string (a.hbs)',
+    ])
+  })
+})
+
+describe('it only checks', () => {
+  it("leaves the template the record as written, whatever the schema's output", async () => {
+    await build(
+      {
+        'src/pages/a.hbs':
+          '<p>{{model.title}}|{{model.extra}}|{{model.added}}</p>',
+      },
+      (k) =>
+        k.page({
+          view: 'a.hbs',
+          model: { title: 'T', extra: 'kept' },
+          schema: titled({
+            transform: ({ title }) => ({
+              title: title.toUpperCase(),
+              added: 'x',
+            }),
+          }),
+        }),
+    )
+    expect(await site.read('public/a.html')).toContain('<p>T|kept|</p>')
+  })
+
+  it('checks the record before the controller, which still runs on a passing one', async () => {
+    await build({ 'src/pages/a.hbs': '<p>{{model.title}}</p>' }, (k) =>
+      k.page({
+        view: 'a.hbs',
+        model: { title: 'From the source' },
+        controller: (o) => ({ model: { title: 42 } }),
+        schema: titled(),
+      }),
+    )
+    expect(await site.read('public/a.html')).toContain('<p>42</p>')
+  })
+})
+
+describe('the schema object goes nowhere past the check', () => {
+  it('is absent from the template, the controller, the dev sibling and debug.json', async () => {
+    const schema = titled()
+    let seen
+    const options = {
+      view: 'a.hbs',
+      model: { title: 'T' },
+      controller: (o) => {
+        seen = Object.keys(o)
+      },
+      schema,
+    }
+    await build(
+      { 'src/pages/a.hbs': '<p>{{#if schema}}LEAK{{/if}}{{model.title}}</p>' },
+      (k) => k.page(options),
+      { dev: true, verbose: true },
+    )
+    expect(seen).not.toContain('schema')
+    expect(await site.read('public/a.html')).not.toContain('LEAK')
+    const sibling = await site.read('public/a.json')
+    expect(sibling).not.toContain('~standard')
+    // `debug.json` is written by `.viewStats()`, and not awaited.
+    kiss.viewStats()
+    await waitFor(() => fs.existsSync(`${site.build}/debug.json`))
+    const debug = await fs.readFile(`${site.build}/debug.json`, 'utf8')
+    expect(debug).not.toContain('~standard')
+    // The site's own object keeps it, so the same options can be used again.
+    expect(options.schema).toBe(schema)
+  })
+
+  it('checks again on a replay', async () => {
+    const { failures } = await build({ 'src/pages/a.hbs': '<p>a</p>' }, (k) =>
+      k.page({ view: 'a.hbs', model: { title: 1 }, schema: titled() }),
+    )
+    expect(failures).toHaveLength(1)
+    const registration = stateOf(kiss).registry.registrations.at(-1)
+    expect(registration.schema).toBeDefined()
+  })
+})

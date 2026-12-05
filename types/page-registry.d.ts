@@ -81,8 +81,9 @@ export function stackForRecord(state: Pick<BuildState, "site" | "build">): impor
  * @param {ReturnType<typeof pageOrigin>} [origin]
  * @param {string} [directory]
  * @param {number} [registration]
+ * @param {import('./kiss.js').KissSchema} [schema] the registration's `schema`, checked against each item
  */
-export function prepareMultiplePages(state: Pick<BuildState, "site" | "staging" | "failures" | "registry" | "render" | "assets" | "build">, options: PageOptions, data: unknown, fresh?: boolean, origin?: ReturnType<typeof pageOrigin>, directory?: string, registration?: number): Promise<void>;
+export function prepareMultiplePages(state: Pick<BuildState, "site" | "staging" | "failures" | "registry" | "render" | "assets" | "build">, options: PageOptions, data: unknown, fresh?: boolean, origin?: ReturnType<typeof pageOrigin>, directory?: string, registration?: number, schema?: import("./kiss.js").KissSchema): Promise<void>;
 /**
  * @param {Pick<BuildState, 'site'|'staging'|'failures'|'registry'|'render'|'assets'|'build'>} state
  * @param {PageOptions} options

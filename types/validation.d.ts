@@ -10,9 +10,11 @@
  */
 /**
  * One thing a schema found wrong: its message, and where in the value, as
- * kiss writes a path (`blog.tags[0]`), empty for the value as a whole.
+ * kiss writes a path (`blog.tags[0]`), empty for the value as a whole, and
+ * as the raw keys (`['blog', 'tags', 0]`), so a reader can tell an index
+ * from a key that only prints like one.
  *
- * @typedef {{ message: string, path: string }} ValidationIssue
+ * @typedef {{ message: string, path: string, segments: PropertyKey[] }} ValidationIssue
  */
 /**
  * A Standard Schema issue path segment: a key, or an object holding one.
@@ -26,9 +28,12 @@
  * @typedef {{ value?: unknown, issues?: ReadonlyArray<{ message: string, path?: ReadonlyArray<PathSegment> }> | undefined }} StandardResult
  */
 /**
- * A Standard Schema v1, as much of it as kiss reads.
+ * A Standard Schema v1, as much of it as kiss reads: written once, as the
+ * public `KissSchema` a page's `schema` option is typed with, and read here
+ * through a type-only import, so the public type closure names no file of
+ * this module's.
  *
- * @typedef {{ '~standard': { version: 1, vendor?: string, validate:(value: unknown) => StandardResult | Promise<StandardResult> } }} StandardSchema
+ * @typedef {import('./kiss.js').KissSchema} StandardSchema
  */
 /**
  * A kiss-written Standard Schema from a check that returns the problem with a
@@ -94,11 +99,14 @@ export function validateSync(schema: StandardSchema, value: unknown, where: stri
 export function issueLine(where: string, issue: ValidationIssue): string;
 /**
  * One thing a schema found wrong: its message, and where in the value, as
- * kiss writes a path (`blog.tags[0]`), empty for the value as a whole.
+ * kiss writes a path (`blog.tags[0]`), empty for the value as a whole, and
+ * as the raw keys (`['blog', 'tags', 0]`), so a reader can tell an index
+ * from a key that only prints like one.
  */
 export type ValidationIssue = {
     message: string;
     path: string;
+    segments: PropertyKey[];
 };
 /**
  * A Standard Schema issue path segment: a key, or an object holding one.
@@ -118,12 +126,9 @@ export type StandardResult = {
     }> | undefined;
 };
 /**
- * A Standard Schema v1, as much of it as kiss reads.
+ * A Standard Schema v1, as much of it as kiss reads: written once, as the
+ * public `KissSchema` a page's `schema` option is typed with, and read here
+ * through a type-only import, so the public type closure names no file of
+ * this module's.
  */
-export type StandardSchema = {
-    "~standard": {
-        version: 1;
-        vendor?: string;
-        validate: (value: unknown) => StandardResult | Promise<StandardResult>;
-    };
-};
+export type StandardSchema = import("./kiss.js").KissSchema;
