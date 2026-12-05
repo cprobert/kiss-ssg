@@ -57,7 +57,7 @@ export function pageOrigin(options?: Record<string, any>): {
  * @param {import('./pipeline.js').PipelineStep[]} [input.pipeline] defaults to `config.assets.pipeline`
  * @param {string} input.buildDir the real build folder
  * @param {string|null} [input.stagingDir] the staging sibling paths are reported against, if there was one
- * @param {(kind: string, id: string) => Buffer|string|null} [input.readSubject] the bytes a subject's hash is taken over; defaults to reading the controller file off disk
+ * @param {(kind: string, id: string) => Uint8Array|string|null} [input.readSubject] the bytes a subject's hash is taken over (a `Buffer` is one); defaults to reading the controller file off disk. `Uint8Array`, not `Buffer`, so the public types name no Node global and a site checks against them with no `@types/node` (GUIDE.md's promise; measured 2026-12-05)
  * @returns {SiteMap}
  */
 export function buildSiteMap({ stack, graph, config, pipeline, buildDir, stagingDir, readSubject, }: {
@@ -75,7 +75,7 @@ export function buildSiteMap({ stack, graph, config, pipeline, buildDir, staging
     pipeline?: import("./pipeline.js").PipelineStep[];
     buildDir: string;
     stagingDir?: string | null;
-    readSubject?: (kind: string, id: string) => Buffer | string | null;
+    readSubject?: (kind: string, id: string) => Uint8Array | string | null;
 }): SiteMap;
 /**
  * Every subject in the map that carries judgement, sorted. A subject is a
