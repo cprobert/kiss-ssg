@@ -1810,3 +1810,12 @@ model, which is never checked. The rule is **the model as it resolves**: each `.
 and `.page()`'s whole model. A path inside that model counts from 0 (`bakes.json: [1].price`, a
 `.page()` over one file), beside `[item i]` counting from 1 for the same record under `.pages()`;
 both are pinned in `test/integration/model-schema.test.js`.
+
+_Corrected at the phase-exit review (2026-12-05, Codex round 1, the operator's go-ahead for round
+2):_ **M2's "`resolveModel` unchanged" is overturned.** Naming a folder's record by a second read
+of the folder named the wrong file when the folder changed between the two reads. `resolveModel`
+now returns a folder's `files` beside its `data`, from its one read, and `readModelsFromFolder`
+is gone. What M2 protected still holds: `lib/page-registry.js` keeps `files` out of the
+registration's result, so `complete()`'s data is `{ id, data }` as before
+(`test/integration/model-data.test.js`). The same round redacts every URL a schema library's
+message quotes, since a message quotes the rejected value.

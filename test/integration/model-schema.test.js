@@ -342,13 +342,15 @@ describe('a record that does not match fails its own page, naming its source', (
 
   // Codex, at the phase exit: a schema library's message quotes the value it
   // rejected, so a record's URL reached the log with its credentials. Every
-  // URL in the sentence is redacted as a URL model's source is.
-  it('redacts a URL a schema quotes, from an issue and from a throw', async () => {
+  // URL in the sentence is redacted as a URL model's source is. Round 2: an
+  // issue's path too, since a record's key may be a URL.
+  it('redacts a URL a schema quotes, from an issue, a path and a throw', async () => {
     const url = 'https://user:pass@example.test/data?token=probe-secret#frag'
     const { failures } = await build(
       {
         'src/pages/a.hbs': '<p>a</p>',
         'src/pages/b.hbs': '<p>b</p>',
+        'src/pages/c.hbs': '<p>c</p>',
       },
       (k) =>
         k
@@ -373,11 +375,22 @@ describe('a record that does not match fails its own page, naming its source', (
                 },
               },
             },
+          })
+          .page({
+            view: 'c.hbs',
+            model: { [url]: 1 },
+            schema: schemaOf((value) =>
+              Object.keys(value).map((key) => ({
+                message: 'Expected string',
+                path: [key],
+              })),
+            ),
           }),
     )
     expect(messages(failures).sort()).toEqual([
       'a.hbs => schema: inline model: link: Expected number but received "https://example.test/data?token=[redacted]" (a.hbs)',
       'b.hbs => schema: inline model: cannot read https://example.test/data?token=[redacted] (b.hbs)',
+      'c.hbs => schema: inline model: https://example.test/data?token=[redacted]: Expected string (c.hbs)',
     ])
   })
 

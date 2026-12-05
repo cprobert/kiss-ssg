@@ -53,8 +53,9 @@ documentation and their `return this`, and pass `stateOf(this)`.
     and any other array's item by `<source> [item i]`, counting from 1 like the page
     `<view> [item i]` it fails. A schema that throws fails with
     `schema: <source>: <its message> (<view>)`, with no `cause`. Every URL in a library's own text
-    (an issue's message, a thrown message) goes through `redactUrl` (`redactUrlsIn`), since a
-    message quotes the value it rejected (Codex, at the phase exit).
+    (an issue's path and message, a thrown message) goes through `redactUrl` (`redactUrlsIn`),
+    since a message quotes the value it rejected and a record's key may be a URL (Codex, at the
+    phase exit, rounds 1 and 2).
 - `preparePage(state, options, origin, idPrefix, directory, order)` → the stack entry, or `null`
   when the page failed (a duplicate output path, a duplicate explicit id, an invalid `canonical`).
 - `idIndexFor(state)` → `{ byId, withdrawn }`, memoised on `build.idIndex`.
