@@ -80,7 +80,10 @@ the queue's asset batch and the sweep's restoration call `copyAssetFolder` with 
   `config.folders.assets` copy never gets here (the constructor creates that folder,
   `foldersToEnsure`), and an explicit `.copyAssets()` naming a missing folder is an author's
   mistake. Until 2.16 that call did nothing and logged "Copied assets"
-  (`test/integration/assets-missing.test.js`).
+  (`test/integration/assets-missing.test.js`). The failure also logs its message,
+  `.copyAssets(): no such folder: …`, as it is recorded: `kiss-ssg build`'s verdict names
+  only what failed and leaves why to the log above it, and until 2026-12-05 this was the
+  one cause that reached nothing but the report.
 - **The key is computed after the copy has run**, not at registration: canonicalising needs the
   path to exist, and two spellings of a destination that does not exist yet could not canonicalise
   and each kept its own key — a failure stranded under the one nothing would reach again.
