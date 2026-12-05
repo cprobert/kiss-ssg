@@ -1,13 +1,13 @@
 {
-  "coreLines": 37777,
+  "coreLines": 37761,
   "privateReach": 0,
   "anyAnnotations": 67,
   "runtimeDeps": 22,
   "testPrivateReach": 0,
-  "claudeMdBytes": 38858,
+  "claudeMdBytes": 38984,
   "llmsTxtChars": 15978,
   "msPerPage": 2.5,
   "failureBoilerplate": 0,
-  "aikbBytes": 1133135,
+  "aikbBytes": 1133653,
   "sessionLogs": 85
 }
