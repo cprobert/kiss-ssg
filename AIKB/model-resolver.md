@@ -7,7 +7,8 @@ Resolves `options.model` (in any of its four accepted shapes) into `{ id, data }
 ## Public interface
 
 - `readModelFile(modelsDir, file)` → parsed JSON object, or `null` if the file doesn't exist. It logs nothing: the caller throws, and `lib/page-registry.js` logs that message once.
-- `readModelsFromFolder(modelsDir, folder)` → array of parsed JSON objects from every `*.json` directly under `${modelsDir}/${folder}`, or `[]` if the folder doesn't exist.
+- `readModelsFromFolder(modelsDir, folder)` → array of parsed JSON objects from every `*.json` directly under `${modelsDir}/${folder}`, or `[]` if the folder doesn't exist. A file holding a falsy value (`null`, `false`, `0`) is dropped.
+- `readRecordsFromFolder(modelsDir, folder)` → the same records, each as `{ file, data }`, `file` relative to the models folder (`blog/post-1.json`): what a model schema names a failing record by (the contract plan's move 4). `readModelsFromFolder` is its `data`, so a dropped file drops its name too and the two cannot misalign.
 - `async resolveModel(model, { modelsDir, logger, fetchImpl = globalThis.fetch, fetchConfig })` → `Promise<{ id, data }>`. `fetchConfig` is the resolved `config.fetch` block (`headers`, `timeout`, `retries`, `cache`), passed straight through to `fetchModel`; omitted, every key takes its `DEFAULT_FETCH` value. Dispatches on `typeof model`:
   - `string` whose scheme is `http:` or `https:`, in any case and after any leading space (the test is `isUrlModel`, `lib/utils.js`, shared with `lib/aikb.js` and `lib/page-registry.js`) → fetched via `fetchModel` (`lib/fetch-policy.js`) around `fetchImpl`, `id` = the URL; a response whose `ok` is false rejects rather than resolving.
   - `string` ending `.json` → read via `readModelFile`, `id` = the filename.

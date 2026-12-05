@@ -1,7 +1,11 @@
 import fs from 'fs-extra'
 import { inspect } from 'node:util'
 import { describe, it, expect, afterEach } from 'vitest'
-import { resolveModel } from '../../lib/model-resolver.js'
+import {
+  readModelsFromFolder,
+  readRecordsFromFolder,
+  resolveModel,
+} from '../../lib/model-resolver.js'
 import { silentLogger } from '../../lib/logger.js'
 import { makeSite } from '../helpers/site.js'
 
@@ -13,6 +17,29 @@ const deps = (modelsDir, extra = {}) => ({
   modelsDir,
   logger: silentLogger,
   ...extra,
+})
+
+// Each record of a folder model with its file, for a model schema to name a
+// failing record by (the contract plan's move 4). The data is the folder
+// model's own array, and a file holding `null` drops its name with it.
+describe('readRecordsFromFolder', () => {
+  it('pairs each record with its file, aligned with readModelsFromFolder', async () => {
+    site = await makeSite({
+      'm/blog/a.json': { t: 'a' },
+      'm/blog/b.json': 'null',
+      'm/blog/c.json': { t: 'c' },
+    })
+    const dir = `${site.root}/m`
+    const records = readRecordsFromFolder(dir, 'blog')
+    expect(records).toEqual([
+      { file: 'blog/a.json', data: { t: 'a' } },
+      { file: 'blog/c.json', data: { t: 'c' } },
+    ])
+    expect(records.map((r) => r.data)).toEqual(
+      readModelsFromFolder(dir, 'blog'),
+    )
+    expect(readRecordsFromFolder(dir, 'missing')).toEqual([])
+  })
 })
 
 describe('resolveModel', () => {
