@@ -3,6 +3,7 @@ branch: feat/finish-phase-4
 base: main
 status: closed
 opened: 2026-12-04
+consolidated: 2026-12-05
 scope: lib/**, test/**, types/**, AIKB/**, scripts/**, planning/**, examples/**, src/**, plugins/kiss-ssg/skills/**, CHANGELOG.md, CLAUDE.md, GUIDE.md, llms.txt, README.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, .claude/skills/branch-pulse/**, CONTRIBUTING.md
 ---
 
