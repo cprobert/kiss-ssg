@@ -170,6 +170,29 @@ describe('parseArgs', () => {
     expect(parseArgs([flag])).toMatchObject({ command: 'help', error: null })
   })
 
+  // A clean room (2026-12-05) found `check --help` refused as an unknown
+  // option, though the help text lists `--help` for every command.
+  it.each([
+    ['check', '--help'],
+    ['check', '-h'],
+    ['aikb', '--help'],
+    ['build', '--help'],
+    ['dev', '-h'],
+  ])('%s %s is help, before any script', (command, flag) => {
+    expect(parseArgs([command, flag])).toMatchObject({
+      command: 'help',
+      error: null,
+    })
+  })
+
+  it('leaves --help after the script to the script', () => {
+    expect(parseArgs(['check', 'site.js', '--help'])).toMatchObject({
+      command: 'check',
+      script: 'site.js',
+      args: ['--help'],
+    })
+  })
+
   it('refuses an unknown command', () => {
     expect(parseArgs(['serve', 'site.js']).error).toBe('unknown command: serve')
   })
