@@ -221,8 +221,10 @@ describe('a record that does not match fails its own page, naming its source', (
   })
 
   // Codex, on slice 2: each failing item re-read the whole folder to name its
-  // file, N failures costing N² reads. One read to resolve, one to name.
-  it("reads a folder's files once more for its names, however many items fail", async () => {
+  // file, N failures costing N² reads. Then Codex, at the phase exit: one
+  // re-read named the wrong file when the folder changed between the read
+  // and the naming. The names now come from the one read that resolved it.
+  it("reads a folder's files once, however many items fail", async () => {
     const files = Object.fromEntries(
       [...Array(4)].map((_, i) => [
         `src/models/blog/p${i}.json`,
@@ -239,7 +241,37 @@ describe('a record that does not match fails its own page, naming its source', (
     ).length
     reads.mockRestore()
     expect(failures).toHaveLength(4)
-    expect(blogReads).toBe(8)
+    expect(blogReads).toBe(4)
+  })
+
+  // Codex, at the phase exit: a file removed while a record is checked moved
+  // the next file into its index, and the failure named the wrong file.
+  it('names the file the record was read from, though the folder changed since', async () => {
+    let removed = false
+    const { failures } = await build(
+      {
+        'src/pages/post.hbs': '<p>{{model.title}}</p>',
+        'src/models/blog/a.json': '{"title":1}',
+        'src/models/blog/b.json': '{"title":"b"}',
+      },
+      (k) =>
+        k.pages({
+          view: 'post.hbs',
+          model: 'blog',
+          schema: schemaOf((value) => {
+            if (!removed) {
+              fs.removeSync(`${site.src}/models/blog/a.json`)
+              removed = true
+            }
+            return typeof value?.title === 'string'
+              ? []
+              : [{ message: 'Expected string', path: ['title'] }]
+          }),
+        }),
+    )
+    expect(messages(failures)).toEqual([
+      'post.hbs [item 1] => schema: blog/a.json: title: Expected string (post.hbs)',
+    ])
   })
 
   // One record, named by .pages() with [item i] counting from 1 like its
@@ -305,6 +337,47 @@ describe('a record that does not match fails its own page, naming its source', (
     )
     expect(messages(failures)).toEqual([
       'a.hbs => schema: inline model: boom (a.hbs)',
+    ])
+  })
+
+  // Codex, at the phase exit: a schema library's message quotes the value it
+  // rejected, so a record's URL reached the log with its credentials. Every
+  // URL in the sentence is redacted as a URL model's source is.
+  it('redacts a URL a schema quotes, from an issue and from a throw', async () => {
+    const url = 'https://user:pass@example.test/data?token=probe-secret#frag'
+    const { failures } = await build(
+      {
+        'src/pages/a.hbs': '<p>a</p>',
+        'src/pages/b.hbs': '<p>b</p>',
+      },
+      (k) =>
+        k
+          .page({
+            view: 'a.hbs',
+            model: { link: url },
+            schema: schemaOf((value) => [
+              {
+                message: `Expected number but received "${value.link}"`,
+                path: ['link'],
+              },
+            ]),
+          })
+          .page({
+            view: 'b.hbs',
+            model: { link: url },
+            schema: {
+              '~standard': {
+                version: 1,
+                validate: (value) => {
+                  throw new Error(`cannot read ${value.link}`)
+                },
+              },
+            },
+          }),
+    )
+    expect(messages(failures).sort()).toEqual([
+      'a.hbs => schema: inline model: link: Expected number but received "https://example.test/data?token=[redacted]" (a.hbs)',
+      'b.hbs => schema: inline model: cannot read https://example.test/data?token=[redacted] (b.hbs)',
     ])
   })
 

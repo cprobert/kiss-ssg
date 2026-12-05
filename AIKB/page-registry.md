@@ -49,9 +49,12 @@ documentation and their `return this`, and pass `stateOf(this)`.
     `schema: <source>: <path>: <message>; … (<view>)`, the source named once while it does not
     change, at most 10 issues (`SCHEMA_ISSUE_CAP`) and `and N more issue(s)`. The source is the
     file as written, a URL through `redactUrl`, or `inline model`; a folder's record is named by
-    its own file (`readRecordsFromFolder`, read only on a failure), and any other array's item by
-    `<source> [item i]`, counting from 1 like the page `<view> [item i]` it fails. A schema that
-    throws fails with `schema: <source>: <its message> (<view>)`.
+    its own file (`resolveModel`'s `files`, from the read that resolved it, never a second read),
+    and any other array's item by `<source> [item i]`, counting from 1 like the page
+    `<view> [item i]` it fails. A schema that throws fails with
+    `schema: <source>: <its message> (<view>)`, with no `cause`. Every URL in a library's own text
+    (an issue's message, a thrown message) goes through `redactUrl` (`redactUrlsIn`), since a
+    message quotes the value it rejected (Codex, at the phase exit).
 - `preparePage(state, options, origin, idPrefix, directory, order)` → the stack entry, or `null`
   when the page failed (a duplicate output path, a duplicate explicit id, an invalid `canonical`).
 - `idIndexFor(state)` → `{ byId, withdrawn }`, memoised on `build.idIndex`.
@@ -67,7 +70,7 @@ documentation and their `return this`, and pass `stateOf(this)`.
 ## Depends on
 
 `fs-extra` (`existsSync`, `outputJson`), `node:path`, `node:util` (`inspect`, for the debug dump of a failure), `./staging.js` (`unstageText`), `./utils.js` (the default object; `isUrlModel` and `redactUrl`, for the `No view specified` log), `./kiss-page.js`
-(`KissPage`, `withoutConfig`), `./model-resolver.js` (`resolveModel`; `readRecordsFromFolder`, to name a folder's failing record), `./validation.js` (`isSchema`, `validate`, `pathOf`, for a page's `schema`), `./controller-resolver.js`, `./aikb.js` (`pageOrigin`), `./config.js`
+(`KissPage`, `withoutConfig`), `./model-resolver.js` (`resolveModel`, whose `files` name a folder's failing record), `./validation.js` (`isSchema`, `validate`, `pathOf`, for a page's `schema`), `./controller-resolver.js`, `./aikb.js` (`pageOrigin`), `./config.js`
 (`resolveMarkdownCopies`, `redactFetchHeaders`), `./extensions.js` (`pageOptionProblem`), `./staging.js`
 (`writeRoot`); the `PageOptions` typedef from `./kiss.js` and the `BuildState` and `StackEntry`
 typedefs from `./build-state.js`, as type-only imports.

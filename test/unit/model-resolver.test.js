@@ -2,7 +2,6 @@ import fs from 'fs-extra'
 import { inspect } from 'node:util'
 import { describe, it, expect, afterEach } from 'vitest'
 import {
-  readModelsFromFolder,
   readRecordsFromFolder,
   resolveModel,
 } from '../../lib/model-resolver.js'
@@ -23,7 +22,7 @@ const deps = (modelsDir, extra = {}) => ({
 // failing record by (the contract plan's move 4). The data is the folder
 // model's own array, and a file holding `null` drops its name with it.
 describe('readRecordsFromFolder', () => {
-  it('pairs each record with its file, aligned with readModelsFromFolder', async () => {
+  it('pairs each record with its file, a null file dropped with its name', async () => {
     site = await makeSite({
       'm/blog/a.json': { t: 'a' },
       'm/blog/b.json': 'null',
@@ -35,9 +34,6 @@ describe('readRecordsFromFolder', () => {
       { file: 'blog/a.json', data: { t: 'a' } },
       { file: 'blog/c.json', data: { t: 'c' } },
     ])
-    expect(records.map((r) => r.data)).toEqual(
-      readModelsFromFolder(dir, 'blog'),
-    )
     expect(readRecordsFromFolder(dir, 'missing')).toEqual([])
   })
 })
@@ -105,6 +101,23 @@ describe('resolveModel', () => {
     })
     const { data } = await resolveModel('team', deps(`${site.root}/m`))
     expect(data).toEqual([{ n: 'a' }, { n: 'b' }])
+  })
+
+  // From the one read that gave the data: a model schema names a failing
+  // record by it, and a second read could find the folder changed.
+  it("returns each folder record's file beside the data, a null file dropped with it", async () => {
+    site = await makeSite({
+      'm/team/a.json': { n: 'a' },
+      'm/team/b.json': 'null',
+      'm/team/c.json': { n: 'c' },
+    })
+    await expect(resolveModel('team', deps(`${site.root}/m`))).resolves.toEqual(
+      {
+        id: 'team',
+        data: [{ n: 'a' }, { n: 'c' }],
+        files: ['team/a.json', 'team/c.json'],
+      },
+    )
   })
 
   it('loads a folder model when modelsDir has a trailing slash', async () => {
