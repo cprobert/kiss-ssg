@@ -42,6 +42,15 @@ export function consentClientName(): string;
  * @returns {string}
  */
 export function consentHeadScript(cfg: Record<string, any>, client: ConsentClientFile): string;
+/** How many hex digits of the hash the client's file name carries. */
+export const CLIENT_HASH_LENGTH: 10;
+/**
+ * The client's file as a host's path pattern, in any folder: what the consent
+ * extension declares through `immutableFiles` for a host that caches by
+ * pattern (Firebase). `lib/cache-headers.js` keeps the same literal for its
+ * public renderer; `test/unit/consent-manager.test.js` holds the two equal.
+ */
+export const CLIENT_FILE_PATTERN: "^/(?:.*/)?kiss-consent\\.[0-9a-f]{10}\\.js$";
 /**
  * What the inline part needs to load the cached file: its name, the page's
  * own file, and the root to use for an address that is not the page's.

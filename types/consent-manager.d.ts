@@ -3,7 +3,7 @@ export const consent: import("./extensions.js").Extension;
 export type BuildState = import("./build-state.js").BuildState;
 /**
  * One build's consent state, reset with the build: the two steps' latches,
- * and the consent client's file name for core's cache headers.
+ * and the consent client's file name, which `immutableFiles` declares.
  */
 export type ConsentBuildState = {
     /**
@@ -15,7 +15,7 @@ export type ConsentBuildState = {
      */
     client: Promise<void> | null;
     /**
-     * `kiss-consent.<hash>.js`, set by the client step when `config.consent` is, before it writes; read by the cache-header step
+     * `kiss-consent.<hash>.js`, set by the client step when `config.consent` is, before it writes; declared by `immutableFiles`
      */
     clientName: string | null;
 };

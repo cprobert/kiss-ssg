@@ -462,11 +462,14 @@ describe('hashedFiles', () => {
     expect(files).toEqual(['/css/site.a1b2c3d4.css', '/js/app.0f0f0f0f.js'])
   })
 
-  it('adds the consent client, and leaves out an entry that is not on disk', async () => {
+  it('adds each declared file, and leaves out an entry that is not on disk', async () => {
     await touch('kiss-consent.0123456789.js')
     const files = hashedFiles({
       manifest: { 'css/site.css': 'css/site.a1b2c3d4.css' },
-      consentClient: 'kiss-consent.0123456789.js',
+      immutable: [
+        { path: 'kiss-consent.0123456789.js', pattern: 'unused here' },
+        { path: 'not-written.js', pattern: 'unused here' },
+      ],
       root,
     })
     expect(files).toEqual(['/kiss-consent.0123456789.js'])
@@ -613,6 +616,32 @@ describe('writeCacheHeaders', () => {
     ).toBe(true)
     expect(await fs.pathExists(path.join(root, 'firebase.json'))).toBe(false)
     expect(result.lookalikes).toEqual(['/vendor/lib.deadbeef.js'])
+  })
+
+  // The rule follows the declaration, not the file: before `immutableFiles`
+  // it followed the consent client being named (`Boolean(consentClient)`),
+  // and filtering by what is on disk would drop it.
+  it('renders one Firebase rule per declared file, on disk or not', async () => {
+    await touch('css/site.a1b2c3d4.css')
+    const regexes = async (immutable) => {
+      await writeCacheHeaders({
+        config: resolveConfig({ host: 'firebase' }),
+        root,
+        manifest,
+        immutable,
+      })
+      const text = await fs.readFile(
+        path.join(root, 'cache-headers.firebase.json'),
+        'utf8',
+      )
+      return JSON.parse(text).headers.map((rule) => rule.regex)
+    }
+    expect(await regexes([])).toHaveLength(1)
+    const declared = await regexes([
+      { path: 'not-on-disk.0123456789.js', pattern: '^/declared$' },
+    ])
+    expect(declared).toHaveLength(2)
+    expect(declared[1]).toBe('^/declared$')
   })
 
   it("is unset with no host and no format, silent for 'github-pages', and names a host with no encoding", async () => {

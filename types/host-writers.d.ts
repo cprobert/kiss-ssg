@@ -79,21 +79,21 @@ export function writeRedirects(stack: {
  */
 /**
  * The build-relative paths of every file kiss content-hashed that is in the
- * build folder: the asset manifest's renamed `.css`/`.js` entries, and the
- * consent client when there is one, and `{{image}}`'s variants. A file that is
- * not on disk under the build folder (a copy into a folder outside it, a
- * variant whose encode failed) is left out, because no host serves it from
- * here.
+ * build folder: the asset manifest's renamed `.css`/`.js` entries, each file
+ * an extension declared (`immutableFiles`: the consent client when there is
+ * one), and `{{image}}`'s variants. A file that is not on disk under the build
+ * folder (a copy into a folder outside it, a variant whose encode failed) is
+ * left out, because no host serves it from here.
  *
- * @param {{ manifest: Record<string, string>, consentClient?: string|null, images?: string[], root: string }} input
- * `manifest` is `assetManifest.toObject()`; `images` the variants' build-relative
- * paths; `root` is where the build is being written (the staging folder under
- * `'atomic'`)
+ * @param {{ manifest: Record<string, string>, immutable?: import('./extensions.js').ImmutableFile[], images?: string[], root: string }} input
+ * `manifest` is `assetManifest.toObject()`; `immutable` each extension's
+ * declared files; `images` the variants' build-relative paths; `root` is where
+ * the build is being written (the staging folder under `'atomic'`)
  * @returns {string[]} `/`-rooted, sorted, without duplicates
  */
-export function hashedFiles({ manifest, consentClient, images, root, }: {
+export function hashedFiles({ manifest, immutable, images, root }: {
     manifest: Record<string, string>;
-    consentClient?: string | null;
+    immutable?: import("./extensions.js").ImmutableFile[];
     images?: string[];
     root: string;
 }): string[];
@@ -134,16 +134,18 @@ export function staleHeaders({ root, markers, files, written, outputs }: {
  * @param {import('./config.js').KissConfig} input.config
  * @param {string} input.root where the build is being written
  * @param {Record<string, string>} input.manifest `assetManifest.toObject()`
- * @param {string|null} [input.consentClient] the consent client's name
+ * @param {import('./extensions.js').ImmutableFile[]} [input.immutable] each
+ * file an extension declared it wrote this build for a host to cache for a
+ * year (the consent client), with the pattern Firebase names it by
  * @param {string[]} [input.images] `{{image}}`'s variants, build-relative
  * @param {{ kind(file: string): string|null, claim(file: string, owner: string): void }} [input.outputs]
  * @returns {Promise<CacheHeadersWriteResult>}
  */
-export function writeCacheHeaders({ config, root, manifest, consentClient, images, outputs, }: {
+export function writeCacheHeaders({ config, root, manifest, immutable, images, outputs, }: {
     config: import("./config.js").KissConfig;
     root: string;
     manifest: Record<string, string>;
-    consentClient?: string | null;
+    immutable?: import("./extensions.js").ImmutableFile[];
     images?: string[];
     outputs?: {
         kind(file: string): string | null;

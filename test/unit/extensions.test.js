@@ -8,6 +8,7 @@ import {
   extensionSteps,
   freshExtensionBuildState,
   freshExtensionInstanceState,
+  immutableFiles,
   outputFacts,
   pageCheckProblem,
   pageOptionProblem,
@@ -228,6 +229,19 @@ describe('registerExtensionHelpers', () => {
       Object.keys(ext.provides ?? {}),
     )
     expect(names).toEqual(['imageMarkup'])
+  })
+})
+
+describe('immutableFiles', () => {
+  it("gathers each extension's declared files: the consent client, once named", () => {
+    const state = (clientName) =>
+      /** @type {any} */ ({
+        build: { extensions: { consent: { clientName } } },
+      })
+    expect(immutableFiles(state(null))).toEqual([])
+    expect(
+      immutableFiles(state('kiss-consent.0123456789.js')).map((f) => f.path),
+    ).toEqual(['kiss-consent.0123456789.js'])
   })
 })
 

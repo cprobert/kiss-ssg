@@ -11,7 +11,7 @@ Cache headers for the files kiss content-hashed: say, in the encoding the site's
 ## Public interface
 
 - `IMMUTABLE` — the one `Cache-Control` value written.
-- `CONSENT_HASH_LENGTH` — `10`, the hex characters in `kiss-consent.<hash>.js` (`lib/consent-client.js`).
+- `CONSENT_HASH_LENGTH` — `10`, the hex characters in `kiss-consent.<hash>.js`, for the public renderer's consent pattern. `lib/consent-client.js` owns the length (`CLIENT_HASH_LENGTH`) and its own copy of the pattern (`CLIENT_FILE_PATTERN`), which the consent extension declares; `test/unit/consent-manager.test.js` holds the two equal.
 - `BLOCK_START` / `BLOCK_END` — the two marker lines around kiss's block in `_headers`.
 - `cacheHeaderRules(files)` → `[{ path, headers: { 'Cache-Control': IMMUTABLE } }]`.
 - `renderCacheHeadersJson(rules)` → the list, pretty-printed and newline-terminated.
@@ -19,6 +19,7 @@ Cache headers for the files kiss content-hashed: say, in the encoding the site's
 - `mergeHeadersFile(existing, block, markers?)` → the site's file with the block appended. A block an earlier build left is replaced, never repeated. `existing` of `null` returns the block alone. `markers` defaults to the cache block's; the security headers pass their own.
 - `removeHeadersBlock(existing, markers?)` → the file with kiss's block, and the blank line before it, taken out: the inverse of `mergeHeadersFile`, which uses it.
 - `renderFirebaseCacheHeaders({ consent })` → a fragment to merge into `firebase.json`: `{ headers: [{ regex, headers: [{ key, value }] }] }`, one pattern for kiss's hash shape (`.<8 hex>.css|js`) and one for the consent client. The pattern (`FIREBASE_HASHED`) matches kiss's hash shape before `.css`, `.js`, `.avif`, `.webp`, `.jpg` and `.png`, so an `{{image}}` variant is `immutable` there too, and an unhashed `photo.deadbeef.jpg` is a lookalike the build warns about.
+- `renderFirebasePatterns(patterns)` → the same fragment, with one rule per given pattern after kiss's hash shape: what the writer renders from each extension's declared `immutableFiles`. Internal; `renderFirebaseCacheHeaders({ consent })` is it with the consent pattern or none, so a site's output is unchanged.
 - `firebaseLookalikes(built, hashed)` → the files in the build the hash pattern matches that kiss did not hash.
 - The `CacheHeaderRule` typedef.
 

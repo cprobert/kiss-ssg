@@ -60,6 +60,16 @@ export function renderFirebaseCacheHeaders({ consent }: {
     consent: boolean;
 }): string;
 /**
+ * The Firebase fragment for kiss's hash shape and one pattern per other file
+ * a host may cache for a year, in the order given: what the writer renders
+ * from each extension's declared `immutableFiles`. Internal; a site renders
+ * through `renderFirebaseCacheHeaders`.
+ *
+ * @param {string[]} patterns
+ * @returns {string}
+ */
+export function renderFirebasePatterns(patterns: string[]): string;
+/**
  * The files in the build folder that the Firebase pattern matches but kiss did
  * not hash: a host would cache each for a year, with no way to change it.
  *
