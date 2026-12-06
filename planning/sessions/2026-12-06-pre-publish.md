@@ -3,7 +3,7 @@ branch: fix/pre-publish
 base: main
 status: open
 opened: 2026-12-06
-scope: lib/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/**, .claude/skills/docs-sweep/**, planning/**
+scope: lib/**, bin/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/**, .claude/skills/docs-sweep/**, scripts/gates.mjs, scripts/bench.mjs, planning/**
 ---
 
 # Session — 2026-12-06: Fix the known problems before publishing 2.22
@@ -57,6 +57,7 @@ scope: lib/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md, CLAUDE
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
 
+- **2026-12-06, why CI never shows the watch test's assertion, and a shipped defect of the same cause; the scope widens to `bin/**`, `scripts/gates.mjs` and `scripts/bench.mjs`.** The watch test did not fail on Linux (WSL Ubuntu, Node 22.23.4): 30 isolated runs, then 7 full-suite runs, 3 of them pinned to two cores. What did reproduce is the missing assertion. Through a pipe, Node's `process.exit()` drops whatever is still queued for stdout. Measured: 300,001 bytes printed then `process.exit(0)` delivers exactly 65,536 bytes, three runs in three, and with `process.exitCode` all of it. With one forced failure, `scripts/gates.mjs` through a pipe delivered 113,918 bytes, with no `fix:` line and no "gate(s) failed". CI's real failure output is larger, so the assertion falls past the cut. The same pattern is in `bin/kiss-ssg.js`: `css`, `speed`, `images`, `session`, `base`, `issue` and the `init` and `upgrade` paths print and then `process.exit()`, so `kiss-ssg css public --json | jq` on Linux is cut at 64 KB. `check`, `aikb` and `build` already set `process.exitCode`. The fix is one helper in `lib/logger.js`, which owns output, that waits for stdout and stderr to drain and then exits. `bin/`, `gates.mjs` and `bench.mjs` call it. The watch test's own cause then waits for its next failure, which will now print in full.
 - **2026-12-06, Dependabot alert #19 joins the branch (within its theme: no known problem ships).** `minimatch` 11.0.6 to 11.0.9 has a low-severity cache-key bypass; this repo's lockfile held 11.0.8, reached through `glob` 14 (a runtime dependency) and `eslint`. `npm update minimatch` moved the lockfile to 11.0.10, the patched version; `npm` reports 0 vulnerabilities. A consuming site was already resolving 11.0.10 on a fresh install, since kiss's lockfile does not ship and `glob`'s range takes the newest; one whose own lockfile holds 11.0.8 moves only on its own update, which the changelog note says.
 
 ## Pulse log

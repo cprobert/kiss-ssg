@@ -11,6 +11,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
+// Every exit goes through this: `process.exit()` cut piped output at 64 KB on
+// Linux (`kiss-ssg css --json | jq`), measured 2026-12-06.
+import { exitWhenWritten } from '../lib/logger.js'
 import {
   HELP,
   defaultBaseline,
@@ -78,7 +81,7 @@ if (
   const result = run(process.argv.slice(3), { cwd: process.cwd() })
   if (result.err) console.error(result.err)
   if (result.out) console.log(result.out)
-  process.exit(result.code)
+  await exitWhenWritten(result.code)
 }
 
 // `speed` measures pages with Lighthouse, an optional peer loaded from the
@@ -94,7 +97,7 @@ if (process.argv[2] === 'speed') {
   }))
   if (result.err) console.error(result.err)
   if (result.out) console.log(result.out)
-  process.exit(result.code)
+  await exitWhenWritten(result.code)
 }
 
 // `css` audits how a built folder partitions its CSS. Every decision is
@@ -107,7 +110,7 @@ if (process.argv[2] === 'css') {
   }).catch((err) => ({ code: 1, out: '', err: `kiss-ssg css: ${err.message}` }))
   if (result.err) console.error(result.err)
   if (result.out) console.log(result.out)
-  process.exit(result.code)
+  await exitWhenWritten(result.code)
 }
 
 // `images` runs the site's build staged and discarded, as `check` does, so
@@ -120,7 +123,7 @@ if (process.argv[2] === 'images') {
   if (args.error || args.help) {
     if (args.error) console.error(`kiss-ssg: ${args.error}\n`)
     ;(args.error ? console.error : console.log)(IMAGES_HELP)
-    process.exit(args.error ? 1 : 0)
+    await exitWhenWritten(args.error ? 1 : 0)
   }
   const script = resolveScript(
     /** @type {string} */ (args.script),
@@ -129,7 +132,7 @@ if (process.argv[2] === 'images') {
   )
   if (script.error) {
     console.error(`kiss-ssg: ${script.error}`)
-    process.exit(1)
+    await exitWhenWritten(1)
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kiss-images-'))
   const reportFile = path.join(dir, 'reports.jsonl')
@@ -179,7 +182,7 @@ if (process.argv[2] === 'images') {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
-  process.exit(code)
+  await exitWhenWritten(code)
 }
 
 // npm is npm.cmd on Windows, which Node will not spawn without a shell, and a
@@ -197,7 +200,7 @@ if (process.argv[2] === 'upgrade') {
   if (args.error || args.help) {
     if (args.error) console.error(`kiss-ssg: ${args.error}\n`)
     ;(args.error ? console.error : console.log)(UPGRADE_HELP)
-    process.exit(args.error ? 1 : 0)
+    await exitWhenWritten(args.error ? 1 : 0)
   }
   const cwd = process.cwd()
   const own = path.join(import.meta.dirname, '..')
@@ -292,7 +295,7 @@ if (process.argv[2] === 'upgrade') {
   }
   if (plan.refuse || args.plan) {
     print({ ran: null, verified: null })
-    process.exit(plan.refuse ? 1 : 0)
+    await exitWhenWritten(plan.refuse ? 1 : 0)
   }
   let ran = null
   if (plan.install) {
@@ -304,7 +307,7 @@ if (process.argv[2] === 'upgrade') {
       console.error(
         `kiss-ssg: ${ran} failed (exit ${result.status}). If a dev server or watcher is running on this site it may hold node_modules open: stop it and run the upgrade again`,
       )
-      process.exit(1)
+      await exitWhenWritten(1)
     }
   }
   const after = readState()
@@ -321,7 +324,7 @@ if (process.argv[2] === 'upgrade') {
     saveFlag(pkg.section),
   )
   print({ ran, verified })
-  process.exit(verified.ok ? 0 : 1)
+  await exitWhenWritten(verified.ok ? 0 : 1)
 }
 
 if (process.argv[2] === '--version' || process.argv[2] === '-v') {
@@ -333,7 +336,7 @@ if (process.argv[2] === '--version' || process.argv[2] === '-v') {
       ),
     ).version,
   )
-  process.exit(0)
+  await exitWhenWritten(0)
 }
 
 // `init` is its own command with its own arguments, so it is handled before
@@ -343,7 +346,7 @@ if (process.argv[2] === 'init') {
   if (init.error || init.help) {
     if (init.error) console.error(`kiss-ssg: ${init.error}\n`)
     ;(init.error ? console.error : console.log)(INIT_HELP)
-    process.exit(init.error ? 1 : 0)
+    await exitWhenWritten(init.error ? 1 : 0)
   }
   const cwd = process.cwd()
   const here = (p) => path.join(cwd, p)
@@ -501,7 +504,7 @@ if (process.argv[2] === 'init') {
         console.error(
           `kiss-ssg: could not ${action.verb} ${action.path} (${err.message}); stopped here, and nothing after it was done`,
         )
-        process.exit(1)
+        await exitWhenWritten(1)
       }
     }
     console.log(describeAction(action))
@@ -519,18 +522,18 @@ if (process.argv[2] === 'init') {
     }
   }
   console.log(`\n${nextSteps()}`)
-  process.exit(status)
+  await exitWhenWritten(status)
 }
 
 const parsed = parseArgs(process.argv.slice(2))
 if (parsed.error) {
   console.error(`kiss-ssg: ${parsed.error}\n`)
   console.error(HELP)
-  process.exit(1)
+  await exitWhenWritten(1)
 }
 if (parsed.command === 'help') {
   console.log(HELP)
-  process.exit(0)
+  await exitWhenWritten(0)
 }
 
 // Read before the build, not after it: a run that takes a minute and then dies
@@ -545,7 +548,7 @@ if (parsed.against) {
       `kiss-ssg: cannot read --against file ${parsed.against} (${err.message})\n`,
     )
     console.error(HELP)
-    process.exit(1)
+    await exitWhenWritten(1)
   }
 }
 
@@ -558,7 +561,7 @@ const script = resolveScript(
 )
 if (script.error) {
   console.error(`kiss-ssg: ${script.error}`)
-  process.exit(1)
+  await exitWhenWritten(1)
 }
 
 const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kiss-check-'))
@@ -583,12 +586,12 @@ try {
       : null
   if (refusal) {
     console.error(refusal)
-    process.exit(1)
+    await exitWhenWritten(1)
   }
   // `dev` keeps the servers and the script's life; it ends on a signal, 0.
   if (parsed.command === 'dev') {
     fs.rmSync(reportDir, { recursive: true, force: true })
-    process.exit(
+    await exitWhenWritten(
       await superviseDev({
         script: /** @type {string} */ (script.file),
         args: parsed.args,
@@ -603,7 +606,9 @@ try {
   // sees the build.
   const run = await runScript(
     spawnPlan({
-      command: parsed.command,
+      // `help` exited above; TypeScript does not narrow through an awaited
+      // `exitWhenWritten`, as it did through `process.exit()`.
+      command: /** @type {'check'|'aikb'|'build'|'dev'} */ (parsed.command),
       script: /** @type {string} */ (script.file),
       args: parsed.args,
       reportFile,

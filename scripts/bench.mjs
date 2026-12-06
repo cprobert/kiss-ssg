@@ -37,6 +37,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import { isMain } from './is-main.mjs'
+import { exitWhenWritten } from '../lib/logger.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
@@ -1185,7 +1186,7 @@ async function main(argv) {
   const failed = Object.entries(results.scenarios).filter(([, r]) => !r.ok)
   if (failed.length) {
     console.error(`\n${failed.length} scenario(s) reported a failed build.`)
-    process.exit(1)
+    await exitWhenWritten(1)
   }
 }
 
@@ -1255,12 +1256,14 @@ if (isMain(import.meta.filename)) {
     )
     console.log(CHILD_MARKER + JSON.stringify(samples))
     // Explicit: a dev-mode scenario may leave a listening socket that would
-    // otherwise hold the child open past its measurement.
-    process.exit(0)
+    // otherwise hold the child open past its measurement. Once written: the
+    // parent reads the samples through a pipe, which `process.exit()` cuts at
+    // 64 KB on Linux.
+    await exitWhenWritten(0)
   } else {
-    await main(argv).catch((err) => {
+    await main(argv).catch(async (err) => {
       console.error(err.message)
-      process.exit(1)
+      await exitWhenWritten(1)
     })
   }
 }

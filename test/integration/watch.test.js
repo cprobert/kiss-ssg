@@ -1378,7 +1378,9 @@ describe('watch()', () => {
       )
       // A page edit must be SCOPED. Under a path mismatch it still produces
       // the right bytes, via a replay — correct, and silently expensive.
-      expect(scoped()).toBe(true)
+      // The lines it judged go in the message: this fails only on Linux CI
+      // (AIKB/rebuild.md, Known knowns), where they are the evidence.
+      expect(scoped(), rebuilds.join(' | ')).toBe(true)
 
       rebuilds.length = 0
       await site.touch('src/partials/bit.hbs', 'P2')
@@ -1387,7 +1389,7 @@ describe('watch()', () => {
       )
       // A partial edit must re-render the pages the graph recorded rather
       // than falling back to every page.
-      expect(scoped()).toBe(true)
+      expect(scoped(), rebuilds.join(' | ')).toBe(true)
       await site.touch('src/models/index.json', JSON.stringify({ title: 'M2' }))
       await waitFor(
         async () => (await site.read('public/index.html')) === 'P2|M2|C1|v2',
