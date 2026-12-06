@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Cache headers for the files kiss content-hashed: say, in the encoding the site's host reads, that each one can be cached for a year (`public, max-age=31536000, immutable`). Pure functions, the shape of `lib/redirects.js`; the writer is `lib/host-writers.js`' `writeCacheHeaders` (`AIKB/host-writers.md`). The module holds no state, knows nothing about `Kiss`, and decides nothing about when it runs: `lib/build-finish.js` `writeHostCacheHeaders` does that.
+Cache headers for the files kiss content-hashed: say, in the encoding the site's host reads, that each one can be cached for a year (`public, max-age=31536000, immutable`). Pure functions, the shape of `lib/redirects.js`; the writer is `lib/host-writers.js`' `writeCacheHeaders` (`AIKB/host-writers.md`). The module holds no state, knows nothing about `Kiss`, and decides nothing about when it runs: the hosting extension's `cacheHeaders` step, `writeHostCacheHeaders` in `lib/hosting.js` (`AIKB/hosting.md`), does that.
 
 **Only hashed files, and never HTML.** A hashed file's bytes are its name, so a year is simply true for it. An unhashed file's right lifetime is the owner's decision: a photograph replaced under its old name would stay stale for a year. That is what the fleet's hand-written rules got wrong on two sites (measured, `planning/research/2026-11-04-static-site-performance.md` § Measured). HTML gets no rule on any host, because a page answers at several URLs (`/about`, `/about.html`, `/courses/index.html`) and a rule written for one misses the others. Netlify's own HTML default (`max-age=0, must-revalidate`) is already right.
 

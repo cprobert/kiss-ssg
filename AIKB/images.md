@@ -27,7 +27,7 @@ Everything about a responsive image that is decided at render: the recipe (`conf
 
 - `lib/responsive-images.js` `imageMarkup` (behind `image` and `embed`'s poster), the one caller of the planning and markup functions.
 - `lib/responsive-images.js` (`resolveImages`, the `images` extension's config slot, which `lib/config.js` reaches through `lib/extensions.js`).
-- `lib/kiss.js`, which owns one `createImageIndex()` per instance and hands it to the helpers; `lib/rebuild.js` resets it at replay and reads `pagesUsing` for a watch edit; `lib/responsive-images.js` reads `variants()` and `pagesUsing` for the encode, and `lib/build-finish.js` reads `variants()` for the cache headers.
+- `lib/kiss.js`, which owns one `createImageIndex()` per instance and hands it to the helpers; `lib/rebuild.js` resets it at replay and reads `pagesUsing` for a watch edit; `lib/responsive-images.js` reads `variants()` and `pagesUsing` for the encode, and `lib/hosting.js` reads `variants()` for the cache headers (exception 1 carried to Phase 5: the index is core state an extension reads).
 
 ## Non-obvious behavior
 

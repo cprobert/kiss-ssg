@@ -27,7 +27,7 @@ Every renderer here is **re-exported from `lib/kiss.js`**, so a custom writer co
 
 ## Depended on by
 
-`lib/aliases.js` (`sortRules`), `lib/host-adapters.js` (the four host renderers, in `HOST_FORMATS`), `lib/host-writers.js` (`renderRedirectsJson`), and `lib/kiss.js` for the renderers it re-exports. The writer runs from `writeAliasRedirects(state)` in `lib/build-finish.js`, the `redirects` step of `SETTLE_STEPS` in `complete()`'s settle path (a write that rejects is pushed onto `failures.list` as `<redirects>` and fails the build, as a failed write of the sitemap, `llms.txt`, the feed or `robots.txt` does through `recordOutputFailure`). The findings beside the files are `lib/aliases.js`'s (`AIKB/aliases.md`). The ordering half of this is in `AIKB/kiss.md`.
+`lib/aliases.js` (`sortRules`), `lib/host-adapters.js` (the four host renderers, in `HOST_FORMATS`), `lib/host-writers.js` (`renderRedirectsJson`), and `lib/kiss.js` for the renderers it re-exports. The writer runs from `writeAliasRedirects` in `lib/hosting.js` (`AIKB/hosting.md`), the hosting extension's `redirects` step, which `lib/build-finish.js` walks in `complete()`'s settle path (a write that rejects is pushed onto `failures.list` as `<redirects>` and fails the build, as a failed write of the sitemap, `llms.txt`, the feed or `robots.txt` does through `recordOutputFailure`). The findings beside the files are `lib/aliases.js`'s (`AIKB/aliases.md`). The ordering half of this is in `AIKB/kiss.md`.
 
 ## Non-obvious behavior
 

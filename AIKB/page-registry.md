@@ -31,8 +31,12 @@ documentation and their `return this`, and pass `stateOf(this)`.
 - `prepareMultiplePages(state, options, data, fresh, origin, directory, registration, schema)`
   — the `.pages()` fan-out, checking each item against the registration's `schema` when it has
   one. A model that does not resolve to an array is one failure of the registration,
-  `.pages() needs a model that resolves to an array, and <source> gave <kind> (<view>)`; until
-  2026-12-05 it only logged, and the build reported ok with no page built (/code-review).
+  `.pages() needs a model that resolves to an array, and <source> gave <kind> (<view>)`, or
+  `…and none was given or found as <view>.json (<view>)` when no model was given or found (the
+  `{}` `resolveModel` makes then is no inline model of the site's); until 2026-12-05 it only
+  logged, and the build reported ok with no page built (/code-review). It is thrown, so
+  `registerPage`'s catch records and logs it, and the registration's entry in `complete()`'s data
+  is `{ id, data: null, error }`, as any failed page's (the operator's `/code-review`, 2026-12-05).
 - A page's `schema` (the contract plan's move 4), all here, in core: a Standard Schema its model
   must match. In `registerPage`:
   - a page with `schema !== undefined` works on a shallow copy without it, so the template, the

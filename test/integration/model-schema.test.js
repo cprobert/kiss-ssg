@@ -488,4 +488,16 @@ describe('the schema object goes nowhere past the check', () => {
     expect(messages(failures)).toEqual([`post.hbs => ${sentence}`])
     expect(lines).toContain(`error: ${sentence}`)
   })
+
+  it('says a .pages() with no model was given none, never blaming an inline model', async () => {
+    const { failures } = await build(
+      { 'src/pages/post.hbs': '<p>x</p>' },
+      (k) => k.pages({ view: 'post.hbs' }),
+    )
+    // No `model`, and no `post.json` for it to default to: the site passed
+    // no inline model, so the sentence must not send it looking for one.
+    expect(messages(failures)).toEqual([
+      'post.hbs => .pages() needs a model that resolves to an array, and none was given or found as post.json (post.hbs)',
+    ])
+  })
 })

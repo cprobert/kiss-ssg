@@ -80,6 +80,29 @@ describe("complete()'s data, one entry per registration", () => {
       data: [{ t: 'a' }, { t: 'b' }],
     })
   })
+
+  it('is { id, data: null, error } for a .pages() whose model is not an array', async () => {
+    site = await makeSite({
+      'src/pages/post.hbs': '<p>{{model.t}}</p>',
+      'src/models/post-list.json': '{"t":"a"}',
+    })
+    kiss = new Kiss(config())
+      .pages({ view: 'post.hbs', model: 'post-list.json' })
+      .generate()
+    const err = await kiss.complete().catch((e) => e)
+    expect(err.failures.map((f) => f.view)).toEqual(['post.hbs'])
+    // The registration failed, so its entry says so, as any failed page's
+    // does: not the object it could not fan out.
+    const [, posts] = await Promise.all(stateOf(kiss).build.promises)
+    expect(posts).toEqual({
+      id: 'post-list.json',
+      data: null,
+      error: expect.objectContaining({
+        message:
+          '.pages() needs a model that resolves to an array, and post-list.json gave object (post.hbs)',
+      }),
+    })
+  })
 })
 
 describe('a failed .pages() item', () => {
