@@ -55,7 +55,7 @@ describe('reportInputs', () => {
       },
       paths: {},
       results: {},
-      extensions: { purge: {}, images: {}, packages: {} },
+      extensions: { purge: {}, images: {}, hosting: {}, packages: {} },
     },
   })
 

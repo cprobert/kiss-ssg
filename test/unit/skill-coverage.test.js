@@ -119,6 +119,14 @@ const COVERAGE = [
     pattern: /`autoplay=false`[\s\S]*`load=`[\s\S]*`embeds: \{ text \}`/,
     skills: [skill('kiss-ssg', 'kiss-front-end')],
   },
+  // Move 4 (2026-12-05): a page's `schema` fails a record that does not
+  // match, so the skill that adds a record to a fan-out has to say the
+  // record is what gets fixed.
+  {
+    feature: 'a new record must match its registration’s schema',
+    pattern: /`schema`[^\n]*`schema: <file>: <field>[^\n]*never the `schema`/,
+    skills: [skill('kiss-ssg', 'kiss-page-add')],
+  },
   {
     feature: 'an id built from a slug uses utils.toSlug (id-slug-mismatch)',
     pattern: /utils\.toSlug\(slug\)[\s\S]*id-slug-mismatch/,

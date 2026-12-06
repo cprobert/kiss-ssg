@@ -8,6 +8,7 @@ import {
   extensionSteps,
   freshExtensionBuildState,
   freshExtensionInstanceState,
+  immutableFiles,
   outputFacts,
   pageCheckProblem,
   pageOptionProblem,
@@ -148,6 +149,7 @@ describe('collectReportSection', () => {
     )
     expect(keys).toEqual([
       'images',
+      'cacheHeaders',
       'packages',
       'consent',
       'audit',
@@ -230,6 +232,19 @@ describe('registerExtensionHelpers', () => {
   })
 })
 
+describe('immutableFiles', () => {
+  it("gathers each extension's declared files: the consent client, once named", () => {
+    const state = (clientName) =>
+      /** @type {any} */ ({
+        build: { extensions: { consent: { clientName } } },
+      })
+    expect(immutableFiles(state(null))).toEqual([])
+    expect(
+      immutableFiles(state('kiss-consent.0123456789.js')).map((f) => f.path),
+    ).toEqual(['kiss-consent.0123456789.js'])
+  })
+})
+
 describe('extension state', () => {
   it('builds a fresh object per call, by extension name', () => {
     const a = freshExtensionBuildState()
@@ -237,10 +252,16 @@ describe('extension state', () => {
     expect(a).toEqual({
       purge: { run: null, result: null },
       images: { run: null, result: null },
+      hosting: {
+        runs: { redirects: null, cacheHeaders: null },
+        cacheHeaders: null,
+        redirectsUnset: false,
+      },
       packages: { run: null, result: null },
       consent: { registry: null, client: null, clientName: null },
     })
     expect(a.purge).not.toBe(b.purge)
+    expect(a.hosting.runs).not.toBe(b.hosting.runs)
     expect(a.images).not.toBe(b.images)
     expect(a.packages).not.toBe(b.packages)
     const one = freshExtensionInstanceState()

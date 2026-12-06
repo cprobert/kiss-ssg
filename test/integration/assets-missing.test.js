@@ -46,5 +46,13 @@ describe('a missing asset source folder', () => {
         (m) => m.startsWith('Copied assets') && m.includes('vendor'),
       ),
     ).toBe(false)
+    // Said in the log as it happens, as every other failure's cause is:
+    // `kiss-ssg build` lists only what failed and leaves why to the log
+    // above it, and this cause reached only the report (2026-12-05).
+    expect(
+      lines(logger.error).some((m) =>
+        /^\.copyAssets\(\): no such folder: .*vendor/.test(m),
+      ),
+    ).toBe(true)
   })
 })

@@ -3,6 +3,40 @@ import Handlebars from 'handlebars'
 import { consent } from '../../lib/consent-manager.js'
 import { createAssetManifest } from '../../lib/asset-manifest.js'
 import { CONSENT_CONFIG } from '../helpers/consent-site.js'
+import { renderFirebaseCacheHeaders } from '../../lib/cache-headers.js'
+import { consentClientName } from '../../lib/consent-client.js'
+
+// The client's file, declared for the cache headers (`immutableFiles`), with
+// the pattern a host names it by. The public renderer keeps its own copy of
+// that pattern, so the two are held equal here.
+describe('consent immutableFiles', () => {
+  const declared = (clientName) =>
+    consent.immutableFiles?.(
+      /** @type {any} */ ({
+        build: {
+          extensions: {
+            consent: { registry: null, client: null, clientName },
+          },
+        },
+      }),
+    )
+
+  it('declares the client once the client step has named it, and nothing before', () => {
+    expect(declared(null)).toEqual([])
+    const [file] = declared(consentClientName()) ?? []
+    expect(file.path).toBe(consentClientName())
+    expect(new RegExp(file.pattern).test(`/${consentClientName()}`)).toBe(true)
+  })
+
+  it('declares the very pattern renderFirebaseCacheHeaders writes for it', () => {
+    const [file] = declared(consentClientName()) ?? []
+    const { headers } = JSON.parse(
+      renderFirebaseCacheHeaders({ consent: true }),
+    )
+    expect(headers.map((rule) => rule.regex)).toContain(file.pattern)
+    expect(headers[1].regex).toBe(file.pattern)
+  })
+})
 
 // The slots of the consent extension, each on its own. A build drives them
 // together in test/integration/consent.test.js and

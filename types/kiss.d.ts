@@ -109,6 +109,21 @@ export type PageOptionsKnown = {
      * old URL paths this page now answers (`['/old-slug']`); each becomes one `301` line in `<build>/_redirects`. On a `.pages()` fan-out it belongs to the *record*, not to the registration
      */
     aliases?: string[];
+    /**
+     * a Standard Schema (from Zod, Valibot, ArkType or any library that implements standardschema.dev) the model must match: each item for `.pages()`, the whole model for `.page()`, checked as the source holds it, before the controller runs. A record that does not match fails its own page, naming the file and the field. It only checks: the template gets the record as written. Never in the template's context
+     */
+    schema?: KissSchema;
+};
+/**
+ * A Standard Schema v1 (standardschema.dev): what a page's `schema` takes,
+ * and the shape kiss checks it for at registration.
+ */
+export type KissSchema = {
+    "~standard": {
+        version: 1;
+        vendor?: string;
+        validate: (value: unknown) => unknown;
+    };
 };
 /**
  * The options `.page()` takes: {@link PageOptionsKnown} plus any extra keys of
@@ -146,11 +161,11 @@ export type BuildDatum = {
      */
     id?: string;
     /**
-     * the resolved model, or `null` when it failed to resolve
+     * the resolved model, or `null` when the page failed: its model did not resolve or did not match its `schema`, or its controller or its options failed. A `.pages()` registration keeps the whole array; an item's failure is in `complete()`'s rejection
      */
     data: any;
     /**
-     * why the model failed to resolve
+     * why the page failed, when `data` is `null`
      */
     error?: Error;
 };
@@ -309,6 +324,13 @@ export type WatchOptions = {
  * @property {string} [package] the learning package this page is a member of, a lowercase slug (`espresso-basics`); the page then needs an `id`, which its package identifiers are made from (GUIDE.md § Learning packages)
  * @property {string} [packageSection] the heading this page is grouped under in its package's table of contents
  * @property {string[]} [aliases] old URL paths this page now answers (`['/old-slug']`); each becomes one `301` line in `<build>/_redirects`. On a `.pages()` fan-out it belongs to the *record*, not to the registration
+ * @property {KissSchema} [schema] a Standard Schema (from Zod, Valibot, ArkType or any library that implements standardschema.dev) the model must match: each item for `.pages()`, the whole model for `.page()`, checked as the source holds it, before the controller runs. A record that does not match fails its own page, naming the file and the field. It only checks: the template gets the record as written. Never in the template's context
+ */
+/**
+ * A Standard Schema v1 (standardschema.dev): what a page's `schema` takes,
+ * and the shape kiss checks it for at registration.
+ *
+ * @typedef {{ '~standard': { version: 1, vendor?: string, validate: (value: unknown) => unknown } }} KissSchema
  */
 /**
  * The options `.page()` takes: {@link PageOptionsKnown} plus any extra keys of
@@ -348,8 +370,8 @@ export type WatchOptions = {
  *
  * @typedef {Object} BuildDatum
  * @property {string} [id] the model filename or URL; an object model gets a hash, a page with no model has no id
- * @property {any} data the resolved model, or `null` when it failed to resolve
- * @property {Error} [error] why the model failed to resolve
+ * @property {any} data the resolved model, or `null` when the page failed: its model did not resolve or did not match its `schema`, or its controller or its options failed. A `.pages()` registration keeps the whole array; an item's failure is in `complete()`'s rejection
+ * @property {Error} [error] why the page failed, when `data` is `null`
  */
 /** @typedef {BuildDatum[]} BuildData */
 /**

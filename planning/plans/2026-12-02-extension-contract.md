@@ -1448,3 +1448,381 @@ fleet table shows seven: six reach cache headers (a1k9training, k9-solutions, pr
 diploma-msc, learna-kiss, medulla) and two reach redirects (a1k9training, oxford-medical);
 swan-love, metacarpus and packages-site reach neither. Whether any site sets `securityHeaders` is
 re-measured before slice 1.
+
+_Re-measured at the open of `feat/phase-4-exit` (2026-12-04):_ no fleet site sets it.
+`git grep -l securityHeaders` over each of the ten sites' tracked `.js`, `.mjs` and `.json` files
+(lockfile excluded) exited 1 with no stderr on every site. Its evidence is the pin.
+
+#### After the second critique (a fresh-context agent, 2026-12-04, `feat/phase-4-exit`, before any code)
+
+The second, narrow read of the revision found one blocker, three majors and five minors. Claude
+re-checked the blocker and the three majors against `lib/` and `types/`, and all four hold. The
+operator decided the two that change a choice (2026-12-04, each the recommendation). This section
+supersedes the revision above where they differ.
+
+- **Blocker, the operator's choice: the old files become the encoding leaves, and there is no
+  `lib/host-encodings.js`.** `types/kiss.d.ts:687-694` imports the eight renderers from
+  `./redirects.js` and `./cache-headers.js`. `types/config.d.ts:693` and
+  `types/build-report.d.ts:717` name `import("./cache-headers.js").CacheHeaderRule`. Moving the
+  renderers to a new file would swap `redirects.d.ts` out of the closure and change that emitted
+  type text, against B1. So:
+  - `lib/redirects.js` keeps the five redirect renderers, `sortRules` and the `RedirectRule` type;
+  - `lib/cache-headers.js` keeps the three cache renderers, `CacheHeaderRule`, `IMMUTABLE`,
+    `BLOCK_START` and `BLOCK_END`, and the pure string functions over a headers file;
+  - both become pure leaves, with no file I/O, no tables and no state;
+  - `lib/security-headers.js` keeps its pure renderers on the same terms.
+
+  What leaves them:
+  - the tables go to `lib/host-adapters.js`;
+  - the file I/O goes to a writer module, `lib/host-writers.js`: `writeRedirects`,
+    `writeCacheHeaders`, `writeSecurityHeaders`, `staleHeaders`, the build listing and the two
+    `normaliseWriterOutput`s;
+  - the alias functions go to `lib/aliases.js`.
+
+  The writer module is imported only by `lib/hosting.js`, the `packages.js` / `learning-packages.js`
+  precedent. `lib/kiss.js` keeps its import lines as they are, a public API re-export. The
+  closure's file list, the import text and every type's home stay byte-identical.
+
+- **Major, the operator's choice: the audit contribution's context gains the build's extension
+  state.** `audit.js:1292` hands a contribution `{ siteUrl, consent, thirdPartyTest }` and nothing
+  of this build. The context gains `extensions`, which is `state.build.extensions`, so hosting's
+  `host-unset` reads `extensions.hosting`, its own build state, written by its steps. Consent's
+  checks ignore the new field. A closure over module state is ruled out: the slot is a static
+  object shared by every `Kiss` instance.
+- **Major: the `redirects` report section stays core.** `findRedirectChanges`
+  (`build-finish.js:736-752`) runs once in `finishBuild`, before `writeLastBuild` replaces the
+  record. It returns `paths.redirects`, `paths.redirectsJson`, `redirectsFormats` and
+  `redirectsFiles`, all written by the step that moves. A hosting `collect` would re-run its
+  notices at every assembly and read the replaced record. So those four stay core typed fields,
+  which hosting's redirects step writes (the `paths.*` precedent). Core assembles `report.redirects`
+  once, as today. Hosting's report section is `cacheHeaders` only.
+- **Major: consent's Firebase pattern, written once in each of two places, pinned equal.**
+  `renderFirebaseCacheHeaders({ consent })` is public and keeps its output, so the leaf keeps its
+  literal consent pattern. The consent extension declares its client through `immutableFiles` as
+  `{ path, pattern }`, and a test pins the declared pattern equal to the leaf's literal. The writer
+  renders one rule per declared entry, unfiltered by whether the file exists. Today the rule
+  follows `Boolean(consentClient)` (`cache-headers.js:388`), not the file listing, and filtering
+  would drop it.
+- **Minor: throw order.** The `redirects`, `cacheHeaders` and `securityHeaders` resolvers are
+  called where their asserts run today, after `cleanBuild`, `embeds`, `ids` and `fetch`
+  (`config.js:1131-1135`), not beside `host`. The two-bad-keys pin pairs one hosting key with
+  `cleanBuild`.
+- **Minor: shared helpers.** `sortRules` stays in `lib/redirects.js`, and `lib/aliases.js` imports
+  it. `RedirectRule` stays there, named by `build-finish.d.ts`.
+- **Minor: the `immutableFiles` carrier.** An extension imports no registry, so hosting's step
+  reads the merged list through `StepContext`, beside `auditContributions`. `warnStale` moves with
+  the steps.
+- **Minor: budgets.** Each slice that adds a module re-records `coreLines`, `claudeMdBytes` and the
+  AIKB bytes in its own commit, saying why.
+- **Minor: format name apart from adapter name.** An adapter carries the format name it reports.
+  Cloudflare's redirects report `'netlify'`, and `htaccess` is an adapter but not a host, so the
+  `config.host` message keeps its five names. Slice 1's pins hold both.
+
+Revised slices (supersede the six above):
+
+1. **Pins**, all passing on the base. They are the revision's list plus these:
+   - the closure's file list unchanged;
+   - the Firebase consent literal;
+   - the two-bad-keys case with `cleanBuild`.
+2. **`lib/aliases.js`**: the alias functions and `redirectFindings` out of `lib/redirects.js`,
+   with their doc, row, types and test.
+3. **`lib/host-adapters.js` and `lib/host-writers.js`**: the tables and the file I/O out of the
+   three host modules and `lib/config.js`, which leaves `redirects.js`, `cache-headers.js` and
+   `security-headers.js` as pure leaves.
+4. **`lib/hosting.js`, config**: the four keys.
+5. **`lib/hosting.js`, steps**, the work Codex reviews:
+   - the `cacheHeaders` report section;
+   - `immutableFiles`;
+   - `host-unset` through the widened context;
+   - `lib/build-finish.js` and `lib/config.js` importing none of the three host modules.
+6. **The written contract**, the reaches list, and the Phase 5 `@kiss-ssg/hosting` row.
+
+The reaches list after slice 6 names two kept imports. `lib/kiss.js` imports the renderers, a
+public API re-export. `lib/build-finish.js` imports `lib/aliases.js`, which is core.
+
+#### As built (`feat/phase-4-exit`, 2026-12-05)
+
+Move 3 landed in the six slices above, slice 3 split into a verbatim relocation (3a) and the
+reshape into adapters (3b), and slice 5 into the steps' relocation (5a), the `immutableFiles` slot
+(5b) and the Firebase notice as an adapter field (5c). Where it differs from the plan:
+
+- **The reaches list keeps a third import, not two.** `lib/aliases.js` imports `sortRules` from
+  `lib/redirects.js`, the second critique's minor. With the renderers, that makes the two pure
+  encoding leaves core's, which the roadmap's Phase 5 table now says in place of
+  `lib/host-encodings.js`. `lib/build-finish.js` → `lib/aliases.js` is core to core and is not a
+  reach.
+- **One behaviour change a site can see:** a `redirects` or `cacheHeaders` block that is not an
+  object is refused (the operator's choice at pulse 4). It used to be spread and write no host
+  file. Everything else is held by the pins, the fleet (all ten sites identical at the config and
+  the steps slices) and three Codex reviews, all clean.
+- **The latch was not pinned by the build-level test.** With both writers' latches removed, the
+  nested-`complete()` integration test still passed; a unit pin on each step now holds them
+  (pulse 5).
+- **The written contract** is `AIKB/extensions.md`: the `immutableFiles` slot, the rule that an
+  extension reads no other extension's state, hosting's claim owners, and the reaches table
+  re-measured.
+
+### 2026-12-05: model schemas (move 4)
+
+The roadmap's last Phase 4 feature, and the one the first move's interface was built for: a page
+names a Standard Schema, and a record that does not match it fails its own page, naming the file
+and the field. Decided before this section (the 2026-12-04 critique of the validation interface
+and the operator's two choices there): the option is `schema` on `.page()` and `.pages()`; its
+shape is checked once, at registration, by core; it checks only, so the record reaches the
+controller and the template as written; it is taken out of the page options before anything
+renders; the suite uses one devDependency library plus hand-written schemas. This section answers
+the critique's M4 list and what reading the code since has found.
+
+#### What the code does today (read and measured 2026-12-05, `feat/phase-4-exit` at `16e0d30`)
+
+- `.page(options)` hands `registerPage` **the site's own object**, which it already changes in
+  place (`options.config`, `options.model`, `options.controller`). A watch replay hands it a copy
+  of the registration, snapshotted before any change (`lib/rebuild.js:176`). `.pages()` is
+  `.page()` with `options.dynamic = true`.
+- The model resolves inside `registerPage`'s one chain, whose return value is the `BuildDatum`
+  (`{ id, data, error? }`) that `.generate()` and `.complete()` hand a site. Anything added to
+  that object is public.
+- `.page()` passes the resolved model to the controller and then `preparePage`; its failures are
+  recorded once, by the chain's `catch`, with the view and the error's message logged.
+- `.pages()` hands the data to `prepareMultiplePages`, which builds one options object per item
+  and catches each item's failure on its own as `view [item i: slug]`, **counting from 1**. That
+  catch logs only `Error preparing page <view [item i]>`, not the error's message (measured: a
+  controller throwing for item 2 printed `error: Error preparing page post.hbs [item 2: two]`,
+  the rejection said `1 build failure: post.hbs [item 2: two]`, and only `report().failures[0]`
+  carried the message). A non-array model logs `Data in dynamic model must be an array` and
+  records no failure.
+- `readModelsFromFolder` globs `*.json`, reads each, then `.filter(Boolean)`: a file holding
+  `null`, `false` or `0` is dropped, so a list of sources built beside the data would misalign.
+- Sources: a `.json` file (`blog/post-1.json`, relative to `folders.models`); a folder (one file
+  per record); an `http(s)` URL (shown everywhere through `redactUrl`); an inline object or array
+  (no name); `undefined` (resolves to `{}`); and `<view>.json`, auto-mapped in `registerPage`
+  before the chain, so known at registration.
+- `lib/validation.js` has `isSchema`, an async `validate(schema, value)` → issues, `pathOf`
+  (`[0]` for an index, `.key` for a key) and `issueLine(where, issue)` → `<where>: <path>:
+<message>`.
+- `llms.txt` is at its cap: `test/aikb.test.js` holds it to 16,000 characters and it has about
+  17 to spare, so the index line needs a cut elsewhere.
+
+#### The design
+
+**Where it runs.** In core, `lib/page-registry.js`: model schemas are core (the critique's B2),
+not an extension's option.
+
+1. **At registration, the shape.** In `registerPage`, after the view check and the snapshot: when
+   `options.schema` is present and `isSchema` says no, one build failure (`schema must be a
+Standard Schema (an object with ~standard.validate), got <typeof> (<view>)`), logged, and the
+   registration stops. Once per registration, so a `.pages()` fan-out fails once, not per item.
+   Unlike `No view specified`, which only logs, it is a failure.
+2. **Taken out of the options, without touching the site's object.** When `schema` is present,
+   `registerPage` works on a shallow copy without it (`const { schema, ...rest } = options`). The
+   site's object keeps its `schema`, so the same options passed twice validate twice, and the
+   registration snapshot keeps it, so a replay validates again. Nothing downstream (the template
+   context, the dev `.json` sibling, `debug.json`, the aikb record, the report) ever sees the
+   schema object. A page with no `schema` takes today's path unchanged, the site's object
+   included.
+3. **After the model, before the controller.** The chain validates `response.data` once it has
+   resolved, so a schema checks what the source holds, not what a controller made of it.
+4. **Check only.** Validation's output is discarded: a schema that strips unknown keys or fills a
+   default changes nothing the template sees.
+
+**What is validated, decided by how the model was written, never by the data's shape.**
+
+- `.pages()`: **each item**, validated where `prepareMultiplePages` builds the item and inside its
+  `try`, so a bad record fails its own page and the rest build. A non-array model skips its schema
+  as it skips its pages today.
+- `.page()`: **the model as one value**, the value the template receives as `model`. A page over a
+  folder or a one-file array gets an array, and its schema describes an array. Proposed for the
+  operator (below).
+
+**The source a failure names.** Carried beside the data, never on the `BuildDatum`:
+
+- `resolveModel` gains a sibling, not a new field: it returns `{ id, data }` as today, and a
+  second return channel gives the sources (a `sources` property on the object `registerPage`
+  reads and strips before the chain returns, or `resolveModel` returning
+  `{ datum, sources }` to `registerPage` alone). Either way the `BuildDatum` array a site receives
+  is unchanged, pinned first for a file, a folder and a URL model.
+- `readModelsFromFolder` pairs each record with its file before filtering, so a `null` file drops
+  both, and the two lists cannot misalign. Its return value to its callers is unchanged.
+- The names: a file `blog/post-1.json`; a folder's record its own file `blog/post-1.json`; a URL
+  `redactUrl(url)`; an inline model `inline model`; no model `no model`. An item of a one-file
+  array or an array URL adds the fan-out's own label, `blog.json [item 3]`, counting from 1 like
+  the view `post.hbs [item 3]` the failure is recorded under, so the two numbers always agree. A
+  path inside a record keeps `pathOf`'s spelling (`tags[0]`, `.author.name`): that is a position
+  in the JSON, counted from 0 as JSON is.
+- For `.page()` over a folder, an issue whose path starts with an index is named by that record's
+  file (`blog/post-4.json: title: …`), so the folder case names a file too; over a one-file array
+  it stays `blog.json: [3].title: …`, a path in that file.
+
+**The sentence.** A failing record's error message is its issues, each `issueLine(source,
+issue)`, joined by `; `, after `schema: `:
+`schema: blog/post-1.json: title: Expected string, received number`. The library's own message is
+printed as it comes: it may quote the record's value, which is the site's own content, and the
+source is already redacted.
+
+**The terminal names it.** `prepareMultiplePages`' catch logs the error's message beside
+`Error preparing page <view [item i]>`, for every item failure, not only a schema's: today a
+failed item's cause reaches only the report, so a schema failure on a `.pages()` item would not
+reach the terminal at all. That is a log change a site can see, on a failing build only.
+
+**`no model` with a schema.** Proposed: a registration error, like a bad shape (`schema needs a
+model to check (<view>)`), because validating the `{}` an absent model resolves to fails every
+required field with a misleading sentence. An auto-mapped `<view>.json` counts as a model.
+
+**The type.** `schema` is a public option, so `PageOptions` gains it. Typing it from
+`lib/validation.js` adds that file to the public type closure (19 files to 20). Proposed: a
+structural type written in `lib/kiss.js`'s typedefs (`{ '~standard': { version: 1, validate:
+Function } }`), so the closure keeps its list, with a check that the devDependency library's
+schema is assignable to it.
+
+**Async.** `validate` awaits a schema that answers with a Promise; the chain is already async, so
+nothing new is needed. A schema whose `validate` throws fails the page with that error, as a
+controller that throws does.
+
+#### Tests
+
+- Pins first, on the base: `complete()`'s `BuildDatum` array for a file, a folder and a URL model;
+  a `.pages()` item failure's log lines and report entry.
+- Unit (`test/unit/page-registry.test.js` or a new `test/unit/model-schema.test.js`), with
+  hand-written schemas: a bad shape fails once, for `.page()` and for `.pages()`; a failing record
+  names its file and field for each source; `[item i]` agrees with the view's; a folder with a
+  `null` file keeps its names aligned; `undefined` against `null`; a schema that throws; one that
+  answers asynchronously; a replay validates again; the site's own options object keeps `schema`.
+- Integration, with the devDependency library: a bad record fails naming file and field; a schema
+  that strips keys and fills a default leaves the template's record as written; the schema object
+  is absent from the dev `.json` sibling, `debug.json`, the aikb record and the report.
+- The clean room installs a different library from the devDependency.
+
+#### What moves with it
+
+- `GUIDE.md` § `.page()` and § `.pages()`; one `llms.txt` index line, with a cut elsewhere and the
+  `llmsTxtChars` budget held; `README.md`; `npm run types`; a skill-coverage row for the skill
+  that adds a page with a model (`kiss-page-add`).
+- `AIKB/page-registry.md`, `AIKB/model-resolver.md`, `AIKB/validation.md`.
+- No new `lib/` module, so no `CLAUDE.md` row; `coreLines` grows by the feature, re-recorded in its
+  own commit. `runtimeDeps` stays; one devDependency.
+- `lib/model-resolver.js` and `lib/page-registry.js` are both in the security table: the
+  semantic review is put to the operator with what the change reads and prints.
+
+#### Slices
+
+1. **Pins and sources**: the `BuildDatum` and item-failure pins; sources carried beside the data,
+   no behaviour change, line-checked.
+2. **The option**: shape at registration, the copy without `schema`, validation per item and per
+   page, the sentence, the item log line; unit tests.
+3. **The library test, the docs and the types**: the devDependency, the integration test,
+   `GUIDE.md`, `llms.txt`, `README.md`, the skill row, `npm run types`.
+4. **The clean room.**
+
+Codex reviews slice 2. The fleet runs after slice 2: no fleet site sets a `schema` (to be measured
+before slice 1), so it is regression evidence only.
+
+#### Open for the critique and the operator
+
+- `.page()` over a folder or array: one value (proposed), or each record. The Intent says "checks
+  each record only"; one value makes the schema describe what the template receives.
+- The index spelling: `blog.json [item 3]`, counting from 1 to agree with the view, where the
+  Intent wrote `blog.json[3]`. Either is an Amendment to one or the other.
+- `no model` with a schema: a registration error (proposed), or validate `{}`.
+- The type: structural in `lib/kiss.js` (proposed), or `lib/validation.js`'s, growing the closure.
+- The item log line: every item failure's message (proposed), or a schema failure's only.
+
+#### After the critique (a fresh-context agent, 2026-12-05, before any code)
+
+No blockers, four majors and six minors. Claude re-checked M2 and M4 against the code and both
+hold (`test/unit/model-resolver.test.js:150` and `:351` compare `resolveModel`'s return with
+`toEqual`; `kiss-seo`'s description lists "schema" among its triggers). Measured since: no fleet
+site's router or page registration and no example passes a `schema` page option (the fleet clones
+of 2026-12-05; `packages-site`'s sixteen `schema:` hits are its own JSON-Schema data, in files that
+register no page). The operator decided the five open items and two the critique raised
+(2026-12-05, each the recommendation). This supersedes the section above where they differ:
+
+- **One rule for what is validated:** a schema describes the `model` each page's template
+  receives. For `.pages()` that is each item; for `.page()` the whole value, an array over a
+  folder or a one-file array.
+- **The index:** an item of a one-file array or an array URL is `blog.json [item 3]`, counting
+  from 1, agreeing with the failure's view `post.hbs [item 3]`. The Intent's `blog.json[3]` is
+  amended.
+- **No model:** a registration error, checked **after** the `<view>.json` auto-map, with "no
+  model" meaning the auto-map's own test (`!options.model`): `model: null` counts, as it already
+  resolves to `data: null` (measured by the critique). The message says a schema checks the
+  source, not what a controller makes.
+- **M1, the folder case needs the raw path:** `pathOf` flattens a path to a string, and a key
+  literally named `"[4]"` prints like index 4. So `validate`'s issues keep their raw segments
+  beside the printed path, and the registry reads the first segment to name a folder's file.
+  `lib/validation.js` and its test join slice 2.
+- **M2, one source channel, and `resolveModel` unchanged:** `registerPage` already knows a file's,
+  a URL's, an inline model's and an absent model's name from `options.model`, as it builds
+  `modelId`. Only a folder needs a list, so only the folder read pairs each record with its file,
+  through a function beside `readModelsFromFolder`, whose own return stays. `resolveModel`'s
+  return, its tests and `AIKB/model-resolver.md`'s `{ id, data }` stay as they are.
+- **M3, the operator's choice: copy only with a schema.** A page with `schema !== undefined`
+  works on a shallow copy without it, so the site's own object is left untouched for that page;
+  a page without one takes today's path, the site's object changed as now. The difference is
+  stated in `GUIDE.md`. `schema: undefined` is absent.
+- **M4, the operator's choice: keep `schema`.** It also means schema.org structured data, and an
+  agent following `kiss-seo` could write `.page({ schema: { '@type': … } })`. Such a value is not
+  a Standard Schema, so it fails loudly at registration, and the shape message says structured
+  data belongs under another option name. A controller returning `schema` is unaffected: it runs
+  after the copy. `CHANGELOG.md` gets an `### Upgrading` note.
+- **The type, written once:** structural in `lib/kiss.js`; `lib/validation.js` refers to it by a
+  type-only `import('./kiss.js')`, so the closure keeps its 19 files and there is one definition.
+  Whether the devDependency library's schema is assignable to it is settled in slice 3, where the
+  library is installed: `npm run typecheck` reaches only `lib/`, `scripts/` and `bin/`, so the
+  check needs a home there, or is recorded as not measured.
+- **The item log line:** every failed `.pages()` item logs its error's message, as `.page()`'s
+  catch does. Recorded in the changelog.
+- **Minors taken as written:** the integration test's absence checks name the readers that
+  matter (the template context, the options a controller receives, the dev `.json` sibling,
+  `debug.json`), not the aikb record or the report, which never read options wholesale;
+  `BuildDatum`'s `error` is reworded (a model that resolved and failed its schema also returns
+  `{ data: null, error }`), with both cases pinned; a `null` file in a folder is still dropped
+  and never validated, said in `GUIDE.md`; a schema that throws fails with
+  `schema: <source>: <its message>`.
+
+#### Settled at pulse 6 (2026-12-05, the operator's choices, each the recommendation)
+
+- **The sentences**, redrafted after the advisor's read; slice 2 prints each from a scratch build
+  before a test pins it:
+  - a bad shape: `schema must be a Standard Schema, from a library that implements
+standardschema.dev, got object (post.hbs)`; for a value with `@type` or `@context`:
+    `schema must be a Standard Schema, got a schema.org object: structured data goes in the
+template, as a <script type="application/ld+json"> (post.hbs)`;
+  - no model: `schema needs a model to check, and this page has none: it checks the model as
+given, not what a controller makes (post.hbs)`;
+  - a failing record: `schema: blog/post-1.json: title: Expected string, received number; date:
+Invalid date (post.hbs)`: the source once, the issues joined by `; `, the view last.
+- **The cap:** the first 10 issues, then `and N more issues` (`and 1 more issue`).
+- **The libraries:** Valibot is the devDependency and Zod the clean room's. Measured in a scratch
+  install: `valibot@1.6.0` and `zod@4.6.7` both report `~standard.version` 1, the install added
+  only the two packages, and neither declares Node `engines`; the floor is CI's floor leg, which
+  runs the integration test. Valibot's issue paths are `{ key, … }` objects
+  (`Invalid type: Expected string but received 1`) and Zod's plain keys
+  (`Invalid input: expected string, received number`), so the suite and the clean room meet both
+  shapes `pathOf` reads.
+- **The type check:** in the clean room, whose agent typechecks its own router against the packed
+  types (`tsc --noEmit --checkJs`), the way a site meets the type. No new tooling here.
+- **The `llms.txt` cut:** the `Kiss.mode` sentence on the commands line (49 characters), which
+  `GUIDE.md` holds in full (lines 51 and 53), makes room for the `.page()` line's `schema`.
+
+_Corrected at slice 3's pulse (2026-12-05, the advisor's read of `GUIDE.md`):_ "a schema
+describes the `model` each page's template receives" is untrue when a controller replaces the
+model, which is never checked. The rule is **the model as it resolves**: each `.pages()` item,
+and `.page()`'s whole model. A path inside that model counts from 0 (`bakes.json: [1].price`, a
+`.page()` over one file), beside `[item i]` counting from 1 for the same record under `.pages()`;
+both are pinned in `test/integration/model-schema.test.js`.
+
+_Corrected at the phase-exit review (2026-12-05, Codex round 1, the operator's go-ahead for round
+2):_ **M2's "`resolveModel` unchanged" is overturned.** Naming a folder's record by a second read
+of the folder named the wrong file when the folder changed between the two reads. `resolveModel`
+now returns a folder's `files` beside its `data`, from its one read, and `readModelsFromFolder`
+is gone. What M2 protected still holds: `lib/page-registry.js` keeps `files` out of the
+registration's result, so `complete()`'s data is `{ id, data }` as before
+(`test/integration/model-data.test.js`). The same round redacted every URL a schema library's
+message quotes, since a message quotes the rejected value; rounds 2 and 3 each found that guessed
+boundary leaking another way (a URL as a key, an apostrophe in a password).
+
+_Settled after round 3 (2026-12-05, the operator's choice, as recommended):_ **a library's text is
+printed as it wrote it.** kiss redacts what it writes itself, the source; an issue's path and
+message and a thrown message are the library's, printed as a controller's thrown message already
+is (measured on `main` and on this branch: `Error in controller for a.hbs: cannot read
+https://user:pass@…`). The redaction is removed. The stop rule's category 5 is amended to match.

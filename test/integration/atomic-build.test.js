@@ -188,6 +188,38 @@ describe("cleanBuild: 'atomic'", () => {
     expect(staging(site.root)).toEqual([])
   })
 
+  // The nested pattern with every host writer on: the host files reach the
+  // real folder and no staging folder is left behind (move 3's slice 5 moved
+  // the writers into the hosting extension). It passes with the writers'
+  // latches removed too, measured at pulse 5; test/unit/hosting.test.js is
+  // the pin that holds the latches.
+  it('writes the host files once for the nested complete() pattern', async () => {
+    site = await makeSite({
+      'src/pages/index.hbs': 'i',
+      'src/assets/css/site.css': 'body{color:red}',
+    })
+    kiss = new Kiss({
+      folders: site.folders,
+      cleanBuild: 'atomic',
+      host: 'netlify',
+      securityHeaders: true,
+      assets: { hash: true },
+      logger: silentLogger,
+    })
+    let inner
+    kiss.page({ view: 'index.hbs', aliases: ['/old'] }).generate(function () {
+      inner = this.complete()
+    })
+    await kiss.complete()
+    await inner
+
+    expect(await site.read('public/_redirects')).toContain('/old')
+    const headers = await site.read('public/_headers')
+    expect(headers).toContain('immutable')
+    expect(headers).toContain('Strict-Transport-Security')
+    expect(staging(site.root)).toEqual([])
+  })
+
   it('creates a build folder that did not exist yet', async () => {
     site = await makeSite({ 'src/pages/index.hbs': 'i' })
     kiss = new Kiss({
