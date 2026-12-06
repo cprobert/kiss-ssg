@@ -10,13 +10,14 @@
 // This script is the single source of truth for the trigger map. Exits 0 with
 // its checklist, or 2 when it cannot run: not at the repo root, or a base with
 // nothing to diff against.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import {
   BaseBranchError,
   resolveBaseBranch,
 } from '../../../../scripts/base-branch.mjs'
+import { movedNames, removedDeclarations } from './moved-names.mjs'
 
 const ROOT = process.cwd()
 if (!existsSync(join(ROOT, 'CLAUDE.md')) || !existsSync(join(ROOT, 'lib'))) {
@@ -215,6 +216,47 @@ if (untriggered.length) {
   for (const c of untriggered) console.log(`    ${c.status} ${c.file}`)
   console.log('')
 }
+// Moved names: each function the branch took out of a lib/ file, where it
+// lives now, and every line in the docs (and lib/ comments) that still names
+// it beside the file it left. A retired CLAUDE.md rule asked for this grep by
+// hand and the lesson still recurred, so it is mechanical here.
+{
+  const removed = removedDeclarations(
+    git(['diff', `${BASE}...HEAD`, '--', 'lib']),
+  )
+  if (removed.length) {
+    const read = (path) => readFileSync(join(ROOT, path), 'utf8')
+    const under = (dir, test) =>
+      existsSync(join(ROOT, dir))
+        ? readdirSync(join(ROOT, dir), { recursive: true })
+            .map((name) => `${dir}/${String(name).replace(/\\/g, '/')}`)
+            .filter(test)
+        : []
+    const libFiles = under('lib', (p) => /^lib\/[^/]+\.js$/.test(p))
+    const lib = Object.fromEntries(libFiles.map((p) => [p, read(p)]))
+    const docPaths = [
+      ...under('AIKB', (p) => p.endsWith('.md')),
+      ...under('plugins', (p) => p.endsWith('.md')),
+      ...['GUIDE.md', 'llms.txt', 'README.md', 'CLAUDE.md', 'CONTRIBUTING.md'],
+      ...libFiles,
+    ].filter((p) => existsSync(join(ROOT, p)))
+    const docs = Object.fromEntries(docPaths.map((p) => [p, read(p)]))
+    const moved = movedNames({ removed, lib, docs })
+    if (moved.length) {
+      console.log(
+        'Moved names — a function this branch took out of a lib/ file, and each line that still names it beside its old home (judge each: a line may name it there on purpose):',
+      )
+      for (const { name, from, now, lines } of moved) {
+        console.log(
+          `    ${name}: ${from} → ${now.length ? now.join(', ') : 'no lib/ file (removed)'}`,
+        )
+        for (const line of lines) console.log(`        ${line}`)
+      }
+      console.log('')
+    }
+  }
+}
+
 console.log(
   'Next: open each triggered doc and judge staleness (the scope is mechanical; staleness is not). ' +
     'Then prettier-check only the files you edit — do NOT re-run the suite here (`npm run gates` owns that, ' +
