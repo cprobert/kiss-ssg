@@ -41,9 +41,32 @@ describe('a page the HTML minifier cannot parse', () => {
     )
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toMatch(
-      /^odd\.hbs is written unminified: the HTML minifier could not parse it \(Parse Error: </,
+      /odd\.html \(odd\.hbs\) is written unminified: the HTML minifier could not parse it \(Parse Error: </,
     )
     // The minifier quotes the rest of the document; the warning keeps a line.
-    expect(warnings[0].length).toBeLessThan(220)
+    expect(warnings[0].length).toBeLessThan(300)
+  })
+
+  it('names the one record of a .pages() fan-out whose markup is malformed', async () => {
+    // Every post shares the view, so only the output path tells them apart.
+    site = await makeSite({
+      'src/pages/post.hbs': '<html><body>{{{model.body}}}</body></html>',
+      'src/models/posts.json': JSON.stringify([
+        { slug: 'good', body: '<p>fine</p>' },
+        { slug: 'bad', body: '<div class="a" "b">x</div>' },
+      ]),
+    })
+    const warnings = []
+    const kiss = new Kiss({
+      folders: site.folders,
+      logger: { ...silentLogger, warn: (...a) => warnings.push(a.join(' ')) },
+    })
+      .pages({ view: 'post.hbs', model: 'posts.json' })
+      .generate()
+    await kiss.complete()
+    expect(kiss.report().ok).toBe(true)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatch(/bad\.html \(post\.hbs\) is written unminified/)
+    expect(warnings[0]).not.toMatch(/good\.html/)
   })
 })

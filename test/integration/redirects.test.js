@@ -770,3 +770,70 @@ describe('the moved-without-a-redirect finding', () => {
     expect(kiss.report().redirects).toBeNull()
   })
 })
+
+// The stale warning must not name a site's own `_redirects`: the asset copy
+// writes it into the build each time and claims it, so it is this build's.
+// Built twice into one kept folder, because the second copy lands on a file
+// that is already there.
+describe('the redirect stale warning and a site-owned _redirects', () => {
+  it('names nothing across two builds into one kept folder', async () => {
+    site = await makeSite({
+      'src/pages/index.hbs': '<p>home</p>',
+      'src/assets/_redirects': '/hand-written /x 301\n',
+    })
+    for (const _round of [1, 2]) {
+      const warnings = []
+      const kiss = track(
+        new Kiss({
+          folders: site.folders,
+          cleanBuild: false,
+          host: 'netlify',
+          logger: {
+            ...silentLogger,
+            warn: (...a) => warnings.push(a.join(' ')),
+          },
+        })
+          .scan()
+          .generate(),
+      )
+      await kiss.complete()
+      expect(warnings.filter((line) => line.startsWith('redirects:'))).toEqual(
+        [],
+      )
+      expect(await site.read('public/_redirects')).toBe(
+        '/hand-written /x 301\n',
+      )
+    }
+  })
+
+  it('names the _redirects an earlier build wrote once the aliases are gone', async () => {
+    site = await makeSite({
+      'src/pages/index.hbs': '<p>home</p>',
+      'src/pages/about.hbs': '<p>about</p>',
+    })
+    const build = async (aliases) => {
+      const warnings = []
+      const kiss = track(
+        new Kiss({
+          folders: site.folders,
+          cleanBuild: false,
+          host: 'netlify',
+          logger: {
+            ...silentLogger,
+            warn: (...a) => warnings.push(a.join(' ')),
+          },
+        })
+          .page({ view: 'index.hbs' })
+          .page({ view: 'about.hbs', aliases })
+          .generate(),
+      )
+      await kiss.complete()
+      return warnings.filter((line) => line.startsWith('redirects:'))
+    }
+    expect(await build(['/old'])).toEqual([])
+    const [warning] = await build([])
+    expect(warning).toMatch(
+      /^redirects: the build folder still has redirects\.json, _redirects, from an earlier build/,
+    )
+  })
+})
