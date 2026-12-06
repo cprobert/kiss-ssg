@@ -57,6 +57,8 @@ scope: lib/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md, CLAUDE
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
 
+- **2026-12-06, Dependabot alert #19 joins the branch (within its theme: no known problem ships).** `minimatch` 11.0.6 to 11.0.9 has a low-severity cache-key bypass; this repo's lockfile held 11.0.8, reached through `glob` 14 (a runtime dependency) and `eslint`. `npm update minimatch` moved the lockfile to 11.0.10, the patched version; `npm` reports 0 vulnerabilities. A consuming site was already resolving 11.0.10 on a fresh install, since kiss's lockfile does not ship and `glob`'s range takes the newest; one whose own lockfile holds 11.0.8 moves only on its own update, which the changelog note says.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
