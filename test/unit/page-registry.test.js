@@ -226,9 +226,9 @@ describe('registerPage: a page that fails before it is prepared', () => {
   it.each([
     ['a missing .json model', { model: 'missing.json' }, /^Model not found/],
     [
-      'an empty model folder',
-      { model: 'empty', dynamic: true },
-      /^Model folder empty or missing/,
+      'a missing model folder',
+      { model: 'ghost', dynamic: true },
+      /^Model folder not found/,
     ],
     [
       'a controller that throws',
