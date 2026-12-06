@@ -1,7 +1,7 @@
 ---
 branch: fix/pre-publish
 base: main
-status: open
+status: closed
 opened: 2026-12-06
 scope: lib/**, bin/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/**, .claude/skills/docs-sweep/**, scripts/gates.mjs, scripts/bench.mjs, planning/**
 ---
@@ -90,3 +90,85 @@ scope: lib/**, bin/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2026-12-06: Fix the known problems before publishing 2.22
+
+_A Claude Code session is supervised collaboration: Claude generates, the human directs and judges. The session's quality is set by how actively the human supervised it. This reflection reads that supervision, as CPD for both._
+
+**What we shipped:** 2.22.1 on PR #120 (`f5490ea`):
+
+- #110 (`d9d6609`);
+- #109 (`c2e777a`, `8ebb5dc`);
+- the redirect stale warning (`208f5dd`);
+- the moved-names scanner (`897d6e4`);
+- piped command output no longer cut at 64 KB on Linux (`e857462`);
+- `minimatch` 11.0.10 (`174f5b5`).
+
+The watch test's cause is still unknown, but its next failure will print in full.
+
+## Reflect — what the session was
+
+The operator opened this branch on a principle: "Why publish known problems?" The brief was planned for four items and emergent for the watch test, and the emergent one paid most. Chasing why the watch test's assertion was never visible led to a measured Node behaviour, `process.exit()` dropping piped output past 64 KB on Linux. That was also a shipped defect in eleven `kiss-ssg` commands, which no issue had reported. Two items joined mid-branch, both as Amendments within the theme: Dependabot alert #19, surfaced by a push, and the `bin/` exit fix.
+
+## Evaluate — how the human supervised the AI
+
+**Problem framing: strong, and principled.**
+
+- The operator turned "Left open for later" into "fix before publishing".
+- They took #109 and #110 into the branch when asked, applying their own principle consistently.
+- They chose Codex at the close only, with a reason ("Credit"). It was recorded, and the close's reviews covered the branch.
+
+**Verification & ownership: mixed again.**
+
+- The pulse's eyeball went to the advisor, the operator answered "Can't look: advisor". The advisor's look earned its keep:
+  - the #109 warning named the view, which every `.pages()` record shares, not the page;
+  - nothing told the reader what to do;
+  - the stale warning had no real-engine pin for a site's own `_redirects`.
+- Claude's own checks caught two of its own slips:
+  - the first moved-names version matched `cache-headers.js` inside `cache-headers.json`;
+  - a GUIDE example guessed `public/about.html` until a real build printed `./public/about.html`.
+- The fresh-context changelog check again found nothing false and four sentences too wide. "A tag opened twice" was wrong about `<p><p>`, which parses; that wording had passed every review until then, GUIDE included.
+
+**Pushback & steering: the operator steered on environment, not code.** Stopping four Vite dev servers ("Stop all four") ended a run of timing-test failures under load: CPU went from 69% to 22%. Claude asked rather than killing them, per CLAUDE.md, and the operator chose more than the recommendation.
+
+**Where supervision was intended vs actual.** The open promised Codex at the close, and the operator ran their own `/codex:review` before it as well. No independent reviewer read the engine slices between their landing and the close, by the operator's choice. The fleet, the security review and the two Codex passes all came back clean.
+
+**Competency level: Active supervisor.** The evidence:
+
+- the operator set the principle;
+- they widened the branch when the evidence warranted it ("Keep" on `bin/`);
+- they removed an environmental cause when one was named.
+
+The look again went to the advisor.
+
+## Feedback — recommendations for next session
+
+- **Claude — when a test is flaky only in CI, first make its failure readable, then reproduce.** Twelve runs across two days were rerun green with no assertion read. The cause turned out to be the log, not the test, and one forced failure through a pipe on Linux showed it in a minute. Check whether the CI log is complete before chasing the test.
+- **Process — a fixture-driven pin needs its red evidence from the branch, not from `red-first`.** `scripts/red-first.mjs` swaps in only the test file, so `hosting-pin.test.js` "passed at main" and proved nothing. Either teach `red-first.mjs` to carry named fixtures, or note in the pulse which run was the red one, as this branch did.
+- **Claude — measure an example's text from a real build before it goes into GUIDE.** `./public/about.html`, not `public/about.html`: one probe build settled it.
+- **Operator — your machine's other dev servers load the gates' timing tests.** Before `/branch-close` or a long gate run, a glance at `Get-Process node` saves a round of reruns.
+- **Both — read the next red Ubuntu leg's watch-test assertion.** The fix to read it has landed; the cause is still open (`AIKB/rebuild.md`, Known knowns).
+
+## Verdict — did we achieve the objective?
+
+Brief: fix every known problem left after #118 before `/kiss-publish`. **Met, with the watch test's cause carried as a readable open item, not a hidden one.**
+
+- [x] #110: empty folder → no pages and one line; missing → `Model folder not found`. Red-first failed at main.
+- [x] #109: unminified with a warning naming the output path and view; both patterns, plus a fan-out, pinned. Red-first failed at main.
+- [x] The redirect stale warning: unit and real-engine pins. One guard passes at main; the "aliases gone" pin failed at main.
+- [~] The watch test: the assertion is now readable; 64 KB truncation measured and fixed, and the assertions carry `rebuilds`. The test's own cause is unreproduced in 37 Linux runs and stays in the Known knowns.
+- [x] The moved-names scanner: 5 unit tests; it lists three of the five stale lines a review later found on the phase 4 exit tree.
+- [x] Fleet: identical, ten sites (main against `72d6381` and `174f5b5`).
+- [x] Codex at the close: the operator's whole-branch `/codex:review` at `970a836` and the close's run over `970a836..f5490ea`, both with no findings. Security review: nothing at confidence 8. The gates ran before every push, and CI was green on every pushed head read.
+
+**Measurable impact:**
+
+- Two reported issues are closed.
+- Every `kiss-ssg` command delivers its whole output through a pipe.
+- A known Dependabot alert is cleared.
+- The docs-sweep catches a lesson that a rule in CLAUDE.md could not.
+
+**Open:**
+
+- The watch test's cause, on its next failure.
+- Out: `scripts/check-staged-format.mjs`'s bare `process.exit(1)` after a short list.
