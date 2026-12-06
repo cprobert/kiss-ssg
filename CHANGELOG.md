@@ -3,6 +3,66 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.22.0 — 2026-12-06
+
+**A page can check its model against a schema.** Give `.page()` or `.pages()` a `schema` from
+Zod, Valibot or any library that implements Standard Schema, and kiss checks the model against it
+after it resolves and before the controller runs. Under `.pages()` each record is checked on its
+own, and a record that does not match fails its own page while every other record's page still
+builds. The failure names the record's source (its file in a models folder, `site.json [item 3]`
+in a one-file array, or a URL model with its secrets redacted), the field, and the library's
+message, at most ten issues and then a count:
+`schema: products/mug.json: price: Invalid input: expected number, received string (products/product.hbs)`.
+The schema only checks; it never changes the record, and it never reaches the template, the
+controller or the dev `.json` sibling. kiss depends on no schema library. The path and message
+after the source are the library's own text, printed as it wrote them, so a library that quotes
+the value it rejected prints that value into the build log and report: keep secrets out of
+records. GUIDE.md § "Checking a model: `schema`".
+
+Hosting is now a built-in extension, the fifth and last step of moving features out of the
+core, which completes Phase 4 of the roadmap to 3.0. `lib/hosting.js` resolves `host`,
+`redirects`, `cacheHeaders` and `securityHeaders`, and decides when `_redirects`, `_headers`,
+`redirects.json`, `cache-headers.json` and each host's own file are written, through
+`lib/host-writers.js` and one adapter per host in `lib/host-adapters.js`.
+The eight public renderers (`renderRedirects` and the rest) are still named exports of
+`kiss-ssg`, with the same output. The consent client's hashed file reaches the cache headers by
+the consent extension declaring it, rather than by hosting reading consent's state.
+
+Fixes, each found by a clean-room run or a review on this branch:
+
+- `kiss-ssg check --help` and `kiss-ssg aikb --help` print their help and exit 0; they exited 1
+  with `unknown option: --help`.
+- A link written as `href="/{{link "about"}}"` comes out `//about.html`, which a browser reads as a
+  host called `about.html`. The link scan now lists a `//` or `///` link that names a file this
+  build wrote as broken; it counted it as external.
+- When it has no near match to suggest, `{{link}}`'s unknown-id error says each page's id is in
+  `kiss-ssg check`'s JSON report.
+- A missing `.copyAssets()` folder logs its cause, as every other failure does; it reached only the
+  report. A failed `.pages()` item logs its cause too.
+- The redirects write error names the configured format; it printed `[]`.
+- The public types name no Node global (`Buffer` is now `Uint8Array`), so a typed site needs no
+  `@types/node` for them.
+
+### Upgrading
+
+- **A `redirects` or `cacheHeaders` that is not an object, including `false`, stops the build at
+  `new Kiss()`:** `config.redirects must be an object like { format: 'netlify' }, or { format: 'none' } for no host file (received false)`.
+  `false` used to mean the default, and a string was spread as its characters and set no format,
+  so it wrote no host file unless `host` named one. Write `{ format: 'none' }` for no file, or
+  leave the key out (or `null`) for the default.
+- **A `.pages()` model that is not an array fails the build:** `.pages() needs a model that resolves to an array, and site.json gave object (post.hbs)`,
+  or `…and none was given or found as post.json (post.hbs)` when there is no model at all. It
+  used to log one line, build no page and report the build ok. Its entry in `complete()`'s data
+  is now `{ id, data: null, error }`, as for any failed page.
+- **A `//` link to a real host whose name is also a path your build wrote is listed broken** (a
+  page at `/example.com/` beside `href="//example.com/"`). Write the scheme: `https://example.com/`.
+- **Schema failures print the library's own text**, so a record holding a token can show it in the
+  log, the report and `AIKB/last-build.json` when it fails (see above).
+
+Built from 2.21.3 and from this change, ten real sites came out byte for byte the same, with the
+same reports: none of them sets `schema`, passes a non-object `redirects` or `cacheHeaders`, or
+has a `//` link to its own file.
+
 ## 2.21.3 — 2026-12-04
 
 kiss-ssg now depends on `ws` 8.23.1 or later directly. `ws` before 8.23.0 can be made to use
