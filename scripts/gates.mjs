@@ -10,6 +10,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { BaseBranchError, resolveBaseBranch } from './base-branch.mjs'
 import { isMain } from './is-main.mjs'
+import { exitWhenWritten } from '../lib/logger.js'
 
 // package.json's `files` whitelist is load-bearing: llms.txt and AIKB/ ship on
 // purpose so an agent in a consuming project can read them from node_modules,
@@ -342,7 +343,7 @@ if (isMain(import.meta.filename)) {
   } catch (error) {
     if (!(error instanceof BaseBranchError)) throw error
     console.log(`gates — ${error.message}`)
-    process.exit(1)
+    await exitWhenWritten(1)
   }
   console.log(`gates — diffing against ${base}\n`)
   let failed = 0
@@ -364,5 +365,7 @@ if (isMain(import.meta.filename)) {
   console.log(
     failed === 0 ? '\nAll gates passed.' : `\n${failed} gate(s) failed.`,
   )
-  process.exit(failed === 0 ? 0 : 1)
+  // Once written: CI reads this through a pipe, where `process.exit()` cut a
+  // failing gate's output at 64 KB, before vitest's summary (2026-12-06).
+  await exitWhenWritten(failed === 0 ? 0 : 1)
 }

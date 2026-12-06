@@ -50,11 +50,10 @@ describe('a bad model', () => {
     expect(await site.exists('public/broken.html')).toBe(false)
   })
 
-  it('fails the build when a .pages() model folder is empty', async () => {
+  it('fails the build when a .pages() model folder is missing', async () => {
     site = await makeSite({
       'src/pages/index.hbs': 'ok',
       'src/pages/item.hbs': '{{model.n}}',
-      'src/models/items/readme.txt': 'no json here',
     })
     const kiss = new Kiss({ folders: site.folders, logger: quiet() })
       .page({ view: 'index.hbs', model: {} })
@@ -62,11 +61,33 @@ describe('a bad model', () => {
       .generate()
     const err = await failedBuild(kiss)
     expect(err.failures.map((f) => f.view)).toEqual(['item.hbs'])
-    expect(err.failures[0].error.message).toBe(
-      'Model folder empty or missing: items',
-    )
+    expect(err.failures[0].error.message).toBe('Model folder not found: items')
     expect(kiss.report().failures).toHaveLength(1)
     expect(await site.exists('public/index.html')).toBe(true)
+  })
+
+  it('builds no pages, and says so, for a .pages() over an empty model folder (#110)', async () => {
+    // A blog before its first post: the folder is there with no .json in it.
+    site = await makeSite({
+      'src/pages/index.hbs': '{{model.length}} posts',
+      'src/pages/item.hbs': '{{model.n}}',
+      'src/models/items/readme.txt': 'no json here',
+    })
+    const info = []
+    const kiss = new Kiss({
+      folders: site.folders,
+      logger: { ...quiet(), info: (...a) => info.push(a.join(' ')) },
+    })
+      .page({ view: 'index.hbs', model: 'items' })
+      .pages({ view: 'item.hbs', model: 'items' })
+      .generate()
+    await kiss.complete()
+    expect(kiss.report().ok).toBe(true)
+    // The listing page gets an empty list, as it would with no posts.
+    expect(await site.read('public/index.html')).toBe('0 posts')
+    expect(info).toContain(
+      '.pages() over items has no records: no pages (item.hbs)',
+    )
   })
 
   // The registry logs the whole error at `debug` (stack and cause): a path

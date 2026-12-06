@@ -20,14 +20,6 @@ export function normaliseWriterOutput(returned: any, buildDir: string): {
     contents: string;
 }[];
 /**
- * @typedef {Object} RedirectWriteResult
- * @property {'none'|'skipped'|'written'} status `none` when no page has an alias
- * @property {RedirectRule[]} rules what the file says, or would have said
- * @property {string[]} files every path written, build-folder-relative paths made absolute, in write order — `redirects.json` first, then one per format
- * @property {string[]} formats the formats that ran, in order: built-in names, and `'custom'` for each writer function; `[]` when only the IR was written
- * @property {boolean} unset whether this build has aliases, emitted no host file, and never chose — the upgrade case worth one notice
- */
-/**
  * Writes the redirects.
  *
  * Two files at most: `redirects.json` (the host-neutral IR, always) and the one
@@ -128,6 +120,27 @@ export function staleHeaders({ root, markers, files, written, outputs }: {
     };
 }): Promise<string[]>;
 /**
+ * The generated files, of `files`, an earlier build left in `root` that this
+ * build neither wrote nor saw anything else claim: whole files kiss writes,
+ * with no marked block to tell them apart. A path is compared resolved, so a
+ * `/`-joined write matches a `\`-joined name on Windows.
+ *
+ * @param {Object} input
+ * @param {string} input.root
+ * @param {string[]} input.files build-relative names
+ * @param {string[]} input.written every path this build wrote
+ * @param {{ kind?(file: string): string|null }} [input.outputs]
+ * @returns {string[]} the build-relative names, in `files` order
+ */
+export function staleFiles({ root, files, written, outputs }: {
+    root: string;
+    files: string[];
+    written: string[];
+    outputs?: {
+        kind?(file: string): string | null;
+    };
+}): string[];
+/**
  * Write the cache-header files for this build into `root`.
  *
  * @param {Object} input
@@ -185,28 +198,6 @@ export function writeSecurityHeaders({ config, root, outputs }: {
 }): Promise<SecurityHeadersWriteResult>;
 export type RedirectRule = import("./redirects.js").RedirectRule;
 export type CacheHeaderRule = import("./cache-headers.js").CacheHeaderRule;
-export type RedirectWriteResult = {
-    /**
-     * `none` when no page has an alias
-     */
-    status: "none" | "skipped" | "written";
-    /**
-     * what the file says, or would have said
-     */
-    rules: RedirectRule[];
-    /**
-     * every path written, build-folder-relative paths made absolute, in write order — `redirects.json` first, then one per format
-     */
-    files: string[];
-    /**
-     * the formats that ran, in order: built-in names, and `'custom'` for each writer function; `[]` when only the IR was written
-     */
-    formats: string[];
-    /**
-     * whether this build has aliases, emitted no host file, and never chose — the upgrade case worth one notice
-     */
-    unset: boolean;
-};
 export type CacheHeadersWriteResult = {
     /**
      * `none` when there is no hashed file:
@@ -284,6 +275,34 @@ export type SecurityHeadersWriteResult = {
     /**
      * kiss's security output in the folder that this
      * run did not write (`staleHeaders`), for the build to warn about
+     */
+    stale: string[];
+};
+export type RedirectWriteResult = {
+    /**
+     * `none` when no page has an alias
+     */
+    status: "none" | "skipped" | "written";
+    /**
+     * what the file says, or would have said
+     */
+    rules: RedirectRule[];
+    /**
+     * every path written, build-folder-relative paths made absolute, in write order — `redirects.json` first, then one per format
+     */
+    files: string[];
+    /**
+     * the formats that ran, in order: built-in names, and `'custom'` for each writer function; `[]` when only the IR was written
+     */
+    formats: string[];
+    /**
+     * whether this build has aliases, emitted no host file, and never chose — the upgrade case worth one notice
+     */
+    unset: boolean;
+    /**
+     * kiss's redirect files in the folder that this
+     * run did not write and nothing else claimed (`staleFiles`), for the build to
+     * warn about
      */
     stale: string[];
 };

@@ -50,6 +50,8 @@ node .claude/skills/docs-sweep/scripts/scope.mjs
 
 For each triggered doc, read it and compare against the actual diff. Ask: "Does this doc correctly describe the current state of the code?" If not, what specifically is wrong?
 
+**Read the scanner's "Moved names" section first, when it prints one.** It lists each function the branch took out of a `lib/` file, where it lives now, and every line in `AIKB/`, the shipped docs, the skills (the plugins' and this repository's own) and `lib/` comments that names it beside its old file or that file's `AIKB/` doc. Fix each line that is wrong; a line that names the old home on purpose ("moved from …", history) stays. It finds a moved name, not a moved job: a sentence that says the old file still _does_ something, naming no function, is yours to catch. On the phase 4 exit branch it found three of the five such lines a review later reported; the two it missed named no function (2026-12-06).
+
 Common staleness patterns in this repo:
 
 - An `AIKB/` doc's **Public interface** section listing a function signature that changed, or a **Depends on** / **Depended on by** list that a new import made wrong.

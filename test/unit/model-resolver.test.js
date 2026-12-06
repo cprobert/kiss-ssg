@@ -60,7 +60,7 @@ describe('resolveModel', () => {
     site = await makeSite({ 'm/bakes.json': [{ n: 1 }] })
     const dir = `${site.root}/m`
     await expect(resolveModel('bakes', deps(dir))).rejects.toThrow(
-      `Model folder empty or missing: bakes — ${dir}/bakes.json exists: write model: 'bakes.json' to read that file`,
+      `Model folder not found: bakes — ${dir}/bakes.json exists: write model: 'bakes.json' to read that file`,
     )
   })
 
@@ -76,7 +76,7 @@ describe('resolveModel', () => {
     site = await makeSite({ 'm/other.json': {} })
     const dir = `${site.root}/m`
     await expect(resolveModel('bakes', deps(dir))).rejects.toThrow(
-      /^Model folder empty or missing: bakes$/,
+      /^Model folder not found: bakes$/,
     )
     await expect(resolveModel('bakes.json', deps(dir))).rejects.toThrow(
       /^Model not found: bakes\.json$/,
@@ -132,15 +132,17 @@ describe('resolveModel', () => {
   it('rejects an unknown folder', async () => {
     site = await makeSite({})
     await expect(resolveModel('ghost', deps(`${site.root}/m`))).rejects.toThrow(
-      'Model folder empty or missing: ghost',
+      'Model folder not found: ghost',
     )
   })
 
-  it('rejects a folder with no json in it, with the same message', async () => {
+  it('resolves a folder with no json in it to no records (#110)', async () => {
+    // A blog before its first post: the folder is there and empty, which is
+    // a site with nothing to list yet, not a broken one.
     site = await makeSite({ 'm/empty/readme.txt': 'not a model' })
-    await expect(resolveModel('empty', deps(`${site.root}/m`))).rejects.toThrow(
-      'Model folder empty or missing: empty',
-    )
+    await expect(
+      resolveModel('empty', deps(`${site.root}/m`)),
+    ).resolves.toEqual({ id: 'empty', data: [], files: [] })
   })
 
   it('fetches http(s) models with the injected fetch', async () => {
@@ -401,7 +403,7 @@ describe('resolveModel: a token in the query string', () => {
     [
       'a folder',
       `ftp://user:${TOKEN}@files.example.com/data?key=${TOKEN}`,
-      'Model folder empty or missing: ftp://files.example.com/data?[redacted]',
+      'Model folder not found: ftp://files.example.com/data?[redacted]',
     ],
     [
       'a file',
@@ -437,7 +439,7 @@ describe('resolveModel: a token in the query string', () => {
       'Model not found: team/a b.json',
     )
     await expect(resolveModel('who?', deps(dir))).rejects.toThrow(
-      'Model folder empty or missing: who?',
+      'Model folder not found: who?',
     )
   })
 })
