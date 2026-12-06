@@ -16,7 +16,10 @@ afterEach(async () => {
 describe('a page the HTML minifier cannot parse', () => {
   it.each([
     ['a stray quoted token in a tag', '<div class="a" "b">x</div>'],
-    ['a tag opened twice', '<a class="x" <a class="x" href="/y">y</a>'],
+    [
+      "a tag begun inside another tag's attributes",
+      '<a class="x" <a class="x" href="/y">y</a>',
+    ],
   ])('is written unminified, with a warning, for %s', async (_label, body) => {
     const page = `<html>\n  <body>\n    ${body}\n    <p>after</p>\n  </body>\n</html>`
     site = await makeSite({

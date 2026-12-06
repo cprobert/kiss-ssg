@@ -3,6 +3,20 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.22.1 — 2026-12-06
+
+Fixes for known problems, before 2.22 is published.
+
+- **`.pages()` over an empty models folder builds no pages instead of failing the build.** Fixes [#110](https://github.com/cprobert/kiss-ssg/issues/110). A folder that is there with no `.json` in it yet (a blog before its first post) logs `.pages() over blog has no records: no pages (blog/post.hbs)`, and a `.page()` over it gets an empty list. A folder that is not there still fails, now as `Model folder not found: <folder>`; it said `Model folder empty or missing`.
+- **A page the HTML minifier cannot parse is written unminified, with a warning, instead of failing.** Fixes [#109](https://github.com/cprobert/kiss-ssg/issues/109). Markup every browser renders, such as a stray quoted token in a tag (`<div class="a" "b">`) or a tag begun inside another tag's attributes (`<a class="x" <a class="x" href="/y">`), made the minifier throw and failed the page. It now warns `./public/about.html (about.hbs) is written unminified: the HTML minifier could not parse it (Parse Error: …)`. The quoted text starts at the tag it stopped on: fix that tag and the page minifies again.
+- **An earlier build's redirect files get the stale warning the header files get.** Under `cleanBuild: false`, a `redirects.json`, `_redirects`, `redirects.firebase.json`, `redirects.vercel.json` or `redirects.htaccess` that an earlier build wrote and this one did not is named in a `redirects:` warning, as stale cache and security header files already were. Nothing is deleted. A `_redirects` your asset copy writes is yours and is never named.
+- **A command's output is no longer cut short when piped on Linux.** Every command but `check`, `aikb` and `build` (`css`, `speed`, `images`, `session`, `base`, `issue`, `init`, `upgrade`, `dev`, `help` and `--version`) ended with Node's `process.exit()`, which drops what is still waiting to be written to a pipe. On Linux that stopped piped output at 64 KB, so `kiss-ssg css public --json | jq` could read a cut-off document. Each now exits once its output is written. `check`, `aikb` and `build` already did for their reports.
+- The development lockfile moves `minimatch` to 11.0.10, for a low-severity advisory in 11.0.6 to 11.0.9. A site installing kiss-ssg fresh resolves the newest 11.x that `glob` allows (`^11.0.5`); one whose own lockfile holds an earlier 11.0.x moves with its next `npm update`.
+
+### Nothing for a site to change
+
+A site that relied on an empty models folder failing its build, or on a malformed page failing, now builds. A `.pages()` over an empty folder and a page written unminified each say so in the log; a `.page()` over an empty folder gets an empty list without a line. Built from 2.22.0 and from this change, ten real sites came out byte for byte the same, with the same reports.
+
 ## 2.22.0 — 2026-12-06
 
 **A page can check its model against a schema.** Give `.page()` or `.pages()` a `schema` from
