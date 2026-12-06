@@ -66,6 +66,27 @@ scope: lib/**, bin/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md
      criteria status + evidence + the continue/adjust/amend/close decision.
      Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
 
+- **2026-12-06, pulse 1 (opened after #110 `d9d6609`, #109 `c2e777a` and the stale warning `208f5dd`; written after the advisor's fixes `8ebb5dc`, the minimatch Amendment `174f5b5`, the scanner `897d6e4` and the exit fix `e857462`).**
+  - **Trajectory:** 0 commits behind `origin/main`. `scope-check` exit 0 after the Amendment widened it to `bin/**`, `scripts/gates.mjs` and `scripts/bench.mjs`.
+  - **Criteria:**
+    - #110: met. Empty folder → no pages, one `info` line; missing → `Model folder not found`. Red-first `test/integration/lifecycle.test.js` failed at main (d0c7296).
+    - #109: met after the look. The page is written unminified with `<buildTo> (<view>) is written unminified: …`. The fan-out pin failed on the view-only wording, and red-first `test/integration/minify-page.test.js` failed at main. GUIDE says which tag to fix and drops a false claim that a bad inline script fails the build (measured: it minifies).
+    - The stale warning: met. Red-first `test/unit/host-writers.test.js` failed at main. The hosting pin's red-first PASSED at main, because the script swaps the test file and not the fixture, so it proves nothing; its evidence is the failing run on the branch before the fix. Real-engine pins: a site-owned `src/assets/_redirects` built twice into one kept folder is never named (passes at main, a guard), and an earlier build's `_redirects` is named once the aliases are gone (failed at main).
+    - The watch test: partly met. The assertion was never read because `process.exit()` cut CI's piped gates output, now measured and fixed (Amendment). The test itself did not fail on Linux: 30 isolated runs, 7 full-suite runs, 3 of them on two cores. Its cause waits on the next red leg, which will now print in full, with `rebuilds` in the assertion's message.
+    - The moved-names section: met. `moved-names.mjs` with 5 unit tests (red-first failed at main). Run on the phase 4 exit tree before its fixes, it lists three of the five stale lines a review found; the other two named no function, which the skill says.
+    - Fleet: identical, ten sites, main (d0c7296) against `72d6381`, two at `174f5b5`. It compares reports, summary lines and file hashes, not log lines, and builds fresh clones, so it cannot see a warning or a `cleanBuild: false` folder: the real-engine pins carry those. No `.env` copy left.
+    - Codex: at the close (the operator's choice, "Credit"). No independent review has read the engine slices yet.
+  - **CI:** green on `72d6381`, `988660f`, `174f5b5` and `897d6e4`; `76d4436` pending.
+  - **Eyeball: looked, by the advisor.** The look went to the operator first, naming the #109 warning and GUIDE's paragraph; the operator answered "Can't look: advisor". It was not fine, and every finding was fixed in `8ebb5dc`: the warning named the view, not the page; nothing said what to do; `AIKB/kiss-page.md:30` still said minify errors rethrow. It also asked for the real-engine stale pins, and for `5fc2334` to be read: it only raised `waitFor`'s timeout from 5 s to 10 s, which cannot explain a failure in under 400 ms.
+  - **Also done:** four Vite dev servers of the operator's other projects were stopped, the operator's choice, after timing tests failed under their load (CPU 69% → 22%).
+  - **Open items:**
+    - Asked at the close: the changelog's 2.22.1 entry, a patch with a note (the open proposed it). It must say that piped command output was cut at 64 KB on Linux.
+    - Done at the close: Codex over the branch.
+    - Out, named: `scripts/check-staged-format.mjs` still ends with a bare `process.exit(1)` after a short file list. It is outside the scope, and the pre-commit hook's output is small.
+  - **Version:** 2.22.1, a patch, the operator's choice as recommended.
+  - **Offer:** widening into `bin/` for the exit fix. The operator answered "Keep".
+  - **Decision: ready to close** once CI is green on `76d4436`.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
