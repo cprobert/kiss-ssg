@@ -103,6 +103,18 @@ describe('movedNames', () => {
     ])
   })
 
+  it('finds the old home at the end of a sentence, but not inside .json or .js.map', () => {
+    const removed = [{ file: 'lib/build-finish.js', name: 'warnStale' }]
+    const docs = {
+      'AIKB/a.md': '`warnStale` runs in lib/build-finish.js.',
+      'AIKB/b.md': '`warnStale` reads build-finish.json',
+      'AIKB/c.md': '`warnStale` is mapped in build-finish.js.map',
+    }
+    expect(movedNames({ removed, lib, docs })[0].lines).toEqual([
+      'AIKB/a.md:1: `warnStale` runs in lib/build-finish.js.',
+    ])
+  })
+
   it('matches the whole name, not a longer one that contains it', () => {
     const removed = [{ file: 'lib/build-finish.js', name: 'warnStale' }]
     const docs = { 'AIKB/x.md': '`warnStaleSoon` in build-finish.js' }

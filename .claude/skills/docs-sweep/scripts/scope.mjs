@@ -221,8 +221,10 @@ if (untriggered.length) {
 // it beside the file it left. A retired CLAUDE.md rule asked for this grep by
 // hand and the lesson still recurred, so it is mechanical here.
 {
+  // `--no-renames`: a whole module moved shows as a rename with no removed
+  // line, and its every function would be missed (Copilot, PR #120).
   const removed = removedDeclarations(
-    git(['diff', `${BASE}...HEAD`, '--', 'lib']),
+    git(['diff', '--no-renames', `${BASE}...HEAD`, '--', 'lib']),
   )
   if (removed.length) {
     const read = (path) => readFileSync(join(ROOT, path), 'utf8')
@@ -237,6 +239,8 @@ if (untriggered.length) {
     const docPaths = [
       ...under('AIKB', (p) => p.endsWith('.md')),
       ...under('plugins', (p) => p.endsWith('.md')),
+      // The repository's own ritual skills, as SKILL.md promises.
+      ...under('.claude/skills', (p) => p.endsWith('.md')),
       ...['GUIDE.md', 'llms.txt', 'README.md', 'CLAUDE.md', 'CONTRIBUTING.md'],
       ...libFiles,
     ].filter((p) => existsSync(join(ROOT, p)))

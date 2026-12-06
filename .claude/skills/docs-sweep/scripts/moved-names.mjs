@@ -83,13 +83,14 @@ export function movedNames({ removed, lib, docs }) {
     .filter(({ from, now }) => !now.includes(from))
     .map(({ name, from, now }) => {
       const named = new RegExp(`\\b${escape(name)}\\b`)
-      // The old home is its file, or its AIKB doc (`AIKB/build-finish.md`),
-      // and a file name ends at a non-word character, so `cache-headers.js`
-      // is not found inside `cache-headers.json`.
+      // The old home is its file, or its AIKB doc (`AIKB/build-finish.md`).
+      // A file name ends where no word character, nor a dot and one, follows:
+      // `cache-headers.js` is not found in `cache-headers.json` or
+      // `.js.map`, and is found at the end of a sentence (Copilot, PR #120).
       const home = (file) => {
         const module = basename(file).replace(/\.js$/, '')
         return new RegExp(
-          `\\b${escape(module)}\\.js(?![\\w.])|AIKB/${escape(module)}\\.md`,
+          `\\b${escape(module)}\\.js(?!\\w|\\.\\w)|AIKB/${escape(module)}\\.md`,
         )
       }
       const old = home(from)
