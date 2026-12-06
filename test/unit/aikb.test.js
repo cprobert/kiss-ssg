@@ -347,6 +347,30 @@ describe('buildSiteMap: subjects', () => {
     expect(mapFor(lf).subjects[0].hash).toBe(sha1(lf))
   })
 
+  it('hashes a plain Uint8Array reader the same as a Buffer of the same bytes', () => {
+    // The reader's type is `Uint8Array` so the public types name no Node
+    // global; a plain one must decode as text, as a Buffer does, not
+    // stringify as comma-separated byte values (Copilot on PR #118).
+    const lf = 'export default () => ({})\n// two\n'
+    const crlf = lf.replace(/\n/g, '\r\n')
+    const mapFor = (read) =>
+      buildSiteMap({
+        stack: [
+          {
+            view: 'a.hbs',
+            buildTo: './public/a.html',
+            origin: { model: 'none', controller: 'file:a.js' },
+          },
+        ],
+        config: { folders: {} },
+        buildDir: './public',
+        readSubject: read,
+      })
+    const plain = (text) => () => new TextEncoder().encode(text)
+    expect(mapFor(plain(lf)).subjects[0].hash).toBe(sha1(lf))
+    expect(mapFor(plain(crlf)).subjects[0].hash).toBe(sha1(lf))
+  })
+
   it('hashes a controller by its bytes, a step by its command, a URL model not at all', () => {
     expect(withSubjects().subjects).toEqual([
       // A controller the reader cannot produce has no hash rather than a
