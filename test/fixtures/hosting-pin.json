@@ -815,6 +815,7 @@
       "log": [
         "success: <build>/redirects.json",
         "success: <build>/_redirects",
+        "warn: redirects: the build folder still has redirects.firebase.json, from an earlier build (cleanBuild: false keeps the folder) — this build did not write it. Delete stale output by hand, or leave it if another Kiss instance in this folder wrote it",
         "warn: cache headers: the build folder still has cache-headers.firebase.json, from an earlier build (cleanBuild: false keeps the folder) — this build did not write it. Delete stale output by hand, or leave it if another Kiss instance in this folder wrote it",
         "warn: security headers: the build folder still has security-headers.firebase.json, from an earlier build (cleanBuild: false keeps the folder) — this build did not write it. Delete stale output by hand, or leave it if another Kiss instance in this folder wrote it"
       ]

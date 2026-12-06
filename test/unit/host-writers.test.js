@@ -109,6 +109,44 @@ describe('writeRedirects', () => {
     expect(await fs.readFile(file, 'utf8')).toBe('/hand-written /x 301\n')
   })
 
+  it('with no aliases now, names the redirect files an earlier build left, and deletes nothing', async () => {
+    const config = await build()
+    const root = config.folders.build
+    await fs.outputFile(`${root}/redirects.json`, '{}')
+    await fs.outputFile(`${root}/redirects.firebase.json`, '{}')
+    // A `_redirects` this build's asset copy claimed is the site's own.
+    await fs.outputFile(`${root}/_redirects`, '/hand-written /x 301\n')
+    const claimed = new Set([path.join(root, '_redirects')])
+    const result = await writeRedirects([entry(`${root}/about.html`)], {
+      config,
+      logger: silentLogger,
+      outputs: {
+        kind: (file) => (claimed.has(path.join(file)) ? 'asset' : null),
+        claim: () => {},
+      },
+    })
+    expect(result.status).toBe('none')
+    expect(result.stale).toEqual(['redirects.json', 'redirects.firebase.json'])
+    expect((await fs.readdir(root)).sort()).toEqual([
+      '_redirects',
+      'redirects.firebase.json',
+      'redirects.json',
+    ])
+  })
+
+  it('names an earlier host file the formats chosen now did not write', async () => {
+    const config = await build()
+    const root = config.folders.build
+    config.redirects = { format: 'netlify' }
+    await fs.outputFile(`${root}/redirects.vercel.json`, '{}')
+    const result = await writeRedirects(
+      [entry(`${root}/about.html`, { aliases: ['/old'] })],
+      { config, logger: silentLogger },
+    )
+    expect(result.status).toBe('written')
+    expect(result.stale).toEqual(['redirects.vercel.json'])
+  })
+
   it('leaves an existing host file alone under overwrite:false, and still writes the IR', async () => {
     const config = await build()
     const file = `${config.folders.build}/_redirects`

@@ -243,7 +243,7 @@ each one is checkable, and all five came from watching an agent convert a real s
 
 `true` (the default) empties the build folder **in the `Kiss` constructor** — before a single model has resolved or page rendered — and nothing puts it back if the build then fails. For a build folder you regenerate from scratch every time that is exactly right. For one that holds output you have already published, it is not: a re-run to fix one typo destroys the old output first, and a build that fails leaves the folder empty or half-built.
 
-`false` never cleans; files from earlier builds stay where they are.
+`false` never cleans; files from earlier builds stay where they are. kiss names any host file of its own that an earlier build left and this one did not write (`_redirects`, `redirects.firebase.json`, `cache-headers.json`, a cache or security block in `_headers` …) in one warning per feature, and leaves it: another `Kiss` instance may share the folder.
 
 `'atomic'` is the safe re-run. The build goes into a staging folder beside the build folder, and the whole thing is swapped into place only when `complete()` resolves:
 
