@@ -3,6 +3,7 @@ branch: fix/pre-publish
 base: main
 status: closed
 opened: 2026-12-06
+consolidated: 2026-12-07
 scope: lib/**, bin/**, types/**, test/**, AIKB/**, GUIDE.md, llms.txt, README.md, CLAUDE.md, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/**, .claude/skills/docs-sweep/**, scripts/gates.mjs, scripts/bench.mjs, planning/**
 ---
 

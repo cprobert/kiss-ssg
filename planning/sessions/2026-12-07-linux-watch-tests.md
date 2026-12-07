@@ -3,6 +3,7 @@ branch: fix/linux-watch-tests
 base: main
 status: closed
 opened: 2026-12-07
+consolidated: 2026-12-07
 scope: lib/watcher.js, lib/rebuild.js, lib/asset-copy.js, lib/assets.js, test/**, AIKB/**, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**
 ---
 
