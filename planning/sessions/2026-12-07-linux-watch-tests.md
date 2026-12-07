@@ -50,6 +50,18 @@ scope: lib/watcher.js, lib/rebuild.js, lib/asset-copy.js, lib/assets.js, test/**
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
 
+- **2026-12-07, the stop rule, set with the advisor before more forcing.** Read the CI evidence first, then at most two forcing experiments, then put the choice to the operator. Load was dropped as the lever: CI waited the full 10 s, so it was a missing trigger, not slowness.
+  - **The CI evidence:** a copy failed at 147 ms with `ENOENT` on `old.txt`, and the trace had no info lines.
+  - **Forcing 1, load:** 40 isolated runs, 20 starved, 15 whole-file. Nothing failed.
+  - **Forcing 2, injection:** a 150 ms delay in fs-extra's `copyFile` forced CI's `ENOENT` 3 of 3, and kiss recovered every time.
+  - **The finding that mattered:** CI's trace had no info lines because an earlier test's `kiss.logger.info = vi.fn()` replaced `tracing.info` for the rest of the file. A forced failure of the whole file showed the same locally.
+
+  Put to the operator: "Harvest from CI (Recommended)". Eight rounds of both Ubuntu legs at `d361139` were all green. Put again: "Close with the trace fix (Recommended)".
+
+  **Neither test's failure was forced in the end,** so neither cause is fixed. Both stay in Known knowns, and their next failure now prints its full trace.
+
+- **2026-12-07, at the close: the advisor's look at the new gotcha.** The guard no longer guarded, because the test before it had been given its own logger. A test that replaces `tracing.info` on purpose now precedes it. With `installTracing()` taken out of `beforeEach`, the guard failed; put back, it passes.
+
 ## Pulse log
 
 <!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:

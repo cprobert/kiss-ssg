@@ -399,6 +399,11 @@ describe('review regressions', () => {
   // outlived its test, so every later trace in this file lost its info
   // lines: the asset watcher's events and copies, the very evidence a Linux
   // CI timeout needed (2026-12-07).
+  // The leak itself, done on purpose: the next test must still trace info.
+  it('a test may replace a method on the shared trace logger', () => {
+    tracing.info = () => {}
+  })
+
   it('the trace still records an info line after a test replaced it', () => {
     tracing.info('marker')
     expect(trace.some((line) => line.endsWith('info: marker'))).toBe(true)
