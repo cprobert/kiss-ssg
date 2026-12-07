@@ -65,16 +65,24 @@ const recordingLogger = () => {
 const trace = []
 let traceStart = Date.now()
 const tracing = { ...silentLogger }
-for (const [name, fn] of Object.entries(silentLogger)) {
-  if (typeof fn !== 'function') continue
-  tracing[name] = (...args) => {
-    trace.push(
-      `${Date.now() - traceStart}ms ${name}: ${args.map(String).join(' ').trim()}`,
-    )
-    fn(...args)
+// Installed afresh before every test: `kiss.logger` is a Proxy over this
+// object, so a test that sets `kiss.logger.info` sets it here, and it once
+// outlived that test and emptied every later trace of its info lines
+// (2026-12-07).
+const installTracing = () => {
+  for (const [name, fn] of Object.entries(silentLogger)) {
+    if (typeof fn !== 'function') continue
+    tracing[name] = (...args) => {
+      trace.push(
+        `${Date.now() - traceStart}ms ${name}: ${args.map(String).join(' ').trim()}`,
+      )
+      fn(...args)
+    }
   }
 }
+installTracing()
 beforeEach(() => {
+  installTracing()
   trace.length = 0
   traceStart = Date.now()
 })
@@ -368,7 +376,12 @@ describe('review regressions', () => {
   })
 
   it('round three: a standing refusal does not cause a second copy in a replay batch', async () => {
-    await start({ 'src/assets/robots.txt': 'STATIC' }, {}, (k) => k.robots())
+    // Its own logger, so the spy below replaces a method on this object and
+    // never on the shared `tracing`.
+    const logger = { ...tracing }
+    await start({ 'src/assets/robots.txt': 'STATIC' }, { logger }, (k) =>
+      k.robots(),
+    )
     const info = vi.fn()
     kiss.logger.info = info
     stateOf(kiss).watch.pendingReplay = true
@@ -379,6 +392,21 @@ describe('review regressions', () => {
       ),
     ).toHaveLength(1)
     expect(kiss.report().outputs.collisions).toHaveLength(1)
+  })
+
+  // Runs straight after a test that replaces a logger method through
+  // `kiss.logger`, a Proxy over the shared `tracing`. That replacement once
+  // outlived its test, so every later trace in this file lost its info
+  // lines: the asset watcher's events and copies, the very evidence a Linux
+  // CI timeout needed (2026-12-07).
+  // The leak itself, done on purpose: the next test must still trace info.
+  it('a test may replace a method on the shared trace logger', () => {
+    tracing.info = () => {}
+  })
+
+  it('the trace still records an info line after a test replaced it', () => {
+    tracing.info('marker')
+    expect(trace.some((line) => line.endsWith('info: marker'))).toBe(true)
   })
 
   it.each(['plain', 'atomic', 'check'])(
