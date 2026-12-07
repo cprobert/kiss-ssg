@@ -1,7 +1,7 @@
 ---
 branch: fix/linux-watch-tests
 base: main
-status: open
+status: closed
 opened: 2026-12-07
 scope: lib/watcher.js, lib/rebuild.js, lib/asset-copy.js, lib/assets.js, test/**, AIKB/**, CHANGELOG.md, package.json, package-lock.json, .claude-plugin/marketplace.json, plugins/*/.claude-plugin/plugin.json, planning/**
 ---
@@ -71,3 +71,40 @@ scope: lib/watcher.js, lib/rebuild.js, lib/asset-copy.js, lib/assets.js, test/**
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Log — 2026-12-07: The two intermittent Linux watch tests
+
+**What we shipped:** PR #121 (`d361139`, `10802e6`), test-only.
+
+- An earlier test's `kiss.logger.info = vi.fn()` leaked through `stagingLogger`'s Proxy onto the shared `tracing` logger. It emptied every later failure trace in `watch.test.js` of its info lines. That is now fixed, with a guard seen to fail without the fix.
+- The findings are recorded in `AIKB/rebuild.md` and `AIKB/testing.md`.
+- Neither intermittent test's cause is fixed.
+
+**Supervision:**
+
+- **Shape:** emergent, as expected.
+- **Level:** Active supervisor. The operator set the bar at the open ("Reproduce, then fix") and held it twice at the stop rule ("Harvest from CI", then "Close with the trace fix") rather than accepting a guessed fix.
+- **The decisive moment** came from the advisor's step 1: read the evidence already in hand before forcing. CI's trace held the `ENOENT` at 147 ms, and its missing info lines led to the leak.
+- **The look** went to the advisor, as on the last four branches. It found the guard no longer guarded, and that the Amendments and the harvest's numbers were not yet written down.
+- **Claude's slips:**
+  - two here-documents in the wrong order (`d361139`'s message, which reaches the squash body unless edited at merge);
+  - an untested claim that a squash drops branch commit messages (it lists them);
+  - run counts given loosely before they were recounted.
+
+**Feedback for next time:**
+
+- **Claude — read the evidence already captured before generating more.** Ninety-five load runs came before a `grep` of CI's own trace. The trace had the key fact all along.
+- **Claude — one here-document per command.** Two in one command must follow the order of their redirections. Better, give the commit and the PR separate tool calls.
+- **Process — a guard placed after a test must still have something to guard once that test is fixed.** Check it by removing the fix, as was done here at the close.
+- **Both — the two tests stay open.** Their next red Linux leg prints the full event trace; that is the time to fix them, from evidence.
+
+**Did we achieve the objective?** **Partially.**
+
+- [ ] The asset test: CI's `ENOENT` was forced, but the failure itself never was.
+- [ ] The relative-folders test: never forced.
+- [x] The evidence gap that hid both causes is fixed and guarded.
+- [x] What was tried and found is recorded.
+- [x] Codex reviewed the branch with no findings.
+- [x] The gates passed before every push.
+
+Open: both causes, on their next CI failure.
