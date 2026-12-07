@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import prettier from 'prettier'
 import { isMain } from './is-main.mjs'
+import { exitWhenWritten } from '../lib/logger.js'
 
 // Prettier has nothing to say about a file it cannot parse or has been told to
 // skip — .hbs and build output, here. Split out so the decision is testable
@@ -70,6 +71,6 @@ if (isMain(import.meta.filename)) {
 
   if (failures.length > 0) {
     console.error(formatFailureMessage(failures))
-    process.exit(1)
+    await exitWhenWritten(1)
   }
 }

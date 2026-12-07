@@ -84,16 +84,18 @@ console.log('never printed')`,
   // The class, not the case: the published command line and the two scripts
   // whose output is read through a pipe (CI's gates log, the bench child's
   // samples) end only through `exitWhenWritten`.
-  it.each(['bin/kiss-ssg.js', 'scripts/gates.mjs', 'scripts/bench.mjs'])(
-    '%s calls process.exit() nowhere but in a comment',
-    (file) => {
-      const code = fs
-        .readFileSync(file, 'utf8')
-        .split('\n')
-        .filter((line) => !/^\s*(\/\/|\*)/.test(line))
-      expect(code.filter((line) => line.includes('process.exit('))).toEqual([])
-    },
-  )
+  it.each([
+    'bin/kiss-ssg.js',
+    'scripts/gates.mjs',
+    'scripts/bench.mjs',
+    'scripts/check-staged-format.mjs',
+  ])('%s calls process.exit() nowhere but in a comment', (file) => {
+    const code = fs
+      .readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => !/^\s*(\/\/|\*)/.test(line))
+    expect(code.filter((line) => line.includes('process.exit('))).toEqual([])
+  })
 
   it('exits with the code it was given, and runs nothing after it', () => {
     const run = child(3)
