@@ -81,9 +81,9 @@ console.log('never printed')`,
     expect(run.status).toBe(0)
   })
 
-  // The class, not the case: the published command line and the two scripts
+  // The class, not the case: the published command line and the scripts
   // whose output is read through a pipe (CI's gates log, the bench child's
-  // samples) end only through `exitWhenWritten`.
+  // samples, the pre-commit hook's list) end only through `exitWhenWritten`.
   it.each([
     'bin/kiss-ssg.js',
     'scripts/gates.mjs',
