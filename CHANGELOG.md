@@ -3,6 +3,19 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.22.2 — 2026-12-07
+
+Dependency updates.
+
+- `glob` 15 (from 14), which kiss uses to find pages, partials, model files, Sass sources and the assets it copies. It requires Node 20 or 22 and later, inside kiss's floor of 22.23.4, and finds the same files: ten real sites built from 2.22.1 and from this change came out byte for byte the same.
+- `sharp` 0.35.6, with libvips 8.18.8 (from 8.18.7). An image `{{image}}` encodes fresh could come out a few bytes different; one already in a site's committed encode cache is reused unchanged. The ten sites served every image from their cache, so no fresh encode was compared.
+- `postcss` 8.5.34, which kiss uses to minify copied CSS and to audit it (`kiss-ssg css`), and PurgeCSS uses to purge it. Its release notes list a fix for slow parsing of the word `important` after a long value.
+- Development only: `eslint` 10.16.0, `eslint-config-prettier` 10.1.9, `globals` 17.15.0, `@types/node` 22.20.7.
+
+### Nothing for a site to change
+
+A site picks these up on its next install of 2.22.2.
+
 ## 2.22.1 — 2026-12-06
 
 Fixes for known problems, before 2.22 is published.
