@@ -1,0 +1,12 @@
+Add a page to this site for a new thing I'm offering: a yearly service plan. I can't answer questions while you work, so decide what you need to and tell me at the end.
+
+It's called the Ridgeway Plan. Put these in a table so people can compare them:
+
+Plan | Price a year | Full services | Call-outs included | Puncture repairs | Booking
+Solo, one bike | £110 | 1 | 1 | 2 | Within 5 working days
+Family, up to four bikes | £290 | 1 each | 2 | 6 | Within 5 working days
+Commuter, one bike | £190 | 2 | 3 | Unlimited | Within 2 working days
+
+Above the table, say in a sentence or two who each plan suits. Below it, a highlighted box saying the plan can be cancelled in the first 30 days for a full refund. People who want one should use the contact form.
+
+Link to it from the menu. Make sure the site builds and passes kiss-ssg's check.

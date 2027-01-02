@@ -16,7 +16,22 @@ The look lives in the stylesheet and the layout (`src/assets/`, `src/layouts/`),
 
 When Anthropic's `frontend-design` skill is available, let it set the **visual direction** — type, colour, spacing tokens, layout character — while kiss keeps the **structure**: layouts, partials, the Sass/asset folder, one view per page. Its look goes into those files; the site never becomes a single-file page.
 
-**When it is not installed, say so before you set the look.** Without a design skill, a site lands on the generic defaults. Built from the same brief with this skill alone, a trial site came out in cream, with a serif and a terracotta accent, dotted capital labels and three identical cards. With `frontend-design`, two builds of that brief each had a look of their own. Tell the owner what it adds, and point them at `node_modules/kiss-ssg/README.md` § "Optional: Anthropic's `frontend-design` skill for the look" for the install lines. Then go on as they answer: install it and continue, or build without it.
+**When it is not installed, say so before you set the look.** Without a design skill, a site can land on the generic defaults. Built from the same brief with this skill alone, a trial site came out in cream, with a serif and a terracotta accent, dotted capital labels and three identical cards. With `frontend-design`, two builds of that brief each had a look of their own. Tell the owner what it adds, and point them at `node_modules/kiss-ssg/README.md` § "Optional: Anthropic's `frontend-design` skill for the look" for the install lines. Then go on as they answer: install it and continue, or build without it. When nobody is there to answer, build without it and say so at the hand-over. Three sites built that way on 2027-01-02 from another brief had none of those defaults, so a plain result is a risk, not a certainty.
+
+Before choosing anything, look for a look that exists already: a `BRAND.md`, a logo, a shopfront or van in the owner's photos, colours already in the stylesheet. What the owner has comes first.
+
+### Record the look in `BRAND.md`
+
+However the look was set, write it down at the site's root before the hand-over. Every review looks for recorded decisions, and a stylesheet shows the values but not the reasons: which colour is kept for calling, and what was tried and turned down.
+
+- **What the site should feel like,** in one line, and where that came from.
+- **Colours:** a table of the custom property, its value, what it is for, and the contrast measured against what it sits on. Say which colours are for decoration only.
+- **Type:** each family, where its file is, the weights loaded, and the sizes in use.
+- **Spacing, corners and dividers:** the steps in use, and when to use which.
+- **Why:** one reason for each choice, and anything tried and turned down.
+- **Who chose it:** the owner, or the agent, with the owner still to see it.
+
+The stylesheet holds the same values as custom properties, under the same names, so the record and the site can be compared. A new value goes into both in the same change. An existing `BRAND.md` is the owner's: fill in what is missing from the values the site already uses, and it is never overwritten. Where the file and the stylesheet disagree, ask. Then make sure the site's `CLAUDE.md` (or `AGENTS.md`) has one line saying to read `BRAND.md` before changing a style, for the session that opens no skill.
 
 ## Review mode
 
@@ -36,13 +51,16 @@ On every distinct page template:
    - `text-wrap: pretty` on paragraphs fixes most of them. It is a browser's best effort, not a guarantee: example 11 still had a seven-line paragraph and a two-line footer ending on one word with it applied. For the ones left, put `&nbsp;` between the last two words, or change the words.
    - `text-wrap: balance` on headings evens the lines. That fixes most cases, but not a heading of three or four words that has to wrap: "The cascara / experiment" is already balanced. Accept that one, or change the size.
 5. **Running text stops at a readable line.** Count the characters a line in the longest paragraph of each template at 1440px, about 45 to 75 being comfortable. `max-width` in `ch` sets it, but measure rather than trust the number: `ch` is the width of "0", wider than an average letter, so measured on example 11, `70ch` came out at 97 characters a line, and `54ch` at 60 to 79 across six posts (median 70). Before its cap, that page's posts ran to 115. Measure every page of a template, not one paragraph: one paragraph measured 60–71 and hid the 79.
+6. **One action stands out on a page that has one.** Name what the page is for (the reader's top task, from `kiss-information-architecture`), then look at the screenshots at 375 and 1440 and count the different actions drawn in the site's strongest button style. Two or more is the finding: the reader has to choose before they know what the page is for. The fix is to keep the style for the page's own action and draw the others as a quieter button or a link. The same action repeated down a long page counts once, a call bar included. An article or a privacy page has no main action and needs none. GOV.UK's button guidance gives the same rule, one default button a page.
+
+A page with its own colours, sizes or gaps, compared with `BRAND.md` and the stylesheet's custom properties, is the consistency check's finding: name the value and the property it should have used. A site with no record is not a finding either. Offer to write one from the values in use.
 
 A sticky bar's share of a phone screen is measured in `kiss-accessibility`'s review (its check 4), with the padding that keeps focus clear of it.
 
 What each check can be read from:
 
 - **The stylesheet:** checks 2 and 5's cap, and 1 for a web font.
-- **The browser:** checks 3, 4 and 5, and 1 on a system-font stack.
+- **The browser:** checks 3, 4, 5 and 6, and 1 on a system-font stack.
 
 ## The design lift
 
@@ -74,4 +92,4 @@ With it installed, `frontend-design` sets the **visual direction** (type, colour
 
    A URL that has to move gets `aliases`. A proposal adds no copy, figure, testimonial or section the owner did not give. The rule against invented facts is `kiss-writing-for-the-web`'s, and it holds here.
 
-6. **After the pick:** make the change in the site, run `npx kiss-ssg check` again, and re-run the review checks the change touched.
+6. **After the pick:** make the change in the site, bring `BRAND.md` up to date with it (or write one), run `npx kiss-ssg check` again, and re-run the review checks the change touched.

@@ -3,6 +3,20 @@
 Written for people building a site with kiss-ssg, not for people maintaining it.
 Newest first. `/branch-close` adds an entry alongside each version bump.
 
+## 2.22.3 — 2027-01-02
+
+Better forms, phone layouts and a written record of the look, in the `kiss-ssg` plugin's skills. The engine is unchanged.
+
+- **Forms are covered from the first field to "sent"** (`kiss-front-end`). The skill asks for the right phone keyboard for each field and a real thank-you page that works with no script. Where a form has a script, it asks for one that ignores a second press, says when a send failed and keeps what the visitor typed. Its review answers the form's request itself, and is told never to send a test to your real inbox.
+- **Price lists become blocks on a phone** instead of a table to swipe (`kiss-front-end`). Sideways scrolling stays for a table compared down its columns. A price, a date, a length of time or a phone number stays on one line.
+- **The look is written down in `BRAND.md`** (`kiss-design`, `kiss-site-new`): the colours, type and spacing, with the reason for each. `kiss-page-add` reads it, when the site has one, before writing any CSS. A `BRAND.md` you already have is completed, never overwritten.
+- **The design review checks that one action stands out** on a page that has one (`kiss-design`).
+- **In Claude Code, `kiss-site-review` asks which reviews to run as two questions.** It offered five choices in one, and Claude's question tool takes four at most.
+
+### Nothing for a site to change
+
+No site's build changes. Update the plugin to get the skills: `claude plugin update kiss-ssg@kiss-ssg`.
+
 ## 2.22.2 — 2026-12-07
 
 Dependency updates.
