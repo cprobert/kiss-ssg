@@ -16,23 +16,13 @@ The look lives in the stylesheet and the layout (`src/assets/`, `src/layouts/`),
 
 When Anthropic's `frontend-design` skill is available, let it set the **visual direction** — type, colour, spacing tokens, layout character — while kiss keeps the **structure**: layouts, partials, the Sass/asset folder, one view per page. Its look goes into those files; the site never becomes a single-file page.
 
-**When it is not installed, say so before you set the look.** Without a design skill, a site lands on the generic defaults. Built from the same brief with this skill alone, a trial site came out in cream, with a serif and a terracotta accent, dotted capital labels and three identical cards. With `frontend-design`, two builds of that brief each had a look of their own. Tell the owner what it adds, and point them at `node_modules/kiss-ssg/README.md` § "Optional: Anthropic's `frontend-design` skill for the look" for the install lines. Then go on as they answer: install it and continue, or build without it, with the fallback below. When nobody is there to answer, use the fallback and say so at the hand-over.
+**When it is not installed, say so before you set the look.** Without a design skill, a site can land on the generic defaults. Built from the same brief with this skill alone, a trial site came out in cream, with a serif and a terracotta accent, dotted capital labels and three identical cards. With `frontend-design`, two builds of that brief each had a look of their own. Tell the owner what it adds, and point them at `node_modules/kiss-ssg/README.md` § "Optional: Anthropic's `frontend-design` skill for the look" for the install lines. Then go on as they answer: install it and continue, or build without it. When nobody is there to answer, build without it and say so at the hand-over. Two sites built that way on 2027-01-02 from another brief had none of those defaults, so a plain result is a risk, not a certainty.
 
-Before choosing anything, look for a look that exists already: a `BRAND.md`, a logo, a shopfront or van in the owner's photos, colours already in the stylesheet. What the owner has comes first, whichever way the rest is set.
-
-### Without `frontend-design`
-
-A fallback, not a replacement. It exists because "no design skill" came out as the same page every time.
-
-1. **Collect the owner's materials.** From the brief, the logo and the photos, list what a customer of this business sees and touches: a plumber's copper and pipe tape, a bakery's flour sacks and chalked prices. Invent nothing about the business itself. This list is where the colours and the typeface come from.
-2. **Sketch two directions that disagree,** two or three lines each: the typeface, the main colour, how tightly things sit, what divides one area from the next. Each names the item on the list it came from. If a competitor could use either one unchanged, it is not a direction yet.
-3. **Pick the one that suits the reader.** Someone with water coming through the ceiling needs a phone number and plain type. Someone choosing a wedding cake has time to look. Say in one sentence why the other lost.
-4. **Put the values in the stylesheet first,** as custom properties, then write every rule from them. Self-host the font ([`kiss-performance`](../kiss-performance/SKILL.md)), and measure text and control colours against their backgrounds ([`kiss-accessibility`](../kiss-accessibility/SKILL.md), review check 1) before building on them.
-5. **Read the finished CSS and a screenshot back against the defaults.** In the trial above they were a cream page, a serif, a terracotta accent, dotted capital labels and a row of three identical cards. Any of those that did not come from the list in step 1 is a default: change it.
+Before choosing anything, look for a look that exists already: a `BRAND.md`, a logo, a shopfront or van in the owner's photos, colours already in the stylesheet. What the owner has comes first.
 
 ### Record the look in `BRAND.md`
 
-However the look was set, write it down at the site's root before the hand-over. Every review looks for recorded decisions, and the next session has nothing else to go on: without a record it invents a second blue.
+However the look was set, write it down at the site's root before the hand-over. Every review looks for recorded decisions, and a stylesheet shows the values but not the reasons: which colour is kept for calling, and what was tried and turned down.
 
 - **What the site should feel like,** in one line, and where that came from.
 - **Colours:** a table of the custom property, its value, what it is for, and the contrast measured against what it sits on. Say which colours are for decoration only.

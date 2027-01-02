@@ -63,6 +63,8 @@ The ideas came from an assessment of a commercial skill pack, UX Engine 2.4.0, o
      it is not silent scope creep. -->
 
 - **2027-01-02: `AIKB/testing.md` joins the scope.** The docs sweep names it for any change under `test/`, and the new `test/fixtures/design-arms/` folder and the option-counting test need a line there.
+- **2027-01-02: the fallback look is cut; criterion 2 is dropped in part.** The operator, shown both sites blind, preferred the one built without it, and neither site had the defaults it was written to prevent (`planning/reviews/2027-01-02-design-and-forms-arms.md`). What stays of the criterion: the owner is told what `frontend-design` adds, and it still sets the look when installed.
+- **2027-01-02: phone tables are blocks first** (the operator's choice, from the two built tables). Sideways scrolling stays for a table compared down its columns.
 
 ## Pulse log
 

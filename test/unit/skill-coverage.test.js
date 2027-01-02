@@ -1098,13 +1098,6 @@ const COVERAGE = [
     ],
   },
   {
-    feature:
-      'a look without frontend-design: a fallback method, after telling the owner',
-    pattern:
-      /say so before you set the look[\s\S]*### Without `frontend-design`[\s\S]*fallback/,
-    skills: [skill('kiss-ssg', 'kiss-design')],
-  },
-  {
     feature: 'the design review: one action stands out on a page',
     pattern: /^6\. \*\*One action stands out/m,
     skills: [skill('kiss-ssg', 'kiss-design')],
@@ -1118,9 +1111,9 @@ const COVERAGE = [
   },
   {
     feature:
-      'phone details: a table scrolls in its own box, a value stays on one line, safe area only under viewport-fit=cover',
+      'phone details: a price list becomes blocks, a compared table scrolls in its own box, a value stays on one line, safe area only under viewport-fit=cover',
     pattern:
-      /^(?=[\s\S]*`overflow-x: auto`)(?=[\s\S]*`white-space: nowrap`)(?=[\s\S]*`viewport-fit=cover`)(?=[\s\S]*`env\(safe-area-inset-bottom\)`)/,
+      /^(?=[\s\S]*becomes blocks on a phone[\s\S]*scrolls in its own box)(?=[\s\S]*`overflow-x: auto`)(?=[\s\S]*`white-space: nowrap`)(?=[\s\S]*`viewport-fit=cover`)(?=[\s\S]*`env\(safe-area-inset-bottom\)`)/,
     skills: [skill('kiss-ssg', 'kiss-front-end')],
   },
   // 2026-11-04: kiss-performance, built from two verified research passes
