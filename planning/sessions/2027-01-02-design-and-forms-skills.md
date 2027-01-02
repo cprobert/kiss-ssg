@@ -68,6 +68,8 @@ The ideas came from an assessment of a commercial skill pack, UX Engine 2.4.0, o
      criteria status + evidence + the continue/adjust/amend/close decision.
      Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
 
+- **2027-01-02, pulse 1, after the skill text (`161868d`).** The text for criteria 1 to 6 is written and `skill-coverage.test.js` covers it; whether it makes a better site is unmeasured until the runs. Red first: `test/unit/skill-coverage.test.js` failed at main (`9a50432`), 8 failures, the question test with "expected 5 to be less than or equal to 4". Criterion 7 met so far: 0 shared runs of 8 words between the 2,620 added words and the UX Engine folder's 61 text files, and a known UX Engine line fed to the same script did match. Criteria 8 and 9 not yet: two briefs and a 12-item answer key are committed before any run. Criterion 10: all six gates passed on the tree that became `161868d`; nothing is pushed. 0 commits behind `origin/main`; `scope-check` lists nothing. Watch: `kiss-design` grew from 1,534 to 2,274 words and `kiss-front-end` from 2,056 to 3,067, so the runs also have to show that the length costs nothing. **Eyeball: looked** — the operator was sent `kiss-design`'s `SKILL.md` and answered "Read it, it's fine". Offer: `kiss-page-add` only mentions a missing `BRAND.md`, and does not write one; kept. Open items, all done here: `AIKB/testing.md` for the new fixture folder (outside `scope:`, so it needs an Amendment), the four runs (approved), the review write-up, the operator's blind comparison. Decision: continue, with the runs.
+
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
