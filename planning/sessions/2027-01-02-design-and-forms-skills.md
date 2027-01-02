@@ -3,7 +3,7 @@ branch: feat/design-and-forms-skills
 base: main
 status: open
 opened: 2027-01-02
-scope: plugins/kiss-ssg/**, plugins/*/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, test/unit/skill-*.test.js, test/fixtures/**, package.json, package-lock.json, CHANGELOG.md, planning/**
+scope: plugins/kiss-ssg/**, plugins/*/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, test/unit/skill-*.test.js, test/fixtures/**, package.json, package-lock.json, CHANGELOG.md, planning/**, AIKB/testing.md
 ---
 
 # Session — 2027-01-02: A recorded look, whole forms and phone details in the skills
@@ -61,6 +61,8 @@ The ideas came from an assessment of a commercial skill pack, UX Engine 2.4.0, o
      mid-branch, append a dated note here and stay on the branch — a new branch is
      the operator's call, never spawned on initiative. Good drift gets recorded;
      it is not silent scope creep. -->
+
+- **2027-01-02: `AIKB/testing.md` joins the scope.** The docs sweep names it for any change under `test/`, and the new `test/fixtures/design-arms/` folder and the option-counting test need a line there.
 
 ## Pulse log
 
