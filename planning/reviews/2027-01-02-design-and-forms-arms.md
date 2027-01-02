@@ -62,7 +62,18 @@ The comparison was not fully blind. Before it, Claude had said the old site's pr
 - **`kiss-front-end`: blocks first** for a table read one row at a time; sideways scrolling is for one compared down its columns. Checked in Chromium 159's accessibility tree: a table whose parts are `display: block` is still a table, a clipped header row keeps its column headings, and one hidden with `display: none` loses them.
 - **`kiss-front-end`: lengths of time** join the values kept on one line, in sentences too.
 
-**These four changes have not been run.** The new side was measured with the text before them.
+## The final text, run once
+
+The site brief was run again on the text with those four changes (`bfe45d0`), same engine and model: $2.42, 440 s, 39 turns. It was run to see whether an agent follows the rewritten rules, and was not put to the operator as a third look.
+
+- **The price table becomes blocks** below the breakpoint, with the header row clipped and the roles in place. 0px over at 320, 375 and 1440.
+- **Nothing split** at any of those widths: no price, length of time or phone number, in a table or a sentence.
+- **The form** sent once on a double press, and on a 500 and a dropped request said "Your message didn't send", with the text kept.
+- **One main action:** one solid button on the home page, and on the contact page a green send button apart from the yellow call bar.
+- **`BRAND.md`** was written, with the reasons, and the site's `CLAUDE.md` points at it. `check` is ok, with the privacy page's gaps marked.
+- **The look** had none of the five defaults, without the fallback method.
+
+After this run two sentences in the skills had their counts corrected ("three sites", "the first two sites"). Nothing else in them changed.
 
 ## Not measured
 
