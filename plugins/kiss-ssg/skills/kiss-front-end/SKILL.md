@@ -1,6 +1,6 @@
 ---
 name: kiss-front-end
-description: Build and review the markup, CSS and scripts a kiss-ssg site ships — platform elements before script, heroes on phones, hover on touch, lists at 0 and 1, embeds, external links. Use for "front-end", "accordion", "modal", "scrolls sideways on mobile", "add a video", "embed a map", or when writing a layout. Not for speed (kiss-performance), accessibility, the look or the words.
+description: Build and review the markup, CSS and scripts a kiss-ssg site ships — platform elements before script, forms that send and say so, phones, tables, touch, empty lists, embeds, external links. Use for "front-end", "contact form", "accordion", "modal", "scrolls sideways on mobile", "add a video", "embed a map", or when writing a layout. Not for speed, accessibility, the look or the words.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep
 ---
 
@@ -23,6 +23,29 @@ What a page ships should be small, stable and readable by the person who opens i
 - **On a site with `config.consent`, a third party loads through it.** A script that stores anything is `{{consentScript "<service>"}}`, or a `{{#consentScript}}` block around the `<script>` tags. A gated script runs after the page has parsed, so code in it that waits for `DOMContentLoaded` never runs: it runs straight away. The site's own script that injects a third party (a player API, a chat widget) waits with `kissConsent.when("<service>", fn)`.
 - **A list fed by a model has an empty state**, and where it shows a count, a correct singular ("1 post") (review check 5). The marked slots in `kiss-writing-for-the-web` are for a menu, price list or team on the page whose items the owner has not given. The empty state is for a list with nothing in it when the site builds, including a news section that has no posts yet.
 
+### A form, from first field to "sent"
+
+Labels, error placement, 16px inputs and `autocomplete` are [`kiss-accessibility`](../kiss-accessibility/SKILL.md)'s, the words are [`kiss-writing-for-the-web`](../kiss-writing-for-the-web/SKILL.md)'s, and the line about personal details is [`kiss-legal-and-privacy`](../kiss-legal-and-privacy/SKILL.md)'s: open them for a page that gains a form. What is left is how the form behaves.
+
+- **Ask for the keyboard that fits the answer.** `type="email"` and `type="tel"` bring up their own. Whole numbers (a house number, a reference, a head count) are `type="text"` with `inputmode="numeric"`, and never `type="number"`: GOV.UK dropped it because a scroll can change the value unnoticed, letters vanish without a word, and some assistive software cannot name or fill the field. Money with pence is `inputmode="decimal"`.
+- **It works with no script:** a real `method="post"` and an `action` the host handles, landing on a real thank-you page. That page says the message arrived, what happens next, how to get in touch sooner, and where to go from here. What happens next is a fact about the business, so "we reply within a day" is the owner's to give. Keep the page out of search (`kiss-seo`) and out of the nav.
+- **A script, if there is one, covers the time between the press and the answer.** Four parts, one module:
+  - **One press, one message.** Ignore a second `submit` while the first is on its way. Measured with a server that took 1.5 seconds: two presses 400ms apart sent the enquiry twice, and a flag that blocks the second sent it once.
+  - **Say it is sending,** by changing the button's words ("Sending…").
+  - **Only a good answer is success.** `fetch` does not fail on a 404 or a 500, so check `response.ok` before going on to the thank-you page.
+  - **Say when it failed.** Put the words beside the button in an element with `role="alert"`, keep everything the visitor typed, let them press again, and give another way through, such as the phone number.
+
+  Then undo the sending state on the window's `pageshow` event. The Back button can bring the page back exactly as it was left, with the button still saying "Sending…".
+
+### Tables, prices and fixed bars on a phone
+
+- **A table that may not fit scrolls in its own box,** so the page does not: wrap it in `<div class="table-scroll" role="region" aria-label="Prices" tabindex="0">` with `overflow-x: auto`. The `tabindex` lets a keyboard scroll it, and the label says what it is. In a `.md` partial, write the `<div>` with a blank line after it, then the Markdown table, a blank line and `</div>`. For a table made by a transform, put the wrapper in the transform. When the box sits inside an item of a grid or flex layout, that item also needs `min-width: 0` (review check 8).
+- **First ask whether it has to be a table.** Two columns, a service and its price, fit any phone. Six columns on a phone mean the reader sees a price with no idea what it is for. Cut the columns nobody compares, or write one short block per row from the same model.
+- **A price, a date, a time or a phone number stays on one line:** `white-space: nowrap` on the value, never on the sentence round it. Figures in a column also take `font-variant-numeric: tabular-nums`, which gives every digit the same width so they line up.
+- **A bar fixed to the bottom of the screen needs room for the phone's home indicator only when the viewport meta has `viewport-fit=cover`.** Without it, WebKit keeps the page inside the safe area. With it, the bar takes `padding-bottom: max(0.75rem, env(safe-area-inset-bottom))`. kiss's viewport meta does not set it, and a site with no full-bleed design has no reason to. This is from WebKit's own guidance, not measured here: Chromium on a desktop has no indicator. Focus hidden behind the bar is `kiss-accessibility`'s.
+
+### Interactivity
+
 When a page needs a little interactivity, reach for it in this order, and keep the content in the rendered HTML either way — that is what keeps it crawlable:
 
 1. **The platform first, with no script at all.** An accordion is `<details>`/`<summary>` (a shared `name` makes a group exclusive); a dropdown or a mobile menu is the `popover` attribute with a `popovertarget` button, which brings light-dismiss and Escape with it; a modal is `<dialog>`.
@@ -44,12 +67,22 @@ In the browser, on every distinct page template:
 3. **A hover that changes the box is kept off touch screens.** On a phone, `:hover` sticks after a tap. Measured: in a touch context, a card with an ungated `:hover { transform: translateY(-4px) }` was still lifted after the tap, while the same rule behind `@media (hover: hover) and (pointer: fine)` left it at rest. Gate a hover that transforms, lifts, or adds a shadow or a fill that changes the control's shape. A change of colour, background colour or underline can stay ungated. `kiss-design`'s hover-and-press check keeps its `:active` rule, because a press is what a tap should show.
 4. **Nothing is `width: 100vw`.** `100vw` includes the vertical scrollbar, so on a desktop with classic scrollbars the page scrolls sideways by the bar's width. Measured: 15px of overflow at 1280px. Headless Chromium hides scrollbars by default (Playwright launches it with `--hide-scrollbars`), so this one only shows with that flag removed (`ignoreDefaultArgs: ['--hide-scrollbars']`). Use `width: 100%`. Overflow from a long string has its own fix, `overflow-wrap: anywhere` (above): measured, it fixed a flex child and a `1fr` grid track on its own, where `min-width: 0` alone did not.
 5. **A list fed by a model works at 0 and at 1.** A tag, post, news or menu list renders a line saying it is empty when it has nothing, and where it shows a count, a correct singular at one ("1 post", not "1 posts"). Check by building a scratch copy of the site with that model cut down, never by editing the site's own models. At 0 there is one thing to expect. A fan-out over an empty model folder builds, though it logs `Invalid model`. But any page that `{{link}}`s to one of the removed items fails to render with `link: no page with id`, which is the build working as it should. Cut those links in the scratch copy too, or test the empty state on a list nothing else links into. This is not the same as `kiss-writing-for-the-web`'s marked placeholder slots: those are for an owner who has not given the items yet. This check is for a list that is genuinely empty when the site builds, such as a new tag with no posts.
+6. **Each field brings up the right keyboard.** Read every `<input>` in the built HTML. An email or phone field of `type="text"`, and any `type="number"`, is the finding. A numeric answer with no `inputmode` is P3.
+7. **A form says what happened, whatever happened.** **Never send a test through the owner's real form:** it reaches their inbox. Serve the build locally and answer the request yourself (`page.route` in Playwright), then press Send three ways and look at the screen each time:
+   - **answered after two seconds, pressed twice:** count the requests. More than one is the finding;
+   - **answered with a 500:** the visitor is told it failed, and what they typed is still there. A page that says thank you is P0, because the enquiry is lost and nobody knows;
+   - **not answered at all** (`route.abort()`): the same.
+
+   A form with no script hands the last two to the browser and the host. Say so in the report instead of scoring them. Then read the thank-you page: does it say what happens next, and give another way to get in touch?
+
+8. **A table or a value does not break the phone layout.** At 320px, compare `scrollWidth` with `clientWidth` on the document, on each page with a table. Measured with a six-column price table: on its own it pushed the page 222px too wide, and in a wrapper with `overflow-x: auto` not at all, including when the wrapper was itself the grid or flex item. With the wrapper one level down inside that item, the page was 395px too wide until the item had `min-width: 0`. WCAG 1.4.10 lets a data table scroll sideways, but not the page around it. Then look for a price, date, time or phone number split over two lines. Measured: "£45–£60", "10:30–12:00", "3 March 2027", "01685 123 456" and "-£45.00" all break when space is short, and "£1,250.00" does not.
+9. **A bottom bar clears the home indicator.** Grep the layout for `viewport-fit=cover`. Without it there is nothing to check. With it, a `position: fixed` or `sticky` bar at the bottom with no `env(safe-area-inset-bottom)` in its padding is the finding.
 
 What each check can be read from:
 
 - **The stylesheet:** checks 1, 2, 3 and 4.
-- **The templates:** check 5.
-- **The browser:** long strings, and the touch half of check 3.
+- **The templates and built HTML:** checks 5 and 6, and 9 with the stylesheet.
+- **The browser:** long strings, the touch half of check 3, and checks 7 and 8.
 
 ### External links open in a new tab
 

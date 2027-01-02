@@ -80,15 +80,17 @@ Group the findings by check. The fix for each, in kiss terms — nearly all of t
 
 ### 2. Ask which reviews to run, then run each one's review mode
 
-A full review is long. Once the audit has run, ask the operator which groups of reviews they want, **before opening any domain skill**. Ask once, as one multiple-choice question that allows several answers (`AskUserQuestion` with `multiSelect: true`, when the agent has it), with these four options:
+A full review is long. Once the audit has run, ask the operator which groups of reviews they want, **before opening any domain skill**. Ask once, as two multiple-choice questions sent together, each allowing several answers (one `AskUserQuestion` call, `multiSelect: true` on both, when the agent has it). Two, because that tool takes at most four options a question and there are five groups:
 
-| Option                    | Runs                                                                    |
-| ------------------------- | ----------------------------------------------------------------------- |
-| **Content & discovery**   | `kiss-writing-for-the-web`, `kiss-information-architecture`, `kiss-seo` |
-| **Interface & usability** | `kiss-accessibility`, `kiss-front-end`, `kiss-design`                   |
-| **Legal & compliance**    | `kiss-legal-and-privacy`                                                |
-| **Speed & performance**   | `kiss-performance`                                                      |
-| **Security**              | `kiss-security`                                                         |
+| Question                                 | Option                    | Runs                                                                    |
+| ---------------------------------------- | ------------------------- | ----------------------------------------------------------------------- |
+| What visitors read and use               | **Content & discovery**   | `kiss-writing-for-the-web`, `kiss-information-architecture`, `kiss-seo` |
+| What visitors read and use               | **Interface & usability** | `kiss-accessibility`, `kiss-front-end`, `kiss-design`                   |
+| The law, the loading time and the server | **Legal & compliance**    | `kiss-legal-and-privacy`                                                |
+| The law, the loading time and the server | **Speed & performance**   | `kiss-performance`                                                      |
+| The law, the loading time and the server | **Security**              | `kiss-security`                                                         |
+
+No answer to one of the two means none of its groups, not that the other answer covers it.
 
 - **Mark a group `(Recommended)` when the audit found something it owns**, from this table, and say in the option's description what was found ("3 pages share one title"):
 
@@ -99,7 +101,7 @@ A full review is long. Once the audit has run, ask the operator which groups of 
   | Legal & compliance    | `privacy-link-missing`, `checkbox-prechecked`, `consent-*`, `image-location-metadata`                                                                               |
   | Speed & performance   | `img-dimensions-missing`, `img-not-responsive`, `image-oversized`, `img-first-lazy`, `fetchpriority-excess`, `font-preload-excess`, `script-blocking`, `host-unset` |
 
-  `debug-dump`, `stray-file`, `console-log` and `id-slug-mismatch` belong to no group: they are fixed from step 1's table whatever is chosen. The audit's own findings are in the report whatever is chosen: this question chooses the domain reviews, not the audit.
+  Security owns no audit check, so it never carries the mark; its description says the audit cannot see the live site's headers. `debug-dump`, `stray-file`, `console-log` and `id-slug-mismatch` belong to no group: they are fixed from step 1's table whatever is chosen. The audit's own findings are in the report whatever is chosen: this question chooses the domain reviews, not the audit.
 
 - **An answer typed in instead** ("all", "just SEO") is honoured as written. If it is unclear which skills it means, ask again rather than guess.
 - **Without that tool** (Codex, or any agent with no multiple-choice question), put the same five as a numbered list in plain text, say that several numbers can be given, and wait for the answer.
@@ -108,8 +110,8 @@ A full review is long. Once the audit has run, ask the operator which groups of 
 The expertise lives in the domain skills; this skill runs them and merges what they find. **For each chosen group, open each skill's `SKILL.md` and run its review mode, on the built site.** The line beside each name below says what it covers, not how to check it: the checks, their thresholds and how to measure them are in the skill. A review that works from these lines alone misses what only the skill's measurement finds, such as focus hidden under a sticky header.
 
 - **[`kiss-accessibility`](../kiss-accessibility/SKILL.md)**: labels, focus, the skip link, the current page, contrast, targets, zoom, motion, content without script.
-- **[`kiss-front-end`](../kiss-front-end/SKILL.md)**: long strings and sideways scroll, the hero height, transitions, hover on touch, `100vw`, lists at 0 and 1, external links.
-- **[`kiss-design`](../kiss-design/SKILL.md)**: consistency, things that look clickable, weights, colour meaning, hover and press, lines ending on one word, line length.
+- **[`kiss-front-end`](../kiss-front-end/SKILL.md)**: long strings and sideways scroll, the hero height, transitions, hover on touch, `100vw`, lists at 0 and 1, form keyboards and what a form says when it sends or fails, tables and prices on a phone, external links.
+- **[`kiss-design`](../kiss-design/SKILL.md)**: consistency with the recorded look, things that look clickable, weights, colour meaning, hover and press, lines ending on one word, line length, one main action.
 - **[`kiss-seo`](../kiss-seo/SKILL.md)**: its review checklist, every box reported: crawlers and robots.txt, the sitemap's dates, titles and descriptions, competing and town pages, first-hand facts, structured data types, AI claims, and the owner's off-site hand-over.
 - **[`kiss-information-architecture`](../kiss-information-architecture/SKILL.md)**: orphan pages, nav labels, one name per concept, depth, where-am-I, breadcrumbs, URLs, tag variants.
 - **[`kiss-writing-for-the-web`](../kiss-writing-for-the-web/SKILL.md)**: the words, meaning demo and placeholder copy, invented facts, links and buttons, the 404 page, empty states, the line about personal details.

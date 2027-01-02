@@ -1075,10 +1075,53 @@ const COVERAGE = [
   // such tool (Codex), and every group not chosen named in the report.
   {
     feature:
-      'kiss-site-review asks which review groups to run: four, multiSelect, recommended by the audit, a plain-text fallback, not run named',
+      'kiss-site-review asks which review groups to run: five, multiSelect, recommended by the audit, a plain-text fallback, not run named',
     pattern:
-      /^(?=[\s\S]*`multiSelect: true`)(?=[\s\S]*\*\*Content & discovery\*\*)(?=[\s\S]*\*\*Interface & usability\*\*)(?=[\s\S]*\*\*Legal & compliance\*\*)(?=[\s\S]*\*\*Speed & performance\*\*)(?=[\s\S]*`\(Recommended\)` when the audit found)(?=[\s\S]*numbered list in plain text)(?=[\s\S]*\*\*not run, not chosen\*\*)/,
+      /^(?=[\s\S]*`multiSelect: true`)(?=[\s\S]*\*\*Content & discovery\*\*)(?=[\s\S]*\*\*Interface & usability\*\*)(?=[\s\S]*\*\*Legal & compliance\*\*)(?=[\s\S]*\*\*Speed & performance\*\*)(?=[\s\S]*\*\*Security\*\*)(?=[\s\S]*`\(Recommended\)` when the audit found)(?=[\s\S]*numbered list in plain text)(?=[\s\S]*\*\*not run, not chosen\*\*)/,
     skills: [skill('kiss-ssg', 'kiss-site-review')],
+  },
+  // 2027-01-02: every review looked for a site's recorded look, and no skill
+  // told an agent to record one.
+  {
+    feature:
+      'the look is recorded in BRAND.md, its values as custom properties, and never overwritten',
+    pattern:
+      /^(?=[\s\S]*### Record the look in `BRAND\.md`)(?=[\s\S]*custom properties)(?=[\s\S]*never overwritten)/,
+    skills: [skill('kiss-ssg', 'kiss-design')],
+  },
+  {
+    feature: 'BRAND.md is written with a new site and read before a new page',
+    pattern: /`BRAND\.md`/,
+    skills: [
+      skill('kiss-ssg', 'kiss-site-new'),
+      skill('kiss-ssg', 'kiss-page-add'),
+    ],
+  },
+  {
+    feature:
+      'a look without frontend-design: a fallback method, after telling the owner',
+    pattern:
+      /say so before you set the look[\s\S]*### Without `frontend-design`[\s\S]*fallback/,
+    skills: [skill('kiss-ssg', 'kiss-design')],
+  },
+  {
+    feature: 'the design review: one action stands out on a page',
+    pattern: /^6\. \*\*One action stands out/m,
+    skills: [skill('kiss-ssg', 'kiss-design')],
+  },
+  {
+    feature:
+      'a form: the number keypad without type="number", one send per press, failure said, real submissions never sent in a test',
+    pattern:
+      /^(?=[\s\S]*`inputmode="numeric"`)(?=[\s\S]*never `type="number"`)(?=[\s\S]*`pageshow`)(?=[\s\S]*`response\.ok`)(?=[\s\S]*Never send a test through the owner's real form)/,
+    skills: [skill('kiss-ssg', 'kiss-front-end')],
+  },
+  {
+    feature:
+      'phone details: a table scrolls in its own box, a value stays on one line, safe area only under viewport-fit=cover',
+    pattern:
+      /^(?=[\s\S]*`overflow-x: auto`)(?=[\s\S]*`white-space: nowrap`)(?=[\s\S]*`viewport-fit=cover`)(?=[\s\S]*`env\(safe-area-inset-bottom\)`)/,
+    skills: [skill('kiss-ssg', 'kiss-front-end')],
   },
   // 2026-11-04: kiss-performance, built from two verified research passes
   // and the fleet's measured headers (planning/research/). The rules an agent
@@ -1788,6 +1831,49 @@ describe('llms.txt names every skill the plugins ship', () => {
       )
     expect(lists.length).toBeGreaterThanOrEqual(1)
     for (const line of lists) expect(line).toContain(`\`${name}\``)
+  })
+})
+
+// 2027-01-02: kiss-site-review promised "these four options" above a table of
+// five. Claude's question tool takes two to four options a question, and one
+// to four questions a call, so an agent had to drop a group or fail.
+describe("kiss-site-review's questions fit the question tool", () => {
+  const text = fs.readFileSync(
+    path.join(root, skill('kiss-ssg', 'kiss-site-review')),
+    'utf8',
+  )
+  const rows = text
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    )
+  const head = rows.findIndex((cells) => cells.includes('Option'))
+  const options = []
+  for (const cells of rows.slice(head + 2)) {
+    if (cells.length !== rows[head].length || !/^\*\*/.test(cells.at(-2))) break
+    options.push(cells)
+  }
+  const column = rows[head].indexOf('Question')
+  const perQuestion = new Map()
+  for (const cells of options) {
+    const question = column === -1 ? 'the one question' : cells[column]
+    perQuestion.set(question, (perQuestion.get(question) ?? 0) + 1)
+  }
+
+  it('reads all five groups, so a changed table cannot pass silently', () => {
+    expect(options).toHaveLength(5)
+  })
+
+  it('asks one to four questions of two to four options each', () => {
+    expect(perQuestion.size).toBeLessThanOrEqual(4)
+    for (const [question, count] of perQuestion) {
+      expect(count, question).toBeGreaterThanOrEqual(2)
+      expect(count, question).toBeLessThanOrEqual(4)
+    }
   })
 })
 

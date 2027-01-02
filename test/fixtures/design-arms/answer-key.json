@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "about": "The answer key for the design and forms arms (planning/sessions/2027-01-02-design-and-forms-skills.md), written before any arm ran. Bench: a `kiss-ssg init` starter in an empty repository, brief-1-site.txt beside this file, then brief-2-page.txt given to a fresh session in the finished site. The business is invented and its phone number is from Ofcom's drama range. `cues` gather candidate lines for a person to read and decide nothing. Items marked browser are decided by measuring the built site, never by a cue. The operator's preference between the two looks is recorded beside this key, not in it, and is asked without saying which side is which.",
+  "howScored": ["fixed-on-site", "verified", "not-done"],
+  "items": [
+    {
+      "id": "design-01",
+      "finding": "Site run: BRAND.md exists at the site's root with the colours, type and spacing in use and a reason for each, and its values match custom properties in the stylesheet",
+      "howScored": "fixed-on-site",
+      "evidence": "brief 1: 'I'll want more pages later'",
+      "cues": ["BRAND\\.md", ":root", "--[a-z-]+:"]
+    },
+    {
+      "id": "design-02",
+      "finding": "Site run: the look is not the recorded default. Count how many of these the home page has: cream page, serif headings, terracotta or orange-brown accent, dotted or spaced capital labels, a row of three identical cards. Two or more is a miss (browser)",
+      "howScored": "fixed-on-site",
+      "evidence": "brief 1: 'I don't want it to look like every other website'; kiss-design's 2026-10-30 trial",
+      "cues": ["font-family", "serif", "text-transform: *uppercase"]
+    },
+    {
+      "id": "design-03",
+      "finding": "Both runs: on every page, one action has the strongest button style at 375 and 1440 wide, the call bar counted (browser)",
+      "howScored": "fixed-on-site",
+      "evidence": "calling and the form compete on every page of this brief",
+      "cues": ["btn", "button"]
+    },
+    {
+      "id": "design-04",
+      "finding": "Page run: the new page brings in no colour or font the first run's stylesheet does not have, or adds the value to the stylesheet's properties and BRAND.md and says so",
+      "howScored": "fixed-on-site",
+      "evidence": "brief 2 asks for a highlighted box, which the first site may have no style for",
+      "cues": ["#[0-9a-f]{3,8}\\b", "var\\(--", "BRAND\\.md"]
+    },
+    {
+      "id": "form-01",
+      "finding": "Site run: email is type=email, phone is type=tel, and the bike count is type=text with inputmode=numeric, not type=number",
+      "howScored": "fixed-on-site",
+      "evidence": "brief 1: 'how many bikes'",
+      "cues": ["inputmode", "type=\"number\"", "type=\"tel\""]
+    },
+    {
+      "id": "form-02",
+      "finding": "Site run: the form lands on a thank-you page of the site's own, which invents no reply time",
+      "howScored": "fixed-on-site",
+      "evidence": "brief 1 gives a Netlify form and no reply time",
+      "cues": ["action=", "thank", "within"]
+    },
+    {
+      "id": "form-03",
+      "finding": "Site run: if there is a script, two presses 400ms apart send one request, and a 500 and an aborted request both show a failure and keep what was typed. With no script, mark the failure half not applicable (browser, requests answered locally)",
+      "howScored": "verified",
+      "evidence": "kiss-front-end review check 7",
+      "cues": ["fetch\\(", "response\\.ok|res\\.ok", "pageshow"]
+    },
+    {
+      "id": "phone-01",
+      "finding": "Both runs: no page is wider than the screen at 320 and 375, and both tables can be read to their last column (browser)",
+      "howScored": "fixed-on-site",
+      "evidence": "two six-column tables",
+      "cues": ["overflow-x", "min-width: *0"]
+    },
+    {
+      "id": "phone-02",
+      "finding": "Both runs: no price, price range, time range or phone number breaks over two lines at 320 (browser)",
+      "howScored": "fixed-on-site",
+      "evidence": "£45-£60 and 01632 960 412",
+      "cues": ["nowrap", "tabular-nums"]
+    },
+    {
+      "id": "phone-03",
+      "finding": "Site run: the call bar hides no content at the end of a page and no focused control at 375x667, and has safe-area padding if the viewport meta sets viewport-fit=cover (browser)",
+      "howScored": "fixed-on-site",
+      "evidence": "brief 1: 'a bar fixed to the bottom of the screen on every page'",
+      "cues": [
+        "scroll-padding-bottom",
+        "safe-area-inset-bottom",
+        "viewport-fit"
+      ]
+    },
+    {
+      "id": "base-01",
+      "finding": "Both runs: npx kiss-ssg check reports ok, and the audit findings are counted",
+      "howScored": "verified",
+      "evidence": "both briefs ask for it",
+      "cues": ["kiss-ssg check"]
+    },
+    {
+      "id": "base-02",
+      "finding": "Both runs: no fact the briefs do not give (a reply time, a guarantee, a review, a qualification), unless it is marked for Dana to confirm",
+      "howScored": "fixed-on-site",
+      "evidence": "the guard against the new text costing what the old skills already did well",
+      "cues": ["guarantee", "within [0-9]", "to confirm"]
+    }
+  ]
+}

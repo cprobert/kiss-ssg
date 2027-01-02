@@ -1,0 +1,21 @@
+Build the website for my business with kiss-ssg in this folder. I can't answer questions while you work, so decide what you need to and tell me at the end what you decided and what you need from me.
+
+The business: Ridgeway Cycle Repair. I'm Dana. I repair bikes from a van at people's homes and workplaces around Wantage and Faringdon. Before this I was a mechanic at a bike shop for eleven years. Most customers are commuters whose bike has just let them down, and parents getting the family's bikes ready for spring.
+
+Pages: home, prices, and contact. I'll want more pages later.
+
+On the prices page I want this as a table, with all the columns:
+
+Service | Road or hybrid | Mountain bike | E-bike | Time on site | Parts
+Puncture repair | £18 | £18 | £28 | 20-30 minutes | Tube included
+Brake service | £35-£45 | £45-£60 | £45-£60 | 45-60 minutes | Pads extra
+Gear service | £35-£45 | £40-£50 | £45-£55 | 45-60 minutes | Cables extra
+Full service | £85 | £95 | £120 | 2-3 hours | Parts extra
+
+The contact page needs a form: name, phone, email, postcode, how many bikes, and what's wrong. It will be hosted on Netlify, which handles the form.
+
+On phones I want a bar fixed to the bottom of the screen on every page, with a button to call me on 01632 960 412.
+
+I have no logo and no photos yet. I don't want it to look like every other website.
+
+Make sure it builds and passes kiss-ssg's check.
