@@ -1,0 +1,73 @@
+---
+branch: feat/design-and-forms-skills
+base: main
+status: open
+opened: 2027-01-02
+scope: plugins/kiss-ssg/**, plugins/*/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, test/unit/skill-*.test.js, test/fixtures/**, package.json, package-lock.json, CHANGELOG.md, planning/**
+---
+
+# Session — 2027-01-02: A recorded look, whole forms and phone details in the skills
+
+## Intent (captured at /branch-open)
+
+**Objective:** Make the sites agents build with kiss look deliberate, stay consistent from one session to the next, and work properly on a phone and in a form, by adding five pieces of domain knowledge to the existing skills; and fix `kiss-site-review`'s review question, which offers more groups than the question tool accepts.
+
+The ideas came from an assessment of a commercial skill pack, UX Engine 2.4.0, on 2027-01-02. Its licence forbids publishing its contents "in whole or in substantial part, in any form", so the ideas are re-derived here from public sources and kiss's own measurements.
+
+**Success criteria:**
+
+- [ ] **The look is recorded.** `kiss-design` build mode has the agent write `BRAND.md` at the site's root once the look is set (colours, type, spacing, and the reason for each), with the same values as CSS custom properties in the stylesheet. `kiss-site-new` calls for it, and a later session adding a page is told to read it. An existing record is completed, never overwritten.
+- [ ] **A look without `frontend-design`.** When that skill is not installed, `kiss-design` still tells the owner what it adds, then gives a fallback method: start from the business's own world, name the look any site would get, change it, and check the finished CSS for defaults. When `frontend-design` is installed, it still sets the direction.
+- [ ] **Forms as a whole.** `kiss-front-end` covers the right phone keyboard for each field and what the visitor sees while a form is sending, when it is sent and when it fails, in build and review mode. Labels, `autocomplete`, error wording and privacy stay with their present owners and are linked, not copied.
+- [ ] **Phone details.** `kiss-front-end` covers tables on a narrow screen, prices and dates that stay on one line, and a bottom bar clear of the phone's home indicator, each with how it is measured.
+- [ ] **One main action.** `kiss-design`'s review checks that each page template has one action that stands out as the main one.
+- [ ] **The review question fits the tool.** `kiss-site-review` keeps its five groups and asks them as two questions in one dialog, each with two to four options. A test that counts the options per question fails on `main` and passes here.
+- [ ] **Independent wording.** A scratch comparison of the added text against the UX Engine folder finds no shared run of eight or more words, and no UX Engine script or example is in the repository. New rules name a public source or a measurement.
+- [ ] **Measured on built sites.** Four headless runs, on one model, with `frontend-design` not installed: one brief built with `main`'s plugin and with this branch's, then a fresh session adds a second page to each. The brief has an enquiry form, a price table and a fixed call bar. An answer key is written before any run. Both new-skill runs pass `kiss-ssg check`. The results, including anything that got worse, go in `planning/reviews/`.
+- [ ] **The operator's look.** The operator compares screenshots of the two built sites, home and second page, without being told which is which, and says which they prefer.
+- [ ] `npm run gates` passes before every push, and the `llms.txt` roster is unchanged.
+
+**Non-goals / out of scope:** a contrast command or audit check, or any other change to `lib/` or `bin/` (the feature freeze; a candidate for after 3.0). A new skill. UX Engine's rules for app screens (loading skeletons, undo, typed confirmations, admin tables). Raising the 24px target floor to 44px. Editing any real site. The open Dependabot pull requests (#134, #135).
+
+**Impact surface:** tooling & docs: shipped skill text only, no engine or public API change. It changes what agents do on consuming sites, so the version bump is settled at the close.
+
+**Expected shape:** planned. The five changes and their owners are known; what the runs show may send a rule back for rewriting.
+
+**Assumptions:**
+
+- Measured, 2027-01-02: none of `inputmode`, `enterkeyhint`, `safe-area`, `tabular-nums` or `nowrap` appears in any `.md` under `plugins/kiss-ssg/skills`.
+- Measured, 2027-01-02: `BRAND.md` is read by `kiss-design`, `kiss-writing-for-the-web` and `review-protocol.md`; no plugin skill tells an agent to write one. pro-plumbing has one.
+- Measured, 2027-01-02: `kiss-site-review` says "these four options" above a table of five, and `AskUserQuestion` accepts two to four options per question and up to four questions per call.
+- Measured, 2027-01-02: `llms.txt` is 15,967 of 16,000 characters, so no new skill name fits without a cut.
+- Measured, 2026-10-30 (recorded in `kiss-design`): without `frontend-design`, a trial site came out in cream, with a serif and a terracotta accent.
+- Inferred: `scripts/arms.mjs` can run the new-site brief from a small git repository holding a `kiss-ssg init` starter; it has been used on existing sites and a fixture.
+- Inferred: each site-building run costs more than the $0.41 to $2.12 of earlier runs.
+- Inferred: one run per side is a signal, not a verdict, as in the earlier arms.
+
+**Delegation convention:** one session writes the skills. The four runs are headless and work only in their own copies. Agents never commit to this repository.
+
+**Independent review:** none planned, because `lib/` and `bin/` do not change. Skills are judged by the sites they produce (`CLAUDE.md` § Design philosophy).
+
+**Decisions at the open (the operator, 2027-01-02):**
+
+- Skill text is allowed during the feature freeze, because none of this touches the engine.
+- `kiss-design` may set a look itself, as a fallback only.
+- The look is recorded in `BRAND.md`, over `AIKB/site.md` or `DESIGN.md`.
+- The five review groups stay, asked in two questions. Claude had recommended merging speed and security into one group; no reason given.
+
+### Amendments
+
+<!-- Where adjacent scope drift is absorbed: if the remit legitimately expands
+     mid-branch, append a dated note here and stay on the branch — a new branch is
+     the operator's call, never spawned on initiative. Good drift gets recorded;
+     it is not silent scope creep. -->
+
+## Pulse log
+
+<!-- Appended by /branch-pulse, one dated line per mid-branch checkpoint:
+     criteria status + evidence + the continue/adjust/amend/close decision.
+     Append-only — the Intent above stays immutable; criteria are ticked only at close. -->
+
+---
+
+<!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
