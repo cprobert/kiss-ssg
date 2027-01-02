@@ -1,7 +1,7 @@
 ---
 branch: feat/design-and-forms-skills
 base: main
-status: open
+status: closed
 opened: 2027-01-02
 scope: plugins/kiss-ssg/**, plugins/*/.claude-plugin/plugin.json, .claude-plugin/marketplace.json, test/unit/skill-*.test.js, test/fixtures/**, package.json, package-lock.json, CHANGELOG.md, planning/**, AIKB/testing.md
 ---
@@ -78,3 +78,53 @@ The ideas came from an assessment of a commercial skill pack, UX Engine 2.4.0, o
 ---
 
 <!-- /branch-close → /session-reflect fills the Reflection below and flips status: closed -->
+
+# Session Reflection — 2027-01-02: A recorded look, whole forms and phone details in the skills
+
+**What we shipped:** new rules in `kiss-design` and `kiss-front-end`, with matching steps in `kiss-site-new`, `kiss-page-add` and `kiss-site-review` (`161868d`, `bfe45d0`), a test for the review question, two briefs and an answer key in `test/fixtures/design-arms/`, the measured results in `planning/reviews/2027-01-02-design-and-forms-arms.md`, and 2.22.3 (`00efe97`).
+
+## Reflect — what the session was
+
+**Planned, with one reversal.** The operator asked what kiss could use from a commercial skill pack. Claude assessed it and proposed five changes and a fix, and the operator opened a branch for exactly those. The criteria required building sites with the old and the new skills before the branch could close. That shape served the work: the runs removed one of the five ideas and rewrote another.
+
+## Evaluate — how the human supervised the AI
+
+**Verification & ownership: strong, where only a person could judge.** The operator compared the two sites without being told which was which, and preferred the one built with the **old** skills. Claude had written the fallback look, its tests and its criterion. Without the blind comparison it would have shipped, because every gate passed with it in. The operator also read both changed skills end to end, one at each pulse.
+
+**Pushback & steering: present at the decisions.** The operator kept the five review groups against Claude's recommendation (no reason given), cut the fallback look, and chose blocks over a scrolling table after seeing both.
+
+**Iteration discipline: good.** Two pulses, each before a step that cost money. The second one led to a run on the final text, which the first set of runs had not measured.
+
+**Learning engagement: thin.** Most answers were the recommended option, and both reads came back as "Read it, it's fine". Neither pulse's offer to explain a decision was taken up.
+
+**Intended against actual supervision.** They match on taste and on scope. They part on the detailed rules: about 1,650 words of new skill text had no reviewer but the operator's two reads and the built sites. The last site was measured by Claude alone, and the operator was not asked to look at it.
+
+**Where Claude fell short.** It let slip how one site's phone table looked before the blind comparison, so phone tables had to be left out of it. Its changelog entry claimed more than the skills hold in five sentences, which the fresh-context check caught.
+
+**Competency level: Active supervisor.** The operator set the scope, held the decisions and overturned a finished piece of work on evidence. It is not the level above, because the reasoning behind the rules was accepted rather than questioned.
+
+## Feedback — recommendations for next session
+
+- **Claude — write the blind comparison before describing any result.** Build the unlabelled sheets first and say nothing about either site until the operator has answered.
+- **Claude — compare before adding a rule about looks.** The fallback method was written from one trial site of 2026-10-30, and neither new site had the fault. Run the old skills on the brief first, and write the rule only if the fault appears.
+- **Operator — give a reason when you prefer one design.** All four reasons were ticked, which says which site won but not what to teach the skills. One sentence on the thing you noticed first would become a rule.
+- **Operator — ask "why this rule?" about one line of a skill you read.** Two full reads raised no question, so nothing tested the reasoning.
+- **Process — run the final text, not only the first draft.** The runs measured `161868d` and four rules changed after them. Plan one run on the final text into the criteria at the open.
+- **Process — keep the fresh-context changelog check.** It found five sentences wider than the skills, after the writer thought the entry was done.
+
+## Verdict — did we achieve the objective?
+
+**Partially met.** Forms and phone tables are measurably better on the built sites. The look is now recorded, but nothing showed that new skills make a better-looking site, and the operator preferred the old one.
+
+- [x] **The look is recorded.** All three new-skills site builds that finished with this rule wrote `BRAND.md`, or updated it in the added-page session.
+- [ ] **A look without `frontend-design`.** Dropped in part by Amendment: the fallback method was cut after the blind comparison.
+- [x] **Forms as a whole.** One message on a double press, against two with the old skills; a failed send says so and keeps the text.
+- [x] **Phone details.** On the final run the price table became blocks and nothing split at 320, 375 or 1440px. The bottom bar was checked in Chromium only.
+- [x] **One main action.** The check is in `kiss-design`'s review. No agent has run that review, and the built sites showed no gain.
+- [x] **The review question fits the tool.** The test fails at main (`9a50432`) and passes here. No agent has asked the new question yet.
+- [x] **Independent wording.** 0 shared runs of 8 words in the final 2,765 added words, against 61 files.
+- [x] **Measured on built sites.** Four runs scored, one discarded when usage credits ran out, and one more on the final text. Both new-skill runs, and the final one, pass `kiss-ssg check`.
+- [x] **The operator's look.** Done blind; the old skills' site was preferred, and the added pages were liked equally.
+- [x] **Gates and `llms.txt`.** All six gates passed on `00efe97`; `llms.txt`, `lib/` and `bin/` are unchanged.
+
+**Still open, all outside this branch's criteria:** the review modes and the two-question dialog have not been run by an agent, and nothing was tried on a real phone, in Safari or with a screen reader. Each comparison is one run a side, so it is a signal and not a verdict.
