@@ -92,7 +92,7 @@
     "markdown-it": "^15.0.3",
     "postcss": "^8.5.34",
     "purgecss": "^9.1.0",
-    "sass": "^1.108.0",
+    "sass": "^2.3.0",
     "serve-static": "^2.2.1",
     "sharp": "^0.35.6",
     "terser": "^5.51.4",
